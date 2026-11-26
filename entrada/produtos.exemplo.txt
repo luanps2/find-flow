@@ -1,0 +1,9 @@
+# Modelo do arquivo entrada/produtos.txt
+# Uma linha por produto:   nome | preço | link_afiliado | observações (opcional)
+# Linhas vazias e linhas começando com # são ignoradas.
+# O preço fica só registrado no produto.json — ele NÃO aparece no vídeo.
+# Nas observações, coloque o que ajuda o roteiro: diferenciais, nº de vendas, nota, público.
+
+Mini Liquidificador Portátil USB | R$ 59,90 | https://s.shopee.com.br/EXEMPLO1 | 6 lâminas, recarrega no USB, mais de 10 mil vendidos, nota 4.8
+Organizador de Gaveta Ação Kit 6 | R$ 24,90 | https://s.shopee.com.br/EXEMPLO2 | encaixa em qualquer gaveta, plástico resistente
+Luminária LED de Mesa Dobrável | R$ 45,00 | https://s.shopee.com.br/EXEMPLO3

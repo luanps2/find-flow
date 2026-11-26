@@ -1,0 +1,66 @@
+# ============================================================
+# Top Achados — o que NÃO vai para o git
+# ============================================================
+
+# ---- dependências (recriadas com "npm install") ----
+node_modules/
+
+# ---- produtos, vídeos e tudo o que a esteira gera ----
+# (vídeos finais, fotos, clipes, roteiros, status, _PARA_POSTAR…)
+saida/
+
+# ---- listas de produtos do dia (têm seus links de afiliado) ----
+# o modelo produtos.exemplo.txt continua no git
+entrada/*
+!entrada/produtos.exemplo.txt
+
+# ---- logs e trava da montagem ----
+logs/
+*.log
+*.lock
+!package-lock.json
+
+# ---- mídia: músicas e fontes têm licença própria ----
+# coloque as suas em assets/musicas e assets/fontes (as pastas ficam no git)
+assets/musicas/*
+!assets/musicas/.gitkeep
+assets/fontes/*
+!assets/fontes/.gitkeep
+
+# ---- qualquer vídeo/áudio solto (por segurança) ----
+*.mp4
+*.mov
+*.m4v
+*.webm
+*.mkv
+*.mp3
+*.m4a
+*.aac
+*.wav
+*.ogg
+*.flac
+*.opus
+*.srt
+*.ass
+
+# ---- testes: capturas de tela geradas pelo teste do painel ----
+testes/capturas/
+# sobra de uma execução antiga (não faz parte do projeto)
+/teste/
+
+# ---- temporários ----
+*.tmp
+_trabalho/
+
+# ---- configurações locais / segredos ----
+.env
+.env.*
+.claude/settings.local.json
+
+# ---- sistema e editores ----
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.swp
