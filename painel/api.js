@@ -11,19 +11,16 @@ import {
 import { lerListaProdutos, criarProdutos } from '../src/novo.js';
 import { validarRoteiro, estimarDuracao, lerVersoes } from '../src/roteiro.js';
 import { listarMaterial, salvarMaterial, removerMaterial, SUBPASTAS, nomeSeguro } from '../src/material.js';
-import { lerPrompts } from '../src/prompts.js';
 import { executarMontagem, estadoMontagem } from '../src/montagem.js';
 import { gerarParaPostar, lerIndicePostar, separarPost, PASTA_POSTAR } from '../src/postagem.js';
 import { pastaPostar, entregarPendentes, produtosPendentes, hdDisponivel } from '../src/armazenamento.js';
-import { iniciarVigia } from '../src/organizar.js';
 import { executarClaude, localizarClaude, pedidoRoteiros } from '../src/claude.js';
 import { buscarCandidatos, criarProdutosMinerados } from '../src/minerar.js';
-import { produzirDia, estimarProducao, estadoProducao, lerProducao, produtoSimulado, ETAPAS_PRODUCAO } from '../src/produzir.js';
-import { estadoStoryboard, refazerImagem, escolherVariacao, ARQ_PRANCHA } from '../src/storyboard.js';
+import { produzirDia, estimarProducao, estadoProducao, lerProducao, ETAPAS_PRODUCAO } from '../src/produzir.js';
+import { estadoStoryboard, refazerImagem, escolherVariacao, produtoDeTeste, ARQ_PRANCHA } from '../src/storyboard.js';
 import { estadoComfy } from '../src/provedores/comfy/cliente.js';
 import { espacoDisco } from '../src/disco.js';
 import { mediasDeTempo, estimarNoite } from '../src/tempos.js';
-import { criarOrcamento, resumoCustos } from '../src/custos.js';
 import { lerConfiguracoes, salvarConfiguracoes } from '../src/configuracoes.js';
 import { emitir, limparHistorico } from './eventos.js';
 
@@ -35,7 +32,6 @@ const saida = () => pastaSaida();
 const tarefas = {
   montagem: null, // { dia, inicio, progresso: { "003_x": { v1: {progresso, etapa, mensagem} } } }
   claude: null, // { dia, inicio }
-  vigia: null, // retorno de iniciarVigia()
   producao: null, // { dia, inicio, etapas: { id: { estado, mensagem } } }
 };
 
@@ -104,18 +100,10 @@ function resumoProduto(pastaProduto) {
   const falta = [];
   if (!roteiro && !entregue) falta.push('roteiro');
   if (material.fotos === 0) falta.push('fotos');
-  if (entregue) {
-    // nada falta: já está pronto e guardado
-  } else if (sb) {
-    if (material.storyboard < roteiro.storyboard.length) falta.push('storyboard');
-  } else {
-    // formato antigo: modelo e clipe vêm de fora (ChatGPT / Flow)
-    if (material.modelo === 0) falta.push('modelo');
-    if (material.clipes === 0) falta.push('clipe');
-  }
+  if (!entregue && sb && material.storyboard < roteiro.storyboard.length) falta.push('storyboard');
   let etapa = status.etapa ?? 'aguardando material';
   // produto com tudo pronto mas status antigo: mostra como pronto p/ montar
-  if (etapa === 'aguardando material' && roteiro && material.fotos + material.modelo + material.storyboard > 0) etapa = 'pendente';
+  if (etapa === 'aguardando material' && roteiro && material.fotos + material.storyboard > 0) etapa = 'pendente';
   const montando = tarefas.montagem?.progresso?.[nomePasta];
   return {
     pasta: nomePasta,
@@ -128,8 +116,7 @@ function resumoProduto(pastaProduto) {
     material,
     falta,
     tem_roteiro: !!roteiro,
-    tem_prompts: existsSync(path.join(pastaProduto, 'prompts.md')),
-    simulado: !!produto.simulado,
+    teste: !!(produto.teste || produto.simulado),
     storyboard: sb && !entregue ? { total: roteiro.storyboard.length, prontas: material.storyboard } : null,
     entregue,
     versoes,
@@ -189,7 +176,7 @@ function estadoGeral() {
   const m = estadoMontagem();
   const pr = estadoProducao();
   return {
-    comfy: { ...estadoComfyCache(), provedores: carregarConfig().provedores },
+    comfy: estadoComfyCache(),
     discos: discos(),
     producao: pr.rodando
       ? { rodando: true, origem: pr.origem, dia: pr.dia, inicio: pr.inicio, etapa: pr.etapa, etapas: tarefas.producao?.etapas ?? null }
@@ -199,9 +186,6 @@ function estadoGeral() {
       ? { rodando: true, origem: m.origem, dia: m.dia, inicio: m.inicio, progresso: tarefas.montagem?.progresso ?? {} }
       : { rodando: false },
     claude: tarefas.claude ? { rodando: true, ...tarefas.claude } : { rodando: false, encontrado: !!localizarClaude(carregarConfig()) },
-    organizador: tarefas.vigia?.ativo()
-      ? { ativo: true, dia: tarefas.vigia.dia, pasta: tarefas.vigia.pastaVigiada, total: tarefas.vigia.total() }
-      : { ativo: false, pasta: carregarConfig().organizar.pasta_downloads },
   };
 }
 
@@ -335,7 +319,7 @@ export function criarApi() {
   // ---------- material ----------
   api.get('/produto/:dia/:pasta/material', rota((req) => {
     const p = pastaDoProduto(req.params.dia, req.params.pasta);
-    return { arquivos: listarMaterial(p), prompts: lerPrompts(p) };
+    return { arquivos: listarMaterial(p) };
   }));
 
   api.put(
@@ -365,27 +349,6 @@ export function criarApi() {
     const arq = path.join(p, req.params.sub, nome);
     if (nome !== req.params.nome || !existsSync(arq)) throw new ErroHttp(404, 'Arquivo não encontrado');
     res.sendFile(arq);
-  }));
-
-  // ---------- organizador (Downloads) ----------
-  api.post('/organizador', rota((req) => {
-    const { ligar, dia } = req.body ?? {};
-    if (tarefas.vigia?.ativo()) tarefas.vigia.parar();
-    tarefas.vigia = null;
-    if (ligar) {
-      const pastaDia = validarDia(dia);
-      if (!existsSync(pastaDia)) throw new ErroHttp(400, `Não há produtos em ${dia}`);
-      const cfg = carregarConfig();
-      tarefas.vigia = iniciarVigia({
-        pastaVigiada: cfg.organizar.pasta_downloads,
-        pastaDia,
-        estabilidadeMs: cfg.organizar.estabilidade_ms,
-        intervaloMs: cfg.organizar.intervalo_ms,
-        aoMover: () => avisarMudanca(dia),
-      });
-    }
-    emitir('estado', estadoGeral());
-    return estadoGeral().organizador;
   }));
 
   // ---------- montagem ----------
@@ -533,14 +496,13 @@ export function criarApi() {
     if (!Number.isInteger(n) || n < 1 || n > 20) throw new ErroHttp(400, 'Cena inválida');
     if (estadoProducao().rodando) throw new ErroHttp(409, 'Há uma produção em andamento. Aguarde terminar.');
     const cfg = carregarConfig();
-    // produto simulado (foto falsa) nunca usa a API paga
-    const simulado = !!cfg.simulado || produtoSimulado(p);
-    const orcamento = criarOrcamento({ cfg, dia: req.params.dia, simulado });
+    // Modo teste (ou produto de exemplo): imagem de mentira, sem GPU
+    const teste = !!cfg.modo_teste || produtoDeTeste(p);
     try {
-      const r = await refazerImagem({ pasta: p, n, cfg, orcamento, simulado });
+      const r = await refazerImagem({ pasta: p, n, cfg, teste });
       if (r.falhas.length) throw new ErroHttp(502, r.falhas[0]);
       log.info(`Storyboard refeito pelo painel: ${req.params.pasta} cena${n}`);
-      return { ok: true, usd: r.usd, storyboard: estadoStoryboard(p) };
+      return { ok: true, storyboard: estadoStoryboard(p) };
     } catch (e) {
       throw e.status ? e : new ErroHttp(400, e.message);
     } finally {
@@ -551,13 +513,13 @@ export function criarApi() {
   // ---------- mineração ----------
   api.post('/dia/:dia/minerar/buscar', rota(async (req) => {
     validarDia(req.params.dia);
-    const { palavras, quantidade, simulado } = req.body ?? {};
+    const { palavras, quantidade, teste } = req.body ?? {};
     const cfg = carregarConfig();
     const lista = Array.isArray(palavras) ? palavras : String(palavras ?? '').split(',').map((x) => x.trim()).filter(Boolean);
     try {
       return await buscarCandidatos({
         cfg, dia: req.params.dia, palavras: lista.length ? lista : null,
-        quantidade: quantidade ? parseInt(quantidade, 10) : null, simulado: simulado ? true : null,
+        quantidade: quantidade ? parseInt(quantidade, 10) : null, teste: teste ? true : null,
       });
     } catch (e) {
       throw new ErroHttp(502, e.message);
@@ -566,7 +528,7 @@ export function criarApi() {
 
   api.post('/dia/:dia/minerar/criar', rota(async (req) => {
     validarDia(req.params.dia);
-    const { ofertas, simulado } = req.body ?? {};
+    const { ofertas, teste } = req.body ?? {};
     if (!Array.isArray(ofertas) || !ofertas.length) throw new ErroHttp(400, 'Nenhum produto selecionado');
     // só os campos esperados, com os tipos certos (os dados vieram da busca acima)
     const limpas = ofertas.slice(0, 50).map((o) => ({
@@ -584,11 +546,11 @@ export function criarApi() {
       loja: String(o.loja ?? '').slice(0, 100),
       pontos: Number(o.pontos) || 0,
       origem: String(o.origem ?? '').slice(0, 60),
-      observacoes_simuladas: o.simulado ? String(o.observacoes_simuladas ?? '').slice(0, 300) : undefined,
-      simulado: !!o.simulado,
+      observacoes_teste: o.teste ? String(o.observacoes_teste ?? '').slice(0, 300) : undefined,
+      teste: !!o.teste,
     })).filter((o) => o.item_id && o.nome);
     const cfg = carregarConfig();
-    const r = await criarProdutosMinerados({ cfg, dia: req.params.dia, ofertas: limpas, simulado: !!simulado });
+    const r = await criarProdutosMinerados({ cfg, dia: req.params.dia, ofertas: limpas, teste: !!teste });
     log.info(`Mineração pelo painel: ${r.criados.length} produto(s) criado(s)`);
     avisarMudanca(req.params.dia);
     return { criados: r.criados.map((c) => path.basename(c)), repetidos: r.repetidos, falhas: r.falhas };
@@ -598,14 +560,13 @@ export function criarApi() {
   api.get('/dia/:dia/producao', rota((req) => {
     validarDia(req.params.dia);
     const cfg = carregarConfig();
-    const simulado = req.query.simulado === '1' ? true : null;
+    const teste = req.query.teste === '1' ? true : req.query.teste === '0' ? false : null;
     return {
       etapas: ETAPAS_PRODUCAO,
-      estimativa: estimarProducao({ cfg, dia: req.params.dia, simulado }),
+      estimativa: estimarProducao({ cfg, dia: req.params.dia, teste }),
       ultima: lerProducao(req.params.dia),
-      custos: resumoCustos(req.params.dia),
       rodando: estadoProducao(),
-      config: { modo_video: cfg.provedores.video, quantidade: cfg.mineracao.quantidade, simulado: !!cfg.simulado, minerar: cfg.produzir.minerar },
+      config: { quantidade: cfg.mineracao.quantidade, modo_teste: !!cfg.modo_teste, minerar: cfg.produzir.minerar },
     };
   }));
 
@@ -614,7 +575,7 @@ export function criarApi() {
     validarDia(dia);
     if (estadoProducao().rodando) throw new ErroHttp(409, 'Já existe uma produção em andamento. Aguarde terminar.');
     if (estadoMontagem().rodando) throw new ErroHttp(409, 'Há uma montagem em andamento. Aguarde terminar.');
-    const { simulado, continuar, quantidade } = req.body ?? {};
+    const { teste, continuar, quantidade } = req.body ?? {};
     const cfg = carregarConfig();
     tarefas.producao = { dia, inicio: new Date().toISOString(), etapas: {} };
     tarefas.montagem = { dia, inicio: new Date().toISOString(), progresso: {} };
@@ -631,7 +592,7 @@ export function criarApi() {
       emitir('progresso', ev);
     };
     const promessa = produzirDia({
-      cfg, dia, simulado: simulado ? true : null, continuar: !!continuar,
+      cfg, dia, teste: teste == null ? null : !!teste, continuar: !!continuar,
       quantidade: quantidade ? parseInt(quantidade, 10) : null, origem: 'painel', aoEvento, aoProgresso,
     });
     emitir('producao', { tipo: 'inicio', dia });
@@ -649,11 +610,6 @@ export function criarApi() {
       });
     res.status(202);
     return { iniciado: true };
-  }));
-
-  api.get('/dia/:dia/custos', rota((req) => {
-    validarDia(req.params.dia);
-    return resumoCustos(req.params.dia);
   }));
 
   // ---------- configurações ----------

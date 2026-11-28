@@ -1,7 +1,6 @@
 // Aba ROTEIROS: "Gerar roteiros do dia" (Claude, log ao vivo) + editor por produto/versão.
 import { api, esc, avisar, $, $$, url } from '../app.js';
 
-const TIPOS = ['clipe', 'foto', 'modelo'];
 let alvoAtual = null;
 let selecionado = null; // pasta do produto aberto no editor
 let edicao = null; // { versoes: [...], storyboard: [...] | null, formatoVersoes, sujo }
@@ -131,13 +130,10 @@ function htmlEditor(produto, vozes) {
     </div>`;
 }
 
-/** Cena antiga: tipo (clipe/foto/modelo). Storyboard: número da imagem (1..6). */
+/** Cada cena aponta para uma imagem do storyboard (1..6). */
 function seletorCena(c, i) {
-  if (edicao.storyboard && !c.tipo) {
-    return `<select data-c="imagem" aria-label="Imagem da cena ${i + 1}">${edicao.storyboard.map((sb, j) =>
-      `<option value="${j + 1}" ${Number(c.imagem) === j + 1 ? 'selected' : ''}>${j + 1} · ${esc(sb.papel || 'imagem')}</option>`).join('')}</select>`;
-  }
-  return `<select data-c="tipo" aria-label="Tipo da cena ${i + 1}">${TIPOS.map((t) => `<option ${t === c.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  return `<select data-c="imagem" aria-label="Imagem da cena ${i + 1}">${(edicao.storyboard ?? []).map((sb, j) =>
+    `<option value="${j + 1}" ${Number(c.imagem) === j + 1 ? 'selected' : ''}>${j + 1} · ${esc(sb.papel || 'imagem')}</option>`).join('')}</select>`;
 }
 
 function htmlStoryboardEditor() {
@@ -226,7 +222,7 @@ function ligarEditor(produto, vozes, ctx) {
     }));
   });
   $('#btn-nova-cena', area).addEventListener('click', () => {
-    v.cenas.push(edicao.storyboard ? { imagem: 1, texto_tela: '', narracao: '' } : { tipo: 'foto', texto_tela: '', narracao: '' });
+    v.cenas.push({ imagem: 1, texto_tela: '', narracao: '' });
     edicao.sujo = true;
     redesenhar();
   });
@@ -276,7 +272,16 @@ async function abrirProduto(pasta, ctx) {
     area.innerHTML = `<div class="cartao vazio"><strong>Este produto ainda não tem roteiro</strong>
       Use "Gerar roteiros do dia" ou <button class="btn secundario pequeno" id="btn-criar-roteiro">criar do zero</button></div>`;
     $('#btn-criar-roteiro').addEventListener('click', () => {
-      edicao = paraEdicao({ versoes: [{ id: 'v1', cenas: [{ tipo: 'clipe', texto_tela: '', narracao: '' }, { tipo: 'foto', texto_tela: 'Link na descrição', narracao: 'O link está na descrição!' }], legenda_post: '', hashtags: ['#achadinhos', '#shopee'] }] });
+      const papeis = ['gancho', 'beneficio', 'beneficio', 'modelo', 'prova', 'cta'];
+      edicao = paraEdicao({
+        produto_en: '',
+        storyboard: papeis.map((papel, i) => ({ cena: i + 1, papel, prompt_imagem: '', prompt_movimento: '' })),
+        versoes: [{
+          id: 'v1',
+          cenas: papeis.map((_, i) => (i === 5 ? { imagem: 6, texto_tela: 'Link na descrição', narracao: 'O link está na descrição!' } : { imagem: i + 1, texto_tela: '', narracao: '' })),
+          legenda_post: '', hashtags: ['#achadinhos', '#shopee'],
+        }],
+      });
       edicao.sujo = true;
       area.innerHTML = htmlEditor(d.produto, d.vozes ?? []);
       ligarEditor(d.produto, d.vozes ?? [], ctx);
@@ -300,7 +305,7 @@ export async function render(alvo, ctx) {
     <div class="cabecalho-aba">
       <div><h1>Roteiros</h1><p>${d.produtos.length} produto(s) · ${semRoteiro} sem roteiro</p></div>
       <button class="btn grande" id="btn-gerar" ${rodando || semRoteiro === 0 || estado.claude.encontrado === false ? 'disabled' : ''}
-        title="${semRoteiro === 0 ? 'Todos os produtos já têm roteiro' : 'Executa o Claude Code: escreve roteiro.json e prompts.md de cada produto sem roteiro'}">
+        title="${semRoteiro === 0 ? 'Todos os produtos já têm roteiro' : 'Executa o Claude Code: escreve o roteiro (storyboard) de cada produto sem roteiro'}">
         ${rodando ? 'Gerando…' : `Gerar roteiros do dia${semRoteiro ? ` (${semRoteiro})` : ''}`}
       </button>
     </div>

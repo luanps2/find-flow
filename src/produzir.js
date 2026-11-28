@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// "PRODUZIR O DIA": a esteira inteira em 1 comando (ou 1 clique no painel).
-//   minerar (+ fotos) → roteiros/storyboard (claude -p) → imagens → clipes → montar → _PARA_POSTAR
+// "PRODUZIR O DIA": a esteira inteira em 1 comando (ou 1 clique no painel), tudo no seu PC.
+//   minerar (+ fotos) → roteiros/storyboard (claude -p) → imagens (ComfyUI) → clipes (ComfyUI) → montar → _PARA_POSTAR
+// Se o ComfyUI falhar, o vídeo sai com as fotos do produto (Ken Burns) — nunca trava.
 //
-//   node src/produzir.js                 mostra a estimativa de custo e pergunta antes
+//   node src/produzir.js                 mostra a estimativa de tempo e pergunta antes
 //   node src/produzir.js --auto          sem perguntas (Agendador do Windows)
 //   node src/produzir.js --estimar       só mostra a estimativa
-//   node src/produzir.js --simulado      tudo simulado (não gasta nada)
-//   node src/produzir.js --noite         lote completo no seu PC (ComfyUI), sem perguntas;
-//                                        no fim, relatório e (se configurado) hiberna/desliga o PC
+//   node src/produzir.js --teste         Modo teste: produtos de exemplo, imagens/clipes de mentira (sem GPU)
+//   node src/produzir.js --noite         lote completo sem perguntas; no fim, relatório e
+//                                        (se configurado) hiberna/desliga o PC
 //   opções: --dia AAAA-MM-DD  --quantidade N (ou --qtd N)  --sim (não perguntar)  --continuar
 //
 // Retomada: cada etapa pula o que já está pronto. Se cair no meio, rode de novo.
@@ -16,25 +17,23 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
-import { carregarConfig, RAIZ, pastaDoDia, pastaSaida } from './config.js';
+import { carregarConfig, pastaDoDia } from './config.js';
 import { dataLocal, criarLog } from './log.js';
-import { temGemini, temShopee, carregarEnv } from './env.js';
+import { temShopee, carregarEnv } from './env.js';
 import { lerJson, gravarJson } from './dados.js';
 import { criarTrava } from './trava.js';
-import { listarProdutosDoDia, atualizarMaterial, atualizarResumoDia, videosProntos } from './status.js';
+import { listarProdutosDoDia, atualizarMaterial, atualizarResumoDia, videosProntos, lerStatus } from './status.js';
 import { minerarDia } from './minerar.js';
 import { executarClaude, localizarClaude, pedidoRoteiros } from './claude.js';
-import { escreverRoteiroSimulado } from './roteiro_simulado.js';
+import { escreverRoteiroTeste } from './roteiro_teste.js';
 import { validarRoteiro, ehStoryboard } from './roteiro.js';
-import { imagensFaltando, gerarImagensProduto, gerarImagensEmLote, lerRoteiro, provedorImagem, PROVEDORES_IMAGEM } from './storyboard.js';
-import { gerarClipesProduto, clipesFaltando, cenasAnimadas, provedorVideo, geraClipes, PROVEDORES_VIDEO } from './video_ia.js';
+import { imagensFaltando, gerarImagensProduto, lerRoteiro, produtoDeTeste } from './storyboard.js';
+import { gerarClipesProduto, clipesFaltando, cenasAnimadas } from './clipes.js';
 import { garantirComfy } from './provedores/comfy/cliente.js';
 import { espacoDisco } from './disco.js';
-import { mediasDeTempo, registrarTempo } from './tempos.js';
+import { mediasDeTempo } from './tempos.js';
 import { entregarPendentes, arquivarDiasAntigos } from './armazenamento.js';
 import { gerarParaPostar } from './postagem.js';
-import { lerStatus } from './status.js';
-import { criarOrcamento, precoImagem, precoClipe, gastoDoDia, arredondar } from './custos.js';
 import { executarMontagem } from './montagem.js';
 
 const log = criarLog('produzir');
@@ -51,16 +50,8 @@ export const ETAPAS_PRODUCAO = [
 
 export const estadoProducao = () => trava.estado();
 
-/** Produto minerado em modo simulado (foto falsa): nunca usa API paga. */
-export const produtoSimulado = (pasta) => !!lerJson(path.join(pasta, 'produto.json'))?.simulado;
 const arqEstado = (dia) => path.join(pastaDoDia(dia), 'producao.json');
 export const lerProducao = (dia) => lerJson(arqEstado(dia));
-
-/** Lote da Batch API (só Gemini)? "auto" = só no --auto (de madrugada dá tempo de esperar). */
-export function usarLote(cfg, auto) {
-  const b = cfg.imagem_ia.batch;
-  return cfg.provedores?.imagem === 'gemini' && (b === 'sempre' || (b === 'auto' && !!auto));
-}
 
 /** Aviso de pouco espaço no SSD (C:), onde ficam o ComfyUI e o trabalho temporário. */
 export function avisoDeEspaco(cfg) {
@@ -73,72 +64,54 @@ export function avisoDeEspaco(cfg) {
 
 // ------------------------------------------------------------------ estimativa
 /**
- * Quanto o lote deve custar, antes de rodar.
- * Produtos que ainda não têm roteiro contam como 6 imagens (e 1 ou 6 clipes, pelo modo).
+ * Quanto tempo o lote deve levar, antes de rodar (pelos tempos medidos de imagem,
+ * clipe e montagem). Produtos que ainda não têm roteiro contam como 6 imagens e 6 (ou 1) clipes.
  */
-export function estimarProducao({ cfg, dia, quantidade = null, simulado = null, auto = false }) {
-  const sim = simulado ?? cfg.simulado;
+export function estimarProducao({ cfg, dia, quantidade = null, teste = null }) {
+  const sim = !!(teste ?? cfg.modo_teste);
   const pastaDia = pastaDoDia(dia, cfg);
   const existentes = listarProdutosDoDia(pastaDia);
   const alvo = quantidade ?? cfg.mineracao.quantidade;
   const novos = cfg.produzir.minerar && (sim || temShopee()) ? Math.max(0, alvo - existentes.length) : 0;
-  const provImg = provedorImagem(cfg);
-  const provVid = provedorVideo(cfg);
-  const quais = geraClipes(cfg) ? cenasAnimadas(cfg) : 'nenhuma';
-  const porProdutoClipes = quais === 'todas' ? cfg.storyboard.cenas : quais === 'gancho' ? 1 : 0;
-  const porProdutoImagens = provImg === 'fotos' ? 0 : cfg.storyboard.cenas;
+  const quais = cenasAnimadas(cfg);
+  const porProdutoClipes = quais === 'todas' ? cfg.storyboard.cenas : 1;
+  const porProdutoImagens = cfg.storyboard.cenas;
 
   let imagens = novos * porProdutoImagens;
   let clipes = novos * porProdutoClipes;
+  let montagens = novos;
   for (const p of existentes) {
     const roteiro = lerRoteiro(p);
     if (!roteiro) {
       imagens += porProdutoImagens;
       clipes += porProdutoClipes;
+      montagens++;
     } else if (ehStoryboard(roteiro)) {
-      if (porProdutoImagens) imagens += imagensFaltando(p, roteiro).length;
+      imagens += imagensFaltando(p, roteiro).length;
       clipes += clipesFaltando(p, quais, roteiro).length;
+      if (!videosProntos(p).length) montagens++;
     }
   }
-  const lote = usarLote(cfg, auto) && !sim;
-  // só as APIs custam; a GPU local é de graça
-  const usdImagens = provImg === 'gemini' ? imagens * precoImagem(cfg, { lote }) : 0;
-  const usdClipes = provVid === 'api' ? clipes * precoClipe(cfg) : 0;
-  // tempo de GPU (provedor local), pelos tempos medidos
   const medias = mediasDeTempo();
-  const segGpu = (provImg === 'local' ? imagens * (medias.imagem?.media_seg ?? 20) : 0)
-    + (provVid === 'local' ? clipes * (medias.video?.media_seg ?? 70) : 0);
-  const gasto = gastoDoDia(dia, { simulado: sim });
-  const limite = Number(cfg.custo.limite_diario_usd) || 0;
-  const total = usdImagens + usdClipes;
+  const versoes = cfg.produzir.versoes;
+  const segGpu = sim ? 0 : imagens * (medias.imagem?.media_seg ?? 20) + clipes * (medias.video?.media_seg ?? 70);
+  const segMontagem = montagens * versoes * (medias.montagem?.media_seg ?? 20);
   const avisos = [];
-  if (!sim && provImg === 'gemini' && !temGemini() && imagens) avisos.push('Sem GEMINI_API_KEY no .env: as imagens não serão geradas (vídeos com as fotos reais).');
-  if (!sim && provVid === 'api' && !temGemini() && clipes) avisos.push('Sem GEMINI_API_KEY no .env: os clipes não serão gerados (Ken Burns).');
-  if (!sim && (provImg === 'local' || provVid === 'local')) {
+  if (!sim) {
     const espaco = avisoDeEspaco(cfg);
     if (espaco) avisos.push(espaco);
+    if (!temShopee() && cfg.produzir.minerar) avisos.push('Sem a chave da Shopee: a mineração fica de fora e entram só os produtos que você cadastrar.');
   }
-  if (!sim && !temShopee() && cfg.produzir.minerar) avisos.push('Sem a chave da Shopee: a mineração fica de fora e entram só os produtos que você cadastrar.');
-  if (limite && gasto + total > limite) avisos.push(`A estimativa passa do limite diário (US$ ${limite.toFixed(2)}): parte dos produtos sairá no modo econômico, com as fotos reais.`);
   return {
     dia,
-    simulado: !!sim,
-    modo_video: provVid,
-    provedor_imagem: provImg,
-    provedor_video: provVid,
+    teste: sim,
     cenas_animadas: quais,
-    minutos_gpu: Math.round(segGpu / 6) / 10,
-    lote,
     produtos_existentes: existentes.length,
     produtos_novos: novos,
     imagens,
     clipes,
-    usd_imagens: arredondar(usdImagens),
-    usd_clipes: arredondar(usdClipes),
-    usd_total: arredondar(total),
-    gasto_hoje: gasto,
-    limite,
-    restante: limite ? arredondar(Math.max(0, limite - gasto)) : null,
+    minutos_gpu: Math.round(segGpu / 6) / 10,
+    minutos: Math.max(1, Math.round((segGpu + segMontagem) / 60)),
     avisos,
   };
 }
@@ -150,13 +123,11 @@ export function estimarProducao({ cfg, dia, quantidade = null, simulado = null, 
  * Retorna o relatório final.
  */
 export async function produzirDia({
-  cfg = carregarConfig(), dia = dataLocal(), simulado = null, auto = false, quantidade = null,
+  cfg = carregarConfig(), dia = dataLocal(), teste = null, auto = false, quantidade = null,
   continuar = false, origem = 'terminal', aoEvento = () => {}, aoProgresso = () => {},
 }) {
   carregarEnv({ recarregar: true }); // pega chaves novas do .env (painel aberto há horas)
-  const sim = !!(simulado ?? cfg.simulado);
-  if (!PROVEDORES_IMAGEM.includes(cfg.provedores?.imagem)) throw new Error(`provedores.imagem inválido: "${cfg.provedores?.imagem}" (use ${PROVEDORES_IMAGEM.join(', ')})`);
-  if (!PROVEDORES_VIDEO.includes(cfg.provedores?.video)) throw new Error(`provedores.video inválido: "${cfg.provedores?.video}" (use ${PROVEDORES_VIDEO.join(', ')})`);
+  const sim = !!(teste ?? cfg.modo_teste);
   trava.pegar({ origem, dia, etapa: 'início' }, (a, hora) => `Já existe uma produção em andamento (iniciada às ${hora} pelo ${a.origem}). Aguarde terminar.`);
 
   const pastaDia = pastaDoDia(dia, cfg);
@@ -164,11 +135,8 @@ export async function produzirDia({
   const anterior = lerProducao(dia);
   const estado = {
     dia,
-    simulado: sim,
+    teste: sim,
     auto: !!auto,
-    modo_video: cfg.provedores.video,
-    provedor_imagem: cfg.provedores.imagem,
-    provedor_video: cfg.provedores.video,
     inicio: new Date().toISOString(),
     fim: null,
     estado: 'rodando',
@@ -178,7 +146,6 @@ export async function produzirDia({
     contagem: { imagens: 0, clipes: 0 },
     relatorio: null,
   };
-  const gastoAntes = gastoDoDia(dia, { simulado: sim });
   const gravar = () => gravarJson(arqEstado(dia), estado);
   const linha = (texto) => {
     log.info(texto);
@@ -199,12 +166,12 @@ export async function produzirDia({
     estado.falhas.push(texto);
     log.aviso(texto);
   };
+  const ehTeste = (p) => sim || produtoDeTeste(p);
 
   let videosAntes = 0;
-  let montagem = null;
   try {
     gravar();
-    log.info(`Produção do dia ${dia} iniciada${sim ? ' (SIMULADO)' : ''}${auto ? ' (automática)' : ''} — imagens: ${cfg.provedores.imagem}, vídeo: ${cfg.provedores.video}`);
+    log.info(`Produção do dia ${dia} iniciada${sim ? ' (MODO TESTE)' : ''}${auto ? ' (automática)' : ''}`);
     videosAntes = listarProdutosDoDia(pastaDia).reduce((s, p) => s + videosProntos(p).length, 0);
     // armazenamento: o que ficou no SSD (HD estava desconectado) vai para o HD; dias antigos são arquivados
     try {
@@ -233,9 +200,9 @@ export async function produzirDia({
         etapa('minerar', 'ok', `o dia já tem ${existentes} produto(s)`);
       } else {
         try {
-          const r = await minerarDia({ cfg, dia, quantidade: falta, simulado: sim ? true : null, aoLinha: linha });
+          const r = await minerarDia({ cfg, dia, quantidade: falta, teste: sim, aoLinha: linha });
           for (const f of r.falhas) falha(`minerar: ${f}`);
-          etapa('minerar', 'ok', `${r.criados.length} produto(s) criado(s)${r.simulado ? ' (dados simulados)' : ''}`);
+          etapa('minerar', 'ok', `${r.criados.length} produto(s) criado(s)${r.teste ? ' (exemplos do Modo teste)' : ''}`);
         } catch (e) {
           falha(`minerar: ${e.message}`);
           etapa('minerar', 'erro', e.message);
@@ -251,8 +218,8 @@ export async function produzirDia({
     if (!semRoteiro.length) {
       etapa('roteiros', 'ok', 'todos os produtos já têm roteiro');
     } else if (sim) {
-      for (const p of semRoteiro) escreverRoteiroSimulado(p, cfg.produzir.versoes);
-      etapa('roteiros', 'ok', `${semRoteiro.length} roteiro(s) simulado(s)`);
+      for (const p of semRoteiro) escreverRoteiroTeste(p, cfg.produzir.versoes);
+      etapa('roteiros', 'ok', `${semRoteiro.length} roteiro(s) de teste`);
     } else if (!localizarClaude(cfg)) {
       falha('roteiros: Claude Code não encontrado (defina "claude.caminho" no config.json)');
       etapa('roteiros', 'erro', 'Claude Code não encontrado');
@@ -281,62 +248,45 @@ export async function produzirDia({
 
     // ---------------- 3) imagens ----------------
     etapa('imagens', 'rodando');
-    const orcamento = criarOrcamento({ cfg, dia, simulado: sim });
     // produtos já entregues no HD (SSD limpo) não geram nada de novo
-    const comStoryboard = validos.filter((p) => ehStoryboard(lerRoteiro(p)) && !lerStatus(p)?.entregue);
-    const precisam = comStoryboard.filter((p) => imagensFaltando(p).length);
-    const provImg = provedorImagem(cfg);
+    const ativos = validos.filter((p) => !lerStatus(p)?.entregue);
+    const precisam = ativos.filter((p) => imagensFaltando(p).length);
     // ComfyUI: confere (e, se configurado, inicia) uma vez antes de TODAS as imagens
-    const precisaGpu = !sim && (provImg === 'local' || provedorVideo(cfg) === 'local');
+    const precisaGpu = ativos.some((p) => !ehTeste(p) && (imagensFaltando(p).length || clipesFaltando(p, cfg).length));
     let comfyOk = false;
-    if (precisaGpu && (precisam.length || comStoryboard.some((p) => clipesFaltando(p, cfg).length))) {
+    if (precisaGpu) {
       const espaco = avisoDeEspaco(cfg);
       if (espaco) falha(espaco);
       const st = await garantirComfy(cfg, { aoLinha: linha });
       comfyOk = st.online;
       if (comfyOk) linha(`ComfyUI pronto: ${st.gpu}, ${st.vram_livre_gb} GB de VRAM livre`);
-      else falha(`ComfyUI ${st.erro ?? 'indisponível'} — imagens com as fotos do produto e cenas com Ken Burns`);
+      else falha(`ComfyUI ${st.erro ?? 'indisponível'} — vídeos com as fotos do produto (Ken Burns)`);
     }
+    const podeGerar = (p) => ehTeste(p) || comfyOk;
     if (!precisam.length) {
-      etapa('imagens', 'ok', comStoryboard.length ? 'todas as imagens já existem' : 'nenhum roteiro em formato storyboard');
-    } else if (!sim && provImg === 'fotos') {
-      etapa('imagens', 'pulada', 'usando as fotos do produto (provedor "fotos")');
-    } else if (!sim && provImg === 'local' && !comfyOk) {
+      etapa('imagens', 'ok', ativos.length ? 'todas as imagens já existem' : 'nenhum roteiro válido');
+    } else if (!precisam.some(podeGerar)) {
       etapa('imagens', 'pulada', 'ComfyUI indisponível — usando as fotos do produto');
-    } else if (!sim && provImg === 'gemini' && !temGemini()) {
-      falha('imagens: sem GEMINI_API_KEY no .env — vídeos montados com as fotos reais');
-      etapa('imagens', 'pulada', 'sem GEMINI_API_KEY (vídeos com as fotos reais)');
     } else {
       let geradas = 0;
-      let semOrcamento = 0;
-      const reais = precisam.filter((p) => !produtoSimulado(p));
-      if (usarLote(cfg, auto) && !sim && reais.length) {
-        linha(`Enviando ${reais.length} produto(s) num lote da Batch API (metade do preço)…`);
-        const r = await gerarImagensEmLote({ pastas: reais, cfg, orcamento, dia, aoLinha: linha });
+      const alvos = precisam.filter(podeGerar);
+      for (const [i, p] of alvos.entries()) {
+        aoEvento({ tipo: 'etapa', etapa: 'imagens', estado: 'rodando', mensagem: `produto ${i + 1}/${alvos.length}` });
+        const r = await gerarImagensProduto({ pasta: p, cfg, teste: ehTeste(p), aoLinha: linha });
         geradas += r.geradas;
         estado.contagem.imagens += r.geradas;
-        semOrcamento += r.semOrcamento.length;
-        if (r.expirou) linha('O lote não terminou a tempo: o restante será gerado na hora.');
-      }
-      for (const [i, p] of precisam.entries()) {
-        if (!imagensFaltando(p).length) continue;
-        aoEvento({ tipo: 'etapa', etapa: 'imagens', estado: 'rodando', mensagem: `produto ${i + 1}/${precisam.length}` });
-        const r = await gerarImagensProduto({ pasta: p, cfg, orcamento, simulado: sim || produtoSimulado(p), aoLinha: linha });
-        geradas += r.geradas;
-        estado.contagem.imagens += r.geradas;
-        if (r.semOrcamento) semOrcamento++;
         for (const f of r.falhas) falha(`${path.basename(p)}: imagem ${f}`);
       }
-      etapa('imagens', 'ok', `${geradas} imagem(ns) gerada(s)${semOrcamento ? ` · ${semOrcamento} produto(s) no modo econômico (limite de gasto)` : ''}`);
+      etapa('imagens', 'ok', `${geradas} imagem(ns) gerada(s)${alvos.length < precisam.length ? ` · ${precisam.length - alvos.length} produto(s) com as fotos (ComfyUI indisponível)` : ''}`);
     }
 
-    // pausa opcional para revisar a prancha antes dos clipes (que custam mais / demoram mais)
-    if (cfg.produzir.pausar_no_storyboard && !auto && !estado.revisado && geraClipes(cfg)) {
+    // pausa opcional para revisar a prancha antes dos clipes (que demoram mais)
+    if (cfg.produzir.pausar_no_storyboard && !auto && !estado.revisado) {
       estado.estado = 'pausado';
       for (const id of ['clipes', 'montar', 'postar']) estado.etapas[id].mensagem = 'aguardando sua revisão do storyboard';
       gravar();
       linha('Pausado: revise as pranchas (aba Material) e clique em "Continuar" para gerar os clipes e montar.');
-      const relatorio = montarRelatorio({ estado, dia, pastaDia, inicio, gastoAntes, sim, videosAntes, montagem });
+      const relatorio = montarRelatorio({ estado, pastaDia, inicio, videosAntes });
       aoEvento({ tipo: 'fim', relatorio, pausado: true });
       return relatorio;
     }
@@ -344,30 +294,28 @@ export async function produzirDia({
     // ---------------- 4) clipes ----------------
     // (todas as imagens de todos os produtos já foram feitas: agora só o modelo de vídeo fica na GPU)
     etapa('clipes', 'rodando');
-    const provVid = provedorVideo(cfg);
-    if (!geraClipes(cfg)) {
-      etapa('clipes', 'pulada', provVid === 'flow_manual' ? 'Flow manual: envie os clipes na aba Material (o vídeo é remontado)' : 'Ken Burns (sem clipes)');
-    } else if (!sim && provVid === 'local' && !comfyOk) {
+    const comClipe = ativos.filter((p) => clipesFaltando(p, cfg).length);
+    const alvosClipe = comClipe.filter(podeGerar);
+    if (!comClipe.length) {
+      etapa('clipes', 'ok', 'todos os clipes já existem');
+    } else if (!alvosClipe.length) {
       etapa('clipes', 'pulada', 'ComfyUI indisponível — cenas com Ken Burns');
-    } else if (!sim && provVid === 'api' && !temGemini()) {
-      etapa('clipes', 'pulada', 'sem GEMINI_API_KEY (Ken Burns)');
     } else {
       let gerados = 0;
-      const alvos = comStoryboard.filter((p) => clipesFaltando(p, cfg, undefined, sim).length);
-      for (const [i, p] of alvos.entries()) {
-        aoEvento({ tipo: 'etapa', etapa: 'clipes', estado: 'rodando', mensagem: `produto ${i + 1}/${alvos.length}` });
-        const r = await gerarClipesProduto({ pasta: p, cfg, orcamento, simulado: sim || produtoSimulado(p), aoLinha: linha });
+      for (const [i, p] of alvosClipe.entries()) {
+        aoEvento({ tipo: 'etapa', etapa: 'clipes', estado: 'rodando', mensagem: `produto ${i + 1}/${alvosClipe.length}` });
+        const r = await gerarClipesProduto({ pasta: p, cfg, teste: ehTeste(p), aoLinha: linha });
         gerados += r.gerados;
         estado.contagem.clipes += r.gerados;
         for (const f of r.falhas) falha(`${path.basename(p)}: clipe ${f}`);
       }
-      etapa('clipes', 'ok', alvos.length ? `${gerados} clipe(s) gerado(s)` : 'todos os clipes já existem');
+      etapa('clipes', 'ok', `${gerados} clipe(s) gerado(s)`);
     }
 
     // ---------------- 5) montar + 6) postar ----------------
     etapa('montar', 'rodando');
     try {
-      montagem = await executarMontagem({ cfg, pastaDia, origem: 'produção', aoProgresso });
+      const montagem = await executarMontagem({ cfg, pastaDia, origem: 'produção', aoProgresso });
       const vs = montagem.resultados.flatMap((r) => r.versoes);
       const falhasM = vs.filter((v) => !v.ok);
       for (const r of montagem.resultados) {
@@ -391,35 +339,31 @@ export async function produzirDia({
     estado.fim = new Date().toISOString();
     for (const e of Object.values(estado.etapas)) if (e.estado === 'rodando') e.estado = 'erro';
     if (estado.estado !== 'pausado') {
-      estado.relatorio = montarRelatorio({ estado, dia, pastaDia, inicio, gastoAntes, sim, videosAntes, montagem });
+      estado.relatorio = montarRelatorio({ estado, pastaDia, inicio, videosAntes });
       gravar();
       escreverRelatorioTxt(pastaDia, estado.relatorio);
       if (existsSync(pastaDia)) atualizarResumoDia(pastaDia);
     }
     trava.soltar();
   }
-  log.info(`Produção terminada: ${estado.relatorio.videos_gerados} vídeo(s) novo(s), ${estado.falhas.length} aviso(s)/falha(s), US$ ${estado.relatorio.custo_usd.toFixed(2)}, ${estado.relatorio.minutos} min`);
+  log.info(`Produção terminada: ${estado.relatorio.videos_gerados} vídeo(s) novo(s), ${estado.falhas.length} aviso(s)/falha(s), ${estado.relatorio.minutos} min`);
   aoEvento({ tipo: 'fim', relatorio: estado.relatorio });
   return estado.relatorio;
 }
 
-function montarRelatorio({ estado, dia, pastaDia, inicio, gastoAntes, sim, videosAntes }) {
+function montarRelatorio({ estado, pastaDia, inicio, videosAntes }) {
   const produtos = listarProdutosDoDia(pastaDia);
   const videosTotal = produtos.reduce((s, p) => s + videosProntos(p).length, 0);
-  const custo = arredondar(gastoDoDia(dia, { simulado: sim }) - gastoAntes);
   return {
-    dia,
-    simulado: sim,
+    dia: estado.dia,
+    teste: estado.teste,
     estado: estado.estado,
-    modo_video: estado.modo_video,
     produtos: produtos.length,
     videos_total: videosTotal,
     videos_gerados: Math.max(0, videosTotal - videosAntes),
     imagens_geradas: estado.contagem?.imagens ?? 0,
     clipes_gerados: estado.contagem?.clipes ?? 0,
     falhas: estado.falhas,
-    custo_usd: custo,
-    gasto_dia_usd: gastoDoDia(dia, { simulado: sim }),
     minutos: Math.round((Date.now() - inicio) / 6000) / 10,
     etapas: Object.fromEntries(Object.entries(estado.etapas).map(([k, v]) => [k, `${v.estado}${v.mensagem ? ` — ${v.mensagem}` : ''}`])),
     terminou_em: new Date().toISOString(),
@@ -429,10 +373,9 @@ function montarRelatorio({ estado, dia, pastaDia, inicio, gastoAntes, sim, video
 function escreverRelatorioTxt(pastaDia, r) {
   if (!existsSync(pastaDia)) return;
   const linhas = [
-    `Relatório da produção — ${r.dia}${r.simulado ? ' (SIMULADO)' : ''}`,
-    `Situação: ${r.estado} · vídeo: ${r.modo_video} · ${r.minutos} min`,
+    `Relatório da produção — ${r.dia}${r.teste ? ' (MODO TESTE)' : ''}`,
+    `Situação: ${r.estado} · ${r.minutos} min`,
     `Produtos: ${r.produtos} · imagens: ${r.imagens_geradas} · clipes: ${r.clipes_gerados} · vídeos novos: ${r.videos_gerados} · vídeos no dia: ${r.videos_total}`,
-    `Custo desta produção: US$ ${r.custo_usd.toFixed(2)} · gasto do dia: US$ ${r.gasto_dia_usd.toFixed(2)}${r.simulado ? ' (simulado)' : ''}`,
     '',
     'Etapas:',
     ...ETAPAS_PRODUCAO.map((e) => `  ${e.titulo}: ${r.etapas[e.id]}`),
@@ -444,12 +387,13 @@ function escreverRelatorioTxt(pastaDia, r) {
 }
 
 // ------------------------------------------------------------------ terminal
+const formatarMinutos = (m) => (m < 60 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1).replace('.', ',')} h`);
+
 function mostrarEstimativa(e) {
-  console.log(`\nEstimativa para ${e.dia}${e.simulado ? ' (SIMULADO — não gasta nada)' : ''}:`);
+  console.log(`\nEstimativa para ${e.dia}${e.teste ? ' (MODO TESTE — sem GPU)' : ''}:`);
   console.log(`  produtos: ${e.produtos_existentes} no dia + ${e.produtos_novos} a minerar`);
-  console.log(`  imagens: ${e.imagens} (US$ ${e.usd_imagens.toFixed(2)}${e.lote ? ', lote batch' : ''}) · clipes: ${e.clipes} (US$ ${e.usd_clipes.toFixed(2)}) · modo ${e.modo_video}`);
-  console.log(`  → este lote vai custar ~US$ ${e.usd_total.toFixed(2)}`);
-  console.log(`  gasto hoje: US$ ${e.gasto_hoje.toFixed(2)}${e.limite ? ` de US$ ${e.limite.toFixed(2)} (limite diário)` : ' (sem limite)'}`);
+  console.log(`  imagens: ${e.imagens} · clipes: ${e.clipes} (${e.cenas_animadas === 'gancho' ? 'só o gancho' : 'todas as cenas'})`);
+  console.log(`  → deve levar ~${formatarMinutos(e.minutos)} no seu PC`);
   for (const a of e.avisos) console.log(`  ⚠ ${a}`);
 }
 
@@ -477,17 +421,12 @@ async function main() {
   const cfg = carregarConfig();
   const noite = args.includes('--noite');
   const auto = args.includes('--auto') || noite;
-  if (noite) {
-    // modo noite: tudo no seu PC (ComfyUI), sem gastar com APIs
-    cfg.provedores.imagem = 'local';
-    cfg.provedores.video = 'local';
-    cfg.comfy.auto_iniciar = true;
-  }
-  const simulado = args.includes('--simulado') ? true : null;
+  if (noite) cfg.comfy.auto_iniciar = true; // de madrugada, abre o ComfyUI sozinho
+  const teste = args.includes('--teste') ? true : null;
   const qtd = valor('--quantidade') ?? valor('--qtd');
   const quantidade = qtd ? parseInt(qtd, 10) : null;
 
-  const est = estimarProducao({ cfg, dia, quantidade, simulado, auto });
+  const est = estimarProducao({ cfg, dia, quantidade, teste });
   mostrarEstimativa(est);
   if (args.includes('--estimar')) return 0;
   if (!auto && !args.includes('--sim') && process.stdin.isTTY) {
@@ -499,9 +438,9 @@ async function main() {
       return 0;
     }
   }
-  const r = await produzirDia({ cfg, dia, simulado, auto, quantidade, continuar: args.includes('--continuar'), origem: noite ? 'modo noite' : auto ? 'agendador' : 'terminal' });
-  console.log(`\n${r.estado === 'pausado' ? 'PAUSADO para revisão' : 'Pronto'}: ${r.videos_gerados} vídeo(s) novo(s) · US$ ${r.custo_usd.toFixed(2)} · ${r.minutos} min`);
-  console.log(`Relatório: saida/${dia}/relatorio.txt · vídeos em saida/${dia}/_PARA_POSTAR/`);
+  const r = await produzirDia({ cfg, dia, teste, auto, quantidade, continuar: args.includes('--continuar'), origem: noite ? 'modo noite' : auto ? 'agendador' : 'terminal' });
+  console.log(`\n${r.estado === 'pausado' ? 'PAUSADO para revisão' : 'Pronto'}: ${r.videos_gerados} vídeo(s) novo(s) · ${r.minutos} min`);
+  console.log(`Relatório: ${path.join(pastaDoDia(dia, cfg), 'relatorio.txt')} · vídeos em _PARA_POSTAR/`);
   if (noite) desligarAoTerminar(cfg);
   return r.estado === 'erro' ? 1 : 0;
 }

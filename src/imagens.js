@@ -1,5 +1,5 @@
-// Utilitários de imagem com ffmpeg: foto de referência reduzida, imagens
-// simuladas (para testar sem API), prancha do storyboard e clipe simulado.
+// Utilitários de imagem com ffmpeg: foto de referência reduzida, prancha do storyboard
+// e as imagens/clipes de mentira do Modo teste (sem GPU).
 import { mkdtempSync, copyFileSync, existsSync, writeFileSync, rmSync, renameSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -32,7 +32,7 @@ async function gravarAtomico(saida, fn) {
   renameSync(tmp, saida);
 }
 
-/** Reduz a foto do produto (lado maior ≤ max) em JPG — menos bytes para a API. */
+/** Reduz a foto do produto (lado maior ≤ max) em JPG — referência leve para o ComfyUI. */
 export async function prepararReferencia(arquivo, saida, max = 1024) {
   await gravarAtomico(saida, (tmp) => ffmpeg(['-i', arquivo, '-vf',
     `scale='if(gt(iw,ih),min(${max},iw),-2)':'if(gt(iw,ih),-2,min(${max},ih))',format=yuvj420p`,
@@ -41,8 +41,8 @@ export async function prepararReferencia(arquivo, saida, max = 1024) {
 
 const CORES = [['0xF1ECE4', '0x2F6B8A'], ['0xE6EEF2', '0xD9643A'], ['0xF4F1EA', '0x3E8E6A'], ['0xEFE7EE', '0x8A4F7D'], ['0xF3EFE0', '0xB08A2E'], ['0xE8F0EC', '0x4A6FA5']];
 
-/** "Foto" simulada de produto: fundo claro + caixa colorida + rótulo. */
-export async function desenharFotoSimulada(saida, { rotulo = '', indice = 0, w = 1080, h = 1080 } = {}) {
+/** "Foto" de produto do Modo teste: fundo claro + caixa colorida + rótulo. */
+export async function desenharFotoTeste(saida, { rotulo = '', indice = 0, w = 1080, h = 1080 } = {}) {
   saida = path.resolve(saida); // o ffmpeg roda numa pasta temporária: caminhos absolutos
   const { tmp, temFonte, limpar } = pastaTemporaria();
   try {
@@ -55,7 +55,7 @@ export async function desenharFotoSimulada(saida, { rotulo = '', indice = 0, w =
       `drawbox=x=${x + 18}:y=${y + 22}:w=${bw}:h=${bh}:color=black@0.12:t=fill,` +
       `drawbox=x=${x}:y=${y}:w=${bw}:h=${bh}:color=${cor}:t=fill,` +
       `drawbox=x=${x + Math.round(bw * 0.15)}:y=${y + Math.round(bh * 0.4)}:w=${Math.round(bw * 0.7)}:h=${Math.round(bh * 0.08)}:color=white@0.7:t=fill` +
-      texto(tmp, temFonte, 1, 'FOTO SIMULADA', { tamanho: Math.round(w * 0.05), y: Math.round(h * 0.07), cor: '0x8A8A8A' }) +
+      texto(tmp, temFonte, 1, 'FOTO DE TESTE', { tamanho: Math.round(w * 0.05), y: Math.round(h * 0.07), cor: '0x8A8A8A' }) +
       texto(tmp, temFonte, 2, rotulo.slice(0, 32).toUpperCase(), { tamanho: Math.round(w * 0.04), y: Math.round(h * 0.88), cor: '0x5A5A5A' });
     await gravarAtomico(saida, (t) => ffmpeg(['-f', 'lavfi', '-i', filtro, '-frames:v', '1', '-q:v', '2', t], { cwd: tmp }));
   } finally {
@@ -64,10 +64,10 @@ export async function desenharFotoSimulada(saida, { rotulo = '', indice = 0, w =
 }
 
 /**
- * Imagem de storyboard SIMULADA (9:16): a foto real do produto sobre um fundo
- * colorido, com "CENA N" — dá para testar a esteira inteira sem pagar API.
+ * Imagem de storyboard do Modo teste (9:16): a foto do produto sobre um fundo
+ * colorido, com "CENA N" — testa a esteira inteira sem a GPU.
  */
-export async function desenharCenaSimulada(saida, { foto, numero, w = 768, h = 1376 }) {
+export async function desenharCenaTeste(saida, { foto, numero, w = 768, h = 1376 }) {
   saida = path.resolve(saida);
   foto = path.resolve(foto);
   const { tmp, temFonte, limpar } = pastaTemporaria();
@@ -77,15 +77,15 @@ export async function desenharCenaSimulada(saida, { foto, numero, w = 768, h = 1
       `color=c=${fundo}:s=${w}x${h}[bg];` +
       `[0:v]scale=${Math.round(w * 0.8)}:${Math.round(h * 0.5)}:force_original_aspect_ratio=decrease[fg];` +
       `[bg][fg]overlay=(W-w)/2:(H-h)/2,format=rgb24` +
-      texto(tmp, temFonte, 1, `CENA ${numero} (SIMULADA)`, { tamanho: Math.round(w * 0.06), y: Math.round(h * 0.1), cor: '0x333333' });
+      texto(tmp, temFonte, 1, `CENA ${numero} (TESTE)`, { tamanho: Math.round(w * 0.06), y: Math.round(h * 0.1), cor: '0x333333' });
     await gravarAtomico(saida, (t) => ffmpeg(['-i', foto, '-filter_complex', filtro, '-frames:v', '1', t], { cwd: tmp }));
   } finally {
     limpar();
   }
 }
 
-/** Clipe SIMULADO: zoom lento sobre a imagem (no lugar do vídeo da IA). */
-export async function desenharClipeSimulado(saida, { imagem, segundos = 4, fps = 24 }) {
+/** Clipe do Modo teste: zoom lento sobre a imagem (no lugar do clipe do ComfyUI). */
+export async function desenharClipeTeste(saida, { imagem, segundos = 4, fps = 24 }) {
   const quadros = Math.round(segundos * fps);
   await gravarAtomico(saida, (t) => ffmpeg(['-i', imagem, '-filter_complex',
     `[0:v]scale=1440:2560:force_original_aspect_ratio=increase,crop=1440:2560,` +

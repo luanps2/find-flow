@@ -1,8 +1,8 @@
-// Aba MINERAR: busca produtos na Shopee (ou simulados), mostra a pontuação e
+// Aba MINERAR: busca produtos na Shopee (ou os exemplos do Modo teste), mostra a pontuação e
 // cria os produtos escolhidos no dia (foto + link de afiliado).
 import { api, esc, avisar, $, $$ } from '../app.js';
 
-let ultimaBusca = null; // { candidatos, selecionados, simulado, avisos }
+let ultimaBusca = null; // { candidatos, selecionados, teste, avisos }
 
 const brl = (v) => `R$ ${Number(v ?? 0).toFixed(2).replace('.', ',')}`;
 const milhar = (n) => Number(n ?? 0).toLocaleString('pt-BR');
@@ -17,7 +17,7 @@ function htmlResultado(r) {
   return `
     <div class="cartao">
       <div class="cabecalho-aba" style="margin-bottom:10px">
-        <div><h2>${r.candidatos.length} candidato(s)${r.simulado ? ' <span class="etiqueta">simulado</span>' : ''}</h2>
+        <div><h2>${r.candidatos.length} candidato(s)${r.teste ? ' <span class="etiqueta">Modo teste</span>' : ''}</h2>
           <p class="fraco">Marcados: os escolhidos pela pontuação (rodízio entre as buscas, limite por categoria). O preço é só referência — nunca vai no vídeo.</p></div>
         <button class="btn grande" id="btn-criar-minerados">Criar <span id="qtd-sel">${sel.size}</span> produto(s)</button>
       </div>
@@ -47,13 +47,13 @@ export async function render(alvo, ctx) {
   const conf = await api('configuracoes');
   const valor = (c) => conf.campos.find((x) => x.caminho === c)?.valor;
   const temChaves = conf.chaves.SHOPEE_APP_ID.configurada && conf.chaves.SHOPEE_APP_SECRET.configurada;
-  const simuladoPadrao = valor('simulado') || !temChaves;
+  const testePadrao = valor('modo_teste') || !temChaves;
 
   alvo.innerHTML = `
     <div class="cabecalho-aba">
       <div><h1>Minerar produtos</h1>
         <p>Busca na Shopee Affiliate API, pontua (comissão × vendas × nota, bônus na faixa de preço) e cria os produtos no dia <strong>${esc(ctx.dia)}</strong>.
-        ${temChaves ? '' : '<br><span class="aviso-texto">Sem SHOPEE_APP_ID / SHOPEE_APP_SECRET no .env — usando dados simulados.</span>'}</p></div>
+        ${temChaves ? '' : '<br><span class="aviso-texto">Sem as chaves da Shopee no .env — só dá para buscar no Modo teste (produtos de exemplo).</span>'}</p></div>
     </div>
     <form id="form-minerar" class="cartao" style="margin-bottom:16px">
       <div class="campos minerar-campos">
@@ -61,7 +61,7 @@ export async function render(alvo, ctx) {
           <input name="palavras" value="${esc((valor('mineracao.palavras_chave') ?? []).join(', '))}"></label>
         <label><span class="rotulo">Quantidade</span>
           <input name="quantidade" type="number" min="1" max="50" value="${esc(valor('mineracao.quantidade') ?? 10)}"></label>
-        <label class="check" style="align-self:end"><input type="checkbox" name="simulado" ${simuladoPadrao ? 'checked' : ''} ${temChaves ? '' : 'disabled'}> Simulado</label>
+        <label class="check" style="align-self:end"><input type="checkbox" name="teste" ${testePadrao ? 'checked' : ''} ${temChaves ? '' : 'disabled'}> Modo teste</label>
         <button class="btn" type="submit" id="btn-buscar" style="align-self:end">Buscar</button>
       </div>
     </form>
@@ -83,7 +83,7 @@ export async function render(alvo, ctx) {
       ev.target.disabled = true;
       ev.target.textContent = 'Criando (fotos e links)…';
       try {
-        const r = await api(`dia/${ctx.dia}/minerar/criar`, { metodo: 'POST', corpo: { ofertas: escolhidas, simulado: ultimaBusca.simulado } });
+        const r = await api(`dia/${ctx.dia}/minerar/criar`, { metodo: 'POST', corpo: { ofertas: escolhidas, teste: ultimaBusca.teste } });
         $('#criados-minerar').innerHTML = `
           <div class="cartao" style="margin-top:16px">
             <h2>${r.criados.length} produto(s) criado(s)</h2>
@@ -113,7 +113,7 @@ export async function render(alvo, ctx) {
     try {
       ultimaBusca = await api(`dia/${ctx.dia}/minerar/buscar`, {
         metodo: 'POST',
-        corpo: { palavras: f.get('palavras'), quantidade: f.get('quantidade'), simulado: f.get('simulado') === 'on' || !temChaves },
+        corpo: { palavras: f.get('palavras'), quantidade: f.get('quantidade'), teste: f.get('teste') === 'on' || !temChaves },
       });
       $('#resultado-minerar').innerHTML = htmlResultado(ultimaBusca);
       $('#criados-minerar').innerHTML = '';

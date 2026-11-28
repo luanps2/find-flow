@@ -7,7 +7,12 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
 - [x] **0. Commit + mudança de pasta** — commit `9023f5f` na `main`; branch `v2-1clique`; projeto copiado para
   `C:\FindFlow\app` (a pasta antiga `J:\Downloads\automation\top-achados-esteira` fica até o usuário confirmar);
   dia `2026-11-25` arquivado em `J:\FindFlow\arquivo`; simulado `2026-11-26` apagado. Nenhuma tarefa agendada existia.
-- [ ] **1. Refatoração / remoções**
+- [x] **1. Refatoração / remoções** — feito em 2026-11-28. Removidos: `src/gemini.js`, `src/custos.js`, `src/prompts.js`,
+  `src/organizar.js`, `dados/custos.json`, `GEMINI_API_KEY` (do código e do `.env.exemplo`; o `.env` do usuário não foi mexido),
+  `selo_preco`, `provedores`, `imagem_ia`, `video_ia`, `custo`, `organizar`, `cena_faltando`, rota `/organizador` e `/custos`,
+  pasta `modelo/`, upload de modelo/clipe, prompts para copiar, formato antigo de roteiro (`tipo`/`arquivo`/`inicio`).
+  Renomeados: `video_ia.js` → `clipes.js`, `roteiro_simulado.js` → `roteiro_teste.js`, `simulado` → `modo_teste` / `--teste`.
+  Estimativa em minutos. Modo teste não grava em `dados/minerados.json`. Testes: produção 21/21, painel (--sem-claude) 24/24.
 - [ ] **2. Mineração de oportunidades** (+ índice dos feeds + verificador opcional)
 - [ ] **3. Storyboard premium**
 - [ ] **4. Vídeo premium + legenda do post**

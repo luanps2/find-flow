@@ -57,7 +57,7 @@ _trabalho/
 .env.*
 !.env.exemplo
 
-# ---- dados da aplicação (histórico da mineração, custos) ----
+# ---- dados da aplicação (histórico da mineração, tempos medidos) ----
 dados/
 .claude/settings.local.json
 

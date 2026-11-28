@@ -27,8 +27,8 @@ description: Padrões de UI/UX do painel do FindFlow. Use sempre que criar ou al
 - Tipografia: 12/14/16/20/24/32 px; títulos 600, corpo 400; números com font-variant-numeric: tabular-nums.
 
 ## Layout
-- Cabeçalho fixo: logo "FindFlow", status das integrações (Shopee, Gemini, Claude) como pontos coloridos com tooltip, custo do dia, alternador de tema, engrenagem.
-- Barra de comando (hero): palavra-chave + quantidade (stepper − / +) + modo de vídeo (controle segmentado) + botão INICIAR grande. Abaixo, uma linha com o custo estimado antes de iniciar.
+- Cabeçalho fixo: logo "FindFlow", status como pílulas com tooltip (PC/VRAM do ComfyUI, Claude, Shopee, espaço C:/J:), seletor de data discreto, alternador de tema, engrenagem.
+- Barra de comando (hero): palavra-chave opcional + quantidade (stepper − / +) + botão PRODUZIR grande. Abaixo, uma linha com o tempo estimado ("~95 min para 10 produtos"). Nada de dinheiro: tudo roda no PC.
 - Lote em andamento: grade de cards de produto (auto-fill, mínimo 320 px).
 - Seção "Prontos para postar": grade de cards de vídeo 9:16.
 - Configurações: drawer lateral à direita, com seções agrupadas e botão Salvar fixo no rodapé.
@@ -39,9 +39,8 @@ description: Padrões de UI/UX do painel do FindFlow. Use sempre que criar ou al
 - Campo de texto, stepper numérico, controle segmentado, switch, select.
 - Card de produto com: miniatura, nome (2 linhas no máximo), pontuação em pílula, stepper horizontal das etapas (Buscar → Imagens → Storyboard → Vídeo → Narração → Montagem → Pronto) com a etapa atual animada, barra de progresso, prancha do storyboard em miniaturas 9:16 clicáveis (abre lightbox), lista "o que falta" e ações.
 - Card de vídeo pronto: player 9:16 com poster, botões Copiar legenda / Copiar link / Baixar / Marcar como postado; postado fica com selo e opacidade reduzida.
-- Fila Flow: por cena, imagem + botão "Copiar prompt" + área de soltar o clipe com contorno tracejado que destaca ao arrastar.
 - Toasts (canto inferior direito, somem em 4 s, ação "Desfazer" quando fizer sentido).
-- Diálogo de confirmação antes de qualquer ação que gaste dinheiro, mostrando o valor estimado.
+- Diálogo de confirmação só antes de ações demoradas ou destrutivas (ex.: apagar, refazer tudo), mostrando o tempo estimado.
 - Skeletons durante carregamento; estados vazios com ícone, frase curta e a próxima ação ("Nenhum lote ainda — digite uma palavra-chave ou só clique em Iniciar").
 - Log técnico só dentro de um "Detalhes" recolhível em cada card (nunca em destaque).
 
@@ -59,7 +58,7 @@ description: Padrões de UI/UX do painel do FindFlow. Use sempre que criar ou al
 - Áreas clicáveis com pelo menos 40×40 px.
 
 ## Checklist de revisão (rodar ao final de cada mudança de UI)
-1. Abrir o painel no teste e2e (Edge) e tirar capturas: estado vazio, lote em andamento, fila Flow, prontos para postar, drawer de configurações, tema claro e escuro, largura 1366 px e 820 px.
+1. Abrir o painel no teste e2e (Edge) e tirar capturas: estado vazio, lote em andamento, prontos para postar, drawer de configurações, tema claro e escuro, largura 1366 px e 820 px.
 2. Olhar as capturas e corrigir: desalinhamentos, textos cortados, contraste, espaçamentos fora da grade, cores fora dos tokens.
 3. Confirmar navegação por teclado e foco visível.
 4. Confirmar que não há texto técnico visível fora de "Detalhes".

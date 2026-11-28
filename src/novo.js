@@ -73,7 +73,7 @@ export function criarProdutos(lista, pastaDia) {
     }
     numero++;
     const pasta = path.join(pastaDia, `${String(numero).padStart(3, '0')}_${slugificar(p.nome)}`);
-    for (const sub of ['fotos', 'clipes', 'modelo']) mkdirSync(path.join(pasta, sub), { recursive: true });
+    for (const sub of ['fotos']) mkdirSync(path.join(pasta, sub), { recursive: true });
     const produto = {
       nome: p.nome,
       preco: p.preco,

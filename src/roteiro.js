@@ -1,18 +1,12 @@
-// Leitura e validação do roteiro.json (com ou sem versões).
-//
-// Formato com versões (recomendado):
-//   { "versoes": [ { "id": "v1", "voz": "...", "cenas": [...], "legenda_post": "...", "hashtags": [...] }, ... ] }
-// Formato antigo (uma versão só) continua aceito:
-//   { "voz": "...", "cenas": [...], "legenda_post": "...", "hashtags": [...] }
-//
-// Formato STORYBOARD (produção automática): 6 imagens por produto, compartilhadas
-// pelas versões — cada cena da versão aponta para uma imagem ("imagem": 1..6):
+// Leitura e validação do roteiro.json — formato STORYBOARD (o único aceito):
+// 6 imagens por produto, compartilhadas pelas versões; cada cena da versão aponta
+// para uma imagem ("imagem": 1..6):
 //   { "produto_en": "black robot vacuum", "texto_logo": "idali Life",
 //     "storyboard": [ { "cena": 1, "papel": "gancho", "prompt_imagem": "...", "prompt_movimento": "..." }, ... ],
-//     "versoes": [ { "id": "v1", "cenas": [ { "imagem": 1, "texto_tela": "...", "narracao": "..." }, ... ] } ] }
+//     "versoes": [ { "id": "v1", "voz": "...", "cenas": [ { "imagem": 1, "texto_tela": "...", "narracao": "..." }, ... ],
+//                    "legenda_post": "...", "hashtags": [...] } ] }
 import { verificarValores, encontrarValores } from './validacao.js';
 
-export const TIPOS_CENA = ['clipe', 'foto', 'modelo'];
 export const PALAVRAS_POR_SEGUNDO = 3.3; // medido com edge-tts pt-BR a +8% (só a fala, 2026-11-28)
 const PAUSA_FALA_SEG = 0.26; // silêncio inicial da voz (~0,14 s) + cauda mantida (0,12 s)
 
@@ -59,23 +53,23 @@ export function validarRoteiro(roteiro, cfg) {
   const ids = new Set();
 
   // ---------- storyboard (imagens do produto) ----------
-  const sb = ehStoryboard(roteiro);
-  const totalImagens = sb ? roteiro.storyboard.length : 0;
-  const esperadas = cfg.storyboard?.cenas ?? 6;
-  if (sb) {
-    if (totalImagens !== esperadas) erros.push(`storyboard com ${totalImagens} imagem(ns) (são ${esperadas})`);
-    roteiro.storyboard.forEach((img, i) => {
-      const n = i + 1;
-      if (Number(img.cena ?? n) !== n) avisos.push(`storyboard item ${n}: "cena" deveria ser ${n}`);
-      if (!String(img.prompt_imagem ?? '').trim()) erros.push(`storyboard cena ${n}: sem prompt_imagem`);
-      if (cfg.bloqueio_valores.ativo) {
-        for (const campo of ['prompt_imagem', 'prompt_movimento', 'prompt_video']) {
-          const v = encontrarValores(img[campo], cfg.bloqueio_valores.padroes);
-          if (v.length) (cfg.bloqueio_valores.acao === 'aviso' ? avisos : erros).push(`storyboard cena ${n} ${campo} contém valor: ${v.map((x) => `"${x}"`).join(', ')}`);
-        }
-      }
-    });
+  if (!ehStoryboard(roteiro)) {
+    return { erros: ['roteiro sem "storyboard" (o formato antigo, com cenas clipe/foto/modelo, não é mais aceito)'], avisos, versoes };
   }
+  const totalImagens = roteiro.storyboard.length;
+  const esperadas = cfg.storyboard?.cenas ?? 6;
+  if (totalImagens !== esperadas) erros.push(`storyboard com ${totalImagens} imagem(ns) (são ${esperadas})`);
+  roteiro.storyboard.forEach((img, i) => {
+    const n = i + 1;
+    if (Number(img.cena ?? n) !== n) avisos.push(`storyboard item ${n}: "cena" deveria ser ${n}`);
+    if (!String(img.prompt_imagem ?? '').trim()) erros.push(`storyboard cena ${n}: sem prompt_imagem`);
+    if (cfg.bloqueio_valores.ativo) {
+      for (const campo of ['prompt_imagem', 'prompt_movimento', 'prompt_video']) {
+        const v = encontrarValores(img[campo], cfg.bloqueio_valores.padroes);
+        if (v.length) (cfg.bloqueio_valores.acao === 'aviso' ? avisos : erros).push(`storyboard cena ${n} ${campo} contém valor: ${v.map((x) => `"${x}"`).join(', ')}`);
+      }
+    }
+  });
 
   for (const v of versoes) {
     const p = `versão ${v.id}`;
@@ -85,26 +79,22 @@ export function validarRoteiro(roteiro, cfg) {
       erros.push(`${p}: sem "cenas"`);
       continue;
     }
-    if (sb && v.cenas.length !== esperadas) avisos.push(`${p}: ${v.cenas.length} cenas (o storyboard pede ${esperadas})`);
+    if (v.cenas.length !== esperadas) avisos.push(`${p}: ${v.cenas.length} cenas (o storyboard pede ${esperadas})`);
     v.cenas.forEach((c, i) => {
       const n = i + 1;
-      if (sb && c.imagem != null) {
+      if (c.imagem == null) {
+        erros.push(`${p} cena ${n}: sem "imagem" (número da imagem do storyboard)`);
+      } else {
         const img = Number(c.imagem);
         if (!Number.isInteger(img) || img < 1 || img > totalImagens) erros.push(`${p} cena ${n}: "imagem" ${c.imagem} não existe no storyboard (1 a ${totalImagens})`);
-      } else if (sb && !c.tipo) {
-        erros.push(`${p} cena ${n}: sem "imagem" (número da imagem do storyboard)`);
-      } else if (!TIPOS_CENA.includes(String(c.tipo ?? '').toLowerCase())) {
-        erros.push(`${p} cena ${n}: tipo inválido "${c.tipo}"`);
       }
       if (!String(c.narracao ?? '').trim()) avisos.push(`${p} cena ${n}: sem narração`);
       const palavrasTela = String(c.texto_tela ?? '').split(/\s+/).filter(Boolean).length;
       if (palavrasTela > 4) avisos.push(`${p} cena ${n}: texto_tela com ${palavrasTela} palavras (máx. 4)`);
     });
-    if (sb) {
-      const ultima = v.cenas.at(-1) ?? {};
-      if (!/link|descri|confer|corre|garant/i.test(`${ultima.narracao ?? ''} ${ultima.texto_tela ?? ''}`)) {
-        avisos.push(`${p}: a última cena deveria ser o CTA ("o link está na descrição")`);
-      }
+    const ultima = v.cenas.at(-1) ?? {};
+    if (!/link|descri|confer|corre|garant/i.test(`${ultima.narracao ?? ''} ${ultima.texto_tela ?? ''}`)) {
+      avisos.push(`${p}: a última cena deveria ser o CTA ("o link está na descrição")`);
     }
     const dur = estimarDuracao(v, cfg);
     const alvo = cfg.duracao_alvo ?? { min: 12, max: 15 };

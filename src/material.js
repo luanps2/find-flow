@@ -1,16 +1,14 @@
-// Material de um produto (fotos/, modelo/, clipes/): listar, salvar e remover arquivos.
-// Usado pelo painel (upload) e pelo organizar.js.
+// Material de um produto: fotos/ (enviadas por você ou baixadas pela mineração) e
+// clipes/ (feitos pelo ComfyUI). Listar, salvar (só fotos) e remover arquivos — usado pelo painel.
 import { existsSync, readdirSync, statSync, writeFileSync, unlinkSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { atualizarMaterial, EXT_IMAGEM, EXT_VIDEO } from './status.js';
 
-export const SUBPASTAS = ['fotos', 'modelo', 'clipes'];
+export const SUBPASTAS = ['fotos', 'clipes'];
 
-/** Extensões aceitas no upload do painel, por subpasta. */
+/** Extensões aceitas no upload do painel, por subpasta (só as fotos do produto são enviadas). */
 export const ACEITOS_UPLOAD = {
   fotos: new Set(['.jpg', '.jpeg', '.png', '.webp']),
-  modelo: new Set(['.jpg', '.jpeg', '.png', '.webp']),
-  clipes: new Set(['.mp4']),
 };
 
 /** Caminho livre: "foto.jpg" → "foto-2.jpg" se já existir. */
@@ -48,7 +46,7 @@ export function listarMaterial(pastaProduto) {
 
 /** Salva um arquivo enviado na subpasta certa e atualiza o status.json. Retorna o nome final. */
 export function salvarMaterial(pastaProduto, subpasta, nomeOriginal, dados) {
-  if (!SUBPASTAS.includes(subpasta)) throw new Error(`Subpasta inválida: ${subpasta}`);
+  if (!ACEITOS_UPLOAD[subpasta]) throw new Error(`Subpasta inválida: ${subpasta}`);
   const nome = nomeSeguro(nomeOriginal);
   const ext = path.extname(nome).toLowerCase();
   if (!ACEITOS_UPLOAD[subpasta].has(ext)) {

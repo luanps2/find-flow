@@ -1,4 +1,4 @@
-// Arquivos de dados da aplicação em dados/ (histórico da mineração, custos…).
+// Arquivos de dados da aplicação em dados/ (histórico da mineração, tempos medidos…).
 // Ficam fora do git. Gravação atômica (arquivo temporário + rename).
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import path from 'node:path';

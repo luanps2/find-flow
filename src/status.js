@@ -47,7 +47,6 @@ export function contarMaterial(pastaProduto) {
   return {
     fotos: contar(path.join(pastaProduto, 'fotos'), EXT_IMAGEM),
     clipes: contar(path.join(pastaProduto, 'clipes'), EXT_VIDEO),
-    modelo: contar(path.join(pastaProduto, 'modelo'), EXT_IMAGEM),
     storyboard: existsSync(path.join(pastaProduto, 'storyboard'))
       ? readdirSync(path.join(pastaProduto, 'storyboard')).filter((n) => /^cena\d+\.(png|jpe?g|webp)$/i.test(n)).length
       : 0,
@@ -55,7 +54,7 @@ export function contarMaterial(pastaProduto) {
 }
 
 export function temImagem(material) {
-  return material.fotos + material.modelo + (material.storyboard ?? 0) > 0;
+  return material.fotos + (material.storyboard ?? 0) > 0;
 }
 
 /**

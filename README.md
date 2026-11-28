@@ -1,13 +1,14 @@
 # FindFlow — Esteira de vídeos de afiliado
 
 Produz em massa vídeos verticais de produtos (1080x1920, 30fps) para **Shopee Vídeo / TikTok**:
-narração com voz neural, zoom nas fotos, legendas estilo TikTok, música, **2–3 versões por produto**
+narração com voz neural, legendas estilo TikTok, música, **2–3 versões por produto**
 e uma pasta pronta para postar com todos os textos.
 
-**Produção automática em 1 clique:** minera os produtos na Shopee, escreve os roteiros (Claude),
-gera o storyboard e anima as cenas **no seu PC** (ComfyUI: Qwen Image 2.1 + LTX-2.3, sem custo por
-imagem/vídeo), monta, guarda os vídeos no HD externo e separa para postar — com **modo noite** para os
-vídeos estarem prontos de manhã. As APIs pagas (Gemini) continuam como opção.
+**Produção automática em 1 clique, tudo no seu PC:** minera os produtos na Shopee, escreve os roteiros
+(Claude), gera o storyboard e anima as cenas na sua placa de vídeo (ComfyUI: Qwen Image 2.1 + LTX-2.3),
+monta, guarda os vídeos no HD externo e separa para postar — com **modo noite** para os vídeos estarem
+prontos de manhã. Não há APIs pagas nem custo por imagem/vídeo. Se o ComfyUI falhar, o vídeo sai com as
+fotos do produto (zoom suave, "Ken Burns") — o lote nunca trava.
 
 > **Situação atual:** tudo pode ser feito pelo **painel web** (`npm run painel` → http://localhost:3333)
 > ou pelos comandos de terminal, que continuam funcionando.
@@ -17,27 +18,28 @@ vídeos estarem prontos de manhã. As APIs pagas (Gemini) continuam como opção
 ## Sumário
 1. [Instalação (uma vez só)](#1-instalação-uma-vez-só)
 2. [Produção automática (1 clique)](#produção-automática-1-clique)
-2. [Usando pelo painel (recomendado)](#usando-pelo-painel-recomendado)
-3. [Fluxo do dia a dia pelo terminal (resumo)](#2-fluxo-do-dia-a-dia-resumo)
-4. [Passo a passo do dia pelo terminal](#3-passo-a-passo-do-dia)
-4. [Conferir e publicar](#4-conferir-e-publicar)
-5. [Testar com o exemplo](#5-testar-com-o-exemplo)
-6. [Personalizar (config.json)](#6-personalizar-configjson)
-7. [Problemas comuns](#7-problemas-comuns)
-8. [Regras importantes](#8-regras-importantes)
-9. [Referência técnica](#9-referência-técnica)
-10. [Roteiro de evolução](#roteiro-de-evolução)
-11. [Histórico de mudanças](#histórico-de-mudanças)
+3. [Usando pelo painel (recomendado)](#usando-pelo-painel-recomendado)
+4. [Fluxo do dia a dia pelo terminal (resumo)](#2-fluxo-do-dia-a-dia-resumo)
+5. [Passo a passo do dia pelo terminal](#3-passo-a-passo-do-dia)
+6. [Conferir e publicar](#4-conferir-e-publicar)
+7. [Testar (Modo teste e exemplo)](#5-testar-modo-teste-e-exemplo)
+8. [Personalizar (config.json)](#6-personalizar-configjson)
+9. [Problemas comuns](#7-problemas-comuns)
+10. [Regras importantes](#8-regras-importantes)
+11. [Referência técnica](#9-referência-técnica)
+12. [Roteiro de evolução](#roteiro-de-evolução)
+13. [Histórico de mudanças](#histórico-de-mudanças)
 
 ---
 
 ## 1. Instalação (uma vez só)
 
-Você precisa de: **Node.js**, **Python** com o pacote **edge-tts**, e **ffmpeg**.
+Você precisa de: **Node.js**, **Python** com o pacote **edge-tts**, **ffmpeg** e, para as imagens e os
+clipes, o **ComfyUI** portátil com os modelos Qwen Image 2.1 e LTX-2.3 (placa de vídeo NVIDIA).
 
 **1.1 — Abra o terminal na pasta do projeto**
 No VS Code: menu *Terminal → Novo Terminal*. Ou no Explorer, clique com o botão direito na pasta
-do projeto (`findflow`) → *Abrir no Terminal*.
+do projeto (`C:\FindFlow\app`) → *Abrir no Terminal*.
 
 **1.2 — Confira se está tudo instalado** (cole um por vez):
 ```powershell
@@ -63,11 +65,11 @@ npm install
 A narração usa o serviço de voz da Microsoft: **precisa de internet**.
 
 **1.5 — Baixou o projeto do git?** O repositório traz só o código. Não vêm junto (veja o `.gitignore`):
-`node_modules/` (rode `npm install`), `saida/` (produtos e vídeos), `entrada/produtos.txt`, `logs/`,
+`node_modules/` (rode `npm install`), os produtos e vídeos, `entrada/produtos.txt`, `logs/`,
 as **músicas** de `assets/musicas/` e as **fontes** de `assets/fontes/` — coloque as suas nessas pastas.
-Para testar sem material real: `node src/exemplo/criar-exemplo.js` (gera também uma música de teste).
+Para testar sem material real, use o [Modo teste](#5-testar-modo-teste-e-exemplo).
 
-**1.6 — Chaves das APIs (para a produção automática)** — copie o modelo e preencha:
+**1.6 — Chaves da Shopee (para a mineração)** — copie o modelo e preencha:
 ```powershell
 copy .env.exemplo .env
 notepad .env
@@ -75,10 +77,9 @@ notepad .env
 | Chave | Onde conseguir | Para quê |
 |---|---|---|
 | `SHOPEE_APP_ID` e `SHOPEE_APP_SECRET` | portal de afiliados da Shopee → **Open API** | minerar produtos e gerar os links de afiliado |
-| `GEMINI_API_KEY` | https://aistudio.google.com → **Get API key** (precisa de faturamento ativo: as imagens e vídeos não têm cota grátis) | imagens do storyboard e clipes de IA |
 
-O `.env` **nunca vai para o git**. Sem as chaves, tudo funciona em **modo simulado** (dados e imagens falsos,
-para testar a esteira sem gastar) — a aba **Configurações** mostra quais chaves estão faltando.
+O `.env` **nunca vai para o git**. Sem as chaves, a mineração fica de fora: cadastre os produtos à mão
+(aba **Novos produtos**) ou use o **Modo teste**. A aba **Configurações** mostra se as chaves estão configuradas.
 
 ---
 
@@ -89,18 +90,18 @@ para testar a esteira sem gastar) — a aba **Configurações** mostra quais cha
    → clipes das cenas (seu PC: LTX) → narração → montar → HD externo + _PARA_POSTAR → relatório
 ```
 
-**Pelo painel:** aba **Hoje** → **▶ Produzir o dia**. Antes de começar aparece a estimativa
-(*"~18 min no seu PC"*, ou o custo em US$ se usar as APIs pagas). Cada etapa mostra o andamento ao vivo;
-no fim, o relatório traz produtos, imagens, clipes, vídeos, falhas e tempo (também em `relatorio.txt` do dia).
-Marque **Simulado** para testar sem gastar nada.
+**Pelo painel:** aba **Hoje** → **▶ Produzir o dia**. Antes de começar aparece a estimativa de tempo
+(*"~18 min no seu PC"*, pelos tempos medidos). Cada etapa mostra o andamento ao vivo; no fim, o relatório
+traz produtos, imagens, clipes, vídeos, falhas e tempo (também em `relatorio.txt` do dia).
+Marque **Modo teste** para conferir a esteira em ~1 minuto, sem usar a placa de vídeo.
 
 **Pelo terminal:**
 ```powershell
 node src/produzir.js                 # mostra a estimativa e pergunta antes
 node src/produzir.js --estimar       # só a estimativa
 node src/produzir.js --qtd 5         # quantos produtos minerar
-node src/produzir.js --noite         # lote completo no seu PC, sem perguntas (veja "Modo noite")
-node src/produzir.js --simulado      # tudo simulado (não gasta)
+node src/produzir.js --noite         # lote completo, sem perguntas (veja "Modo noite")
+node src/produzir.js --teste         # Modo teste: produtos de exemplo, imagens/clipes de mentira
 node src/produzir.js --auto          # sem perguntas (para o agendamento)
 ```
 
@@ -111,22 +112,14 @@ depois do vídeo (ex.: o ComfyUI estava fechado e as imagens vieram depois), o v
 ### As etapas
 | Etapa | O que faz |
 |---|---|
-| **Minerar** | Busca na Shopee Affiliate API pelas palavras-chave, pontua (**comissão R$ × vendas × nota**, bônus na faixa de preço), equilibra as categorias, ignora produtos usados nos últimos 14 dias, **baixa a foto** e cria os produtos do dia. O link de afiliado é curto e tem **um por versão** (subId). **Sem a chave da Shopee**, a mineração fica de fora e entram só os produtos que você cadastrar (nada de produtos falsos). |
+| **Minerar** | Busca na Shopee Affiliate API pelas palavras-chave, pontua (**comissão R$ × vendas × nota**, bônus na faixa de preço), equilibra as categorias, ignora produtos usados nos últimos 14 dias, **baixa a foto** e cria os produtos do dia. O link de afiliado é curto e tem **um por versão** (subId). **Sem a chave da Shopee**, a mineração fica de fora e entram só os produtos que você cadastrar. |
 | **Roteiros** | O Claude escreve o **storyboard** (6 imagens por produto, prompts em inglês) e 2–3 versões de roteiro que reordenam essas imagens (regras no `CLAUDE.md`: gancho, CTA sem preço, **12–15 s**). |
 | **Imagens** | **Primeiro todas as imagens de todos os produtos** (só o modelo de imagem carregado na GPU). Sempre com a **foto real do produto** como referência (`image_1`; um 2º close de logo/detalhe vai em `image_2`). Pessoas: adultas e genéricas. Salva `storyboard/cena1.png … cena6.png` (+ opções `cena1_v2.png…`) e a prancha `storyboard/prancha.jpg`. |
 | **Clipes** | **Depois**, todos os clipes (só o modelo de vídeo na GPU): cada cena animada vira `clipes/cenaN.mp4` (sem áudio). Cena sem clipe fica com zoom suave (Ken Burns). |
 | **Montar / Postar** | Narração, legendas, música, versões em paralelo → vídeos copiados para o **HD externo** (conferidos) e `_PARA_POSTAR` do dia. |
 
-### Quem faz as imagens e os vídeos (aba Configurações → "Imagens e vídeo")
-| Opção | Imagens (`provedores.imagem`) | Clipes (`provedores.video`) |
-|---|---|---|
-| **Meu PC (ComfyUI)** — padrão, grátis | `local`: Qwen Image 2.1 (~20 s por imagem) | `local`: LTX-2.3 (~65 s por clipe de 3 s) |
-| Google Gemini — pago | `gemini`: Nano Banana (US$ 0,0336/imagem) | `api`: Gemini Omni Flash (US$ 0,07/s) |
-| Sem IA | `fotos`: usa as fotos do produto | `kenburns`: só zoom nas imagens |
-| Manual | — | `flow_manual`: você gera no Google Flow e solta na aba Material (`NNN_cenaX.mp4` também é encaixado pelo organizador) |
-
-**Queda automática:** se o ComfyUI estiver fechado (e não abrir sozinho) ou um job falhar 2 vezes, a imagem usa
-a foto do produto e a cena fica com Ken Burns — o produto mostra o aviso e o lote **nunca trava**.
+**Fallback único:** se o ComfyUI estiver fechado (e não abrir sozinho) ou um job falhar 2 vezes, a cena usa
+a **foto do produto com Ken Burns** — o produto mostra o aviso e o lote **nunca trava**.
 
 ### Seu PC (ComfyUI)
 - O ComfyUI portátil fica em `C:\IA\ComfyUI_windows_portable` (`comfy.pasta`). Com **"Abrir o ComfyUI sozinho"**
@@ -145,9 +138,9 @@ a foto do produto e a cena fica com Ken Burns — o produto mostra o aviso e o l
 ```powershell
 node src/produzir.js --noite
 ```
-Roda o lote inteiro no seu PC (sem APIs pagas), abre o ComfyUI se precisar, gera o relatório e — se você escolher
-em Configurações → **Modo noite** — **hiberna** (em 60 s) ou **desliga** o PC (em 2 min; cancele com `shutdown /a`)
-ao terminar. Padrão: deixar ligado. Para agendar: `scripts\agendar.ps1 -Hora 01:00 -Noite`.
+Roda o lote inteiro, abre o ComfyUI se precisar, gera o relatório e — se você escolher em Configurações →
+**Modo noite** — **hiberna** (em 60 s) ou **desliga** o PC (em 2 min; cancele com `shutdown /a`) ao terminar.
+Padrão: deixar ligado. Para agendar: `scripts\agendar.ps1 -Hora 01:00 -Noite`.
 
 ### Onde ficam os arquivos (SSD e HD externo)
 | O quê | Onde | Config |
@@ -162,21 +155,9 @@ ao terminar. Padrão: deixar ligado. Para agendar: `scripts\agendar.ps1 -Hora 01
   sozinhos quando o HD voltar (o painel confere a cada minuto). Nunca se perde um vídeo.
 - Os dias antigos são arquivados no HD ao iniciar uma produção (`arquivar_automatico`).
 
-> **Sobre o Veo:** o Google desligou o Veo 3.1 na API do Gemini em 22/10/2026; o provedor pago de vídeo usa o
-> **Gemini Omni Flash**. O caminho principal é o vídeo local (LTX-2.3 na sua GPU).
-
-### Controle de custo (só para as APIs pagas)
-- No seu PC não há custo por imagem/vídeo; a estimativa mostra o **tempo** de GPU.
-- **Estimativa** antes de rodar (painel e terminal).
-- **Custo real** por produto e por dia em `dados/custos.json`. As APIs não devolvem o valor cobrado:
-  ele é **calculado** com o que foi gerado × a tabela de preços do config. Confira a fatura no Google Cloud.
-- **Limite diário** (`custo.limite_diario_usd`, padrão US$ 5): ao atingir, o restante sai no
-  **modo econômico com as fotos reais** (sem gerar imagens novas). O vídeo sai do mesmo jeito.
-- Produtos **simulados** (minerados sem as chaves) nunca usam a API paga.
-
 ### Revisar antes dos clipes (opcional)
 Com **Pausar para revisar o storyboard** ligado (Configurações), a produção para depois das imagens.
-Veja as pranchas na aba **Material**, clique **Refazer** numa imagem ruim (paga só ela) e depois
+Veja as pranchas na aba **Material**, clique **Refazer** numa imagem ruim (gera só ela) e depois
 **▶ Continuar** na aba Hoje. Não vale para a produção agendada.
 
 ### Agendar (vídeos prontos de manhã)
@@ -187,7 +168,7 @@ powershell -ExecutionPolicy Bypass -File scripts\agendar.ps1 -Hora 03:00
 - Cria a tarefa **"FindFlow - Produzir o dia"** no Agendador de Tarefas do Windows, rodando
   `node src/produzir.js --auto` todo dia nesse horário, com o **seu usuário** (é onde o Claude está logado).
 - O PC precisa estar **ligado ou em suspensão** (a tarefa acorda o PC) e **com você logado** (tela bloqueada serve).
-- Testar agora: `Start-ScheduledTask -TaskName "FindFlow - Produzir o dia"`. Para testar sem gastar: `-Simulado`.
+- Testar agora: `Start-ScheduledTask -TaskName "FindFlow - Produzir o dia"`. Para conferir o agendamento sem a GPU: `-Teste`.
 - Remover: `powershell -ExecutionPolicy Bypass -File scripts\desagendar.ps1`.
 - De manhã: aba **Hoje** (relatório) e **Postar**. Log em `logs\<dia>.log`.
 
@@ -203,25 +184,25 @@ e abra **http://localhost:3333** no navegador. Deixe essa janela do terminal abe
 (Ctrl+C fecha o painel). O painel só aceita acesso deste computador.
 
 No topo: o **dia de trabalho** (padrão: hoje — mude para ver/editar outro dia) e os indicadores
-de **montagem**, **organizador** e **Claude**.
+do **PC (ComfyUI)**, do **espaço em disco**, da **montagem** e do **Claude**.
 
 ### O dia a dia pelas abas
 | # | Aba | O que fazer |
 |---|---|---|
 | 0 | **Hoje → Produzir o dia** | Faz tudo sozinho (veja [Produção automática](#produção-automática-1-clique)). As abas abaixo servem para fazer cada etapa à mão ou revisar. |
-| ★ | **Minerar** | Busque na Shopee (ou simulado): a tabela mostra pontos, vendas, nota e comissão. Os melhores já vêm marcados; ajuste e clique **Criar produtos** (baixa a foto e gera os links). |
+| ★ | **Minerar** | Busque na Shopee (ou nos exemplos do Modo teste): a tabela mostra pontos, vendas, nota e comissão. Os melhores já vêm marcados; ajuste e clique **Criar produtos** (baixa a foto e gera os links). |
 | 1 | **Novos produtos** | Preencha nome, preço (só registro), link e observações — ou cole várias linhas `nome \| preço \| link \| observações`. Clique **Criar produtos**. |
-| 2 | **Roteiros** | Clique **Gerar roteiros do dia**: o Claude escreve o roteiro (2–3 versões) e o `prompts.md` de cada produto sem roteiro; o andamento aparece no log. Depois, clique num produto para **ver e editar** cada versão (cenas, voz, legenda, hashtags) e **Salvar** — preço é bloqueado e a duração estimada aparece. |
-| 3 | **Material** | **Storyboard:** as 6 imagens geradas, a prancha e **Refazer** (gera de novo só aquela imagem). Em cada produto: **Copiar prompt da modelo** → cole no ChatGPT/Gemini com a foto do produto; **Copiar prompt do clipe** → cole no Google Flow. **Arraste** as fotos, a imagem da modelo e o clipe para as áreas do card (ou clique nelas para escolher). Passe o mouse numa miniatura e clique ✕ para remover. Prefere baixar e deixar organizar sozinho? Clique **Ligar** no *Organizador de Downloads* e salve os arquivos como `003_xxx.jpg`. |
+| 2 | **Roteiros** | Clique **Gerar roteiros do dia**: o Claude escreve o roteiro (storyboard + 2–3 versões) de cada produto sem roteiro; o andamento aparece no log. Depois, clique num produto para **ver e editar** cada versão (cenas, voz, legenda, hashtags) e os prompts das 6 imagens, e **Salvar** — preço é bloqueado e a duração estimada aparece. |
+| 3 | **Material** | **Fotos do produto:** arraste para a área do card (ou clique para escolher); passe o mouse numa miniatura e clique ✕ para remover. **Storyboard:** as 6 imagens geradas, a prancha, as opções de cada cena e **Refazer** (gera de novo só aquela imagem). |
 | 4 | **Montagem** | Clique **Montar vídeos do dia**. Cada versão tem sua barra de progresso e o log mostra tudo ao vivo. Versões prontas são puladas. **Refazer** gera de novo um vídeo específico. Só roda uma montagem por vez (nem pelo painel, nem pelo terminal ao mesmo tempo). |
 | 5 | **Postar** | Os vídeos prontos, na ordem. Assista à prévia, **Copiar legenda** (texto + hashtags), **Copiar link**, **Baixar vídeo** e, depois de publicar, **Marcar como postado**. |
-| 6 | **Hoje** | Botão **Produzir o dia**, estimativa de custo, etapas ao vivo, relatório e o resumo do dia: produtos, vídeos prontos, pendentes, com erro e postados, e o que falta em cada produto. |
+| 6 | **Hoje** | Botão **Produzir o dia**, estimativa de tempo, etapas ao vivo, relatório e o resumo do dia: produtos, vídeos prontos, pendentes, com erro e postados, e o que falta em cada produto. |
 | 7 | **Histórico** | Vídeos feitos e postados por dia. Clique num dia para abri-lo. |
-| 8 | **Configurações** | Quantidade de produtos, palavras-chave, faixa de preço, filtros, versões, modo de vídeo, limite de gasto, vozes e música — sem abrir arquivos. Mostra se as chaves do `.env` estão configuradas. |
+| 8 | **Configurações** | Quantidade de produtos, palavras-chave, faixa de preço, filtros, versões, Modo teste, qualidade das imagens e dos clipes, pastas, modo noite, vozes e música — sem abrir arquivos. Mostra se as chaves da Shopee estão configuradas. |
 
 > **Sobre "Gerar roteiros do dia":** o painel executa o Claude Code (a extensão do VS Code já traz o
 > programa — o painel o encontra sozinho). Ele usa **a sua conta do Claude**. Por segurança, o Claude
-> só pode ler o projeto, escrever dentro de `saida/` e rodar `node src/validar.js`.
+> só pode ler o projeto, escrever na pasta de trabalho e rodar `node src/validar.js`.
 > Se aparecer "Claude não encontrado", defina o caminho do `claude.exe` em `config.json → claude.caminho`.
 
 ---
@@ -229,13 +210,12 @@ de **montagem**, **organizador** e **Claude**.
 ## 2. Fluxo do dia a dia (resumo)
 
 ```
- 1. entrada/produtos.txt        você lista os produtos do dia
+ 1. entrada/produtos.txt        você lista os produtos do dia (ou deixe a mineração escolher)
  2. node src/novo.js            cria as pastas dos produtos
- 3. "gerar roteiros do dia"     você pede ao Claude: roteiros (2–3 versões) + prompts de imagem/clipe
- 4. gerar imagens e clipes      ChatGPT/Gemini (modelo) e Google Flow (clipe), salvando com o nº do produto
- 5. node src/organizar.js       move os downloads para as pastas certas (deixe rodando)
- 6. node src/montar.js --dia    monta todos os vídeos (em paralelo)
- 7. _PARA_POSTAR/               vídeos numerados + postar.txt com todos os textos
+ 3. fotos do produto            copie para fotos\ (ou arraste na aba Material)
+ 4. "gerar roteiros do dia"     você pede ao Claude: storyboard + 2–3 versões
+ 5. node src/produzir.js        imagens e clipes no ComfyUI + montagem (pula o que já existe)
+ 6. _PARA_POSTAR/               vídeos numerados + postar.txt com todos os textos
 ```
 
 ---
@@ -260,48 +240,32 @@ Organizador de Gaveta Kit 6 | R$ 24,90 | https://s.shopee.com.br/YYYY | encaixa 
 ```powershell
 node src/novo.js
 ```
-Cria `saida\<hoje>\003_mini-liquidificador-portatil-usb\` (numeração continua a do dia) com
-`produto.json`, as pastas `fotos\`, `clipes\`, `modelo\` e o status **aguardando material**.
+Cria `C:\FindFlow\trabalho\<hoje>\003_mini-liquidificador-portatil-usb\` (numeração continua a do dia) com
+`produto.json`, a pasta `fotos\` e o status **aguardando material**.
 - Produto repetido no mesmo dia (mesmo link ou nome) não é criado de novo.
 - O `produtos.txt` é renomeado para `produtos_<dia>_processado.txt`, para não rodar duas vezes.
 - Outro dia: `node src/novo.js --dia 2026-11-26`.
 
-### Passo 3 — Peça ao Claude: **"gerar roteiros do dia"**
-No Claude Code (nesta pasta), escreva **gerar roteiros do dia**. Para cada produto sem roteiro ele cria:
-- `roteiro.json` com **2 ou 3 versões** (ganchos, ordem das cenas e vozes diferentes), 12–15 s cada;
-- `prompts.md` com o prompt da **imagem da modelo** (ChatGPT/Gemini) e do **clipe de 6 s** (Google Flow).
+### Passo 3 — Coloque as fotos do produto
+Copie as fotos do anúncio para `fotos\` de cada produto (ou arraste na aba **Material**).
+A **primeira foto** é a referência das imagens geradas: use uma foto nítida do produto inteiro.
+Uma segunda foto com o logo/detalhe em close ajuda o produto a sair fiel.
 
-As regras que ele segue estão no `CLAUDE.md`. Para conferir os roteiros a qualquer momento:
+### Passo 4 — Peça ao Claude: **"gerar roteiros do dia"**
+No Claude Code (nesta pasta), escreva **gerar roteiros do dia**. Para cada produto sem roteiro ele cria o
+`roteiro.json` com o **storyboard** (6 imagens) e **2 ou 3 versões** (ganchos, ordem das cenas e vozes
+diferentes), 12–15 s cada. As regras que ele segue estão no `CLAUDE.md`. Para conferir os roteiros:
 ```powershell
 node src/validar.js --dia 2026-11-25
 ```
 
-### Passo 4 — Gere as imagens e os clipes
-Abra o `prompts.md` de cada produto e use os prompts com a **foto do produto como referência**.
-**Salve os arquivos começando com o número do produto:**
-
-| Arquivo | Vai para |
-|---|---|
-| `003_foto1.jpg`, `003_frente.png`… | `fotos\` |
-| `003_modelo.jpg` (tem "modelo" no nome) | `modelo\` |
-| `003_clipe.mp4` (qualquer vídeo) | `clipes\` |
-
-Fotos do anúncio também entram assim (ex.: `003_foto-shopee.webp`).
-**Sem clipe ou sem modelo tudo bem**: o vídeo sai do mesmo jeito (veja [modo sem clipe](#modo-sem-clipe)).
-
-### Passo 5 — Deixe o organizador rodando
+### Passo 5 — Gere as imagens, os clipes e os vídeos
 ```powershell
-node src/organizar.js
+node src/produzir.js --dia 2026-11-25 --qtd 5     # 5 = quantos produtos você criou
 ```
-Ele vigia a pasta **Downloads** e, quando aparece um arquivo `NNN_...`, move para a pasta certa do
-produto do dia e atualiza o status (fica **pendente** quando já tem foto e roteiro). Espera o download
-terminar antes de mover. **Ctrl+C** para parar.
-- Só organizar o que já está lá e sair: `node src/organizar.js --uma-vez`
-- Outra pasta: `--pasta "D:\MeusArquivos"` · outro dia: `--dia 2026-11-26`
-
-Também dá para copiar os arquivos direto para `fotos\`, `clipes\` e `modelo\`, sem o organizador.
-
-### Passo 6 — Monte os vídeos
+Os produtos que já têm roteiro pulam essa etapa; a produção faz as imagens, os clipes e a montagem.
+Use `--qtd` com o número de produtos do dia (ou desligue "Minerar produtos automaticamente" em
+Configurações): senão a mineração completa o dia até a quantidade configurada. Para montar **sem** gerar imagens (só com as fotos, Ken Burns):
 ```powershell
 node src/montar.js --dia 2026-11-25
 ```
@@ -310,18 +274,18 @@ node src/montar.js --dia 2026-11-25
 - **Retomada automática:** se cair no meio (luz, Ctrl+C), rode o mesmo comando: o que já tem
   `final_vN.mp4` é pulado. Para refazer tudo: `--refazer`.
 - Produtos sem roteiro ou sem imagens aparecem como **aguardando** (não são falhas).
-- Um produto só: `node src/montar.js "saida\2026-11-25\003_mini-liquidificador-portatil-usb"`.
+- Um produto só: `node src/montar.js "C:\FindFlow\trabalho\2026-11-25\003_mini-liquidificador-portatil-usb"`.
 
-No fim aparece o resumo:
+No fim da montagem aparece o resumo:
 ```
 ==================== RESUMO ====================
 Produtos: 5  (ok: 4 | aguardando: 1 | com falha: 0)
 Vídeos gerados agora: 2   já prontos (pulados): 6   falhas: 0
-  ✔ 003_mini-liquidificador-portatil-usb — v1 já pronto, v2 já pronto, v3 19.13s
+  ✔ 003_mini-liquidificador-portatil-usb — v1 já pronto, v2 já pronto, v3 13.13s
   ...
 Aguardando (não são falhas):
-  … 005_luminaria-led-de-mesa-dobravel — sem imagens (fotos/ ou modelo/)
-Para postar: 8 vídeo(s) em ...\saida\2026-11-25\_PARA_POSTAR
+  … 005_luminaria-led-de-mesa-dobravel — sem imagens (fotos/ ou storyboard/)
+Para postar: 8 vídeo(s) em ...\2026-11-25\_PARA_POSTAR
 Tempo total: 26s
 ================================================
 ```
@@ -330,7 +294,7 @@ Tempo total: 26s
 
 ## 4. Conferir e publicar
 
-Tudo pronto fica em **`saida\<dia>\_PARA_POSTAR\`**:
+Tudo pronto fica em **`J:\FindFlow\videos\<dia>\_PARA_POSTAR\`** (ou na pasta de trabalho, se o HD estiver desconectado):
 ```
 01_mini-liquidificador-portatil-usb_v1.mp4
 02_mini-liquidificador-portatil-usb_v2.mp4
@@ -339,21 +303,37 @@ Tudo pronto fica em **`saida\<dia>\_PARA_POSTAR\`**:
 postar.txt     ← legenda + hashtags + link de cada vídeo, na mesma ordem
 ```
 Poste o vídeo `01_…` com o texto do bloco `01_…` do `postar.txt`, e assim por diante.
-A pasta é refeita a cada `montar.js` (não guarde arquivos seus dentro dela).
+A pasta é refeita a cada montagem (não guarde arquivos seus dentro dela).
 
 Em cada pasta de produto também ficam `final_vN.mp4`, `post_vN.txt` e o `status.json`.
 Na pasta do dia, `resumo.json`. Histórico detalhado em `logs\AAAA-MM-DD.log`.
 
 ---
 
-## 5. Testar com o exemplo
+## 5. Testar (Modo teste e exemplo)
 
+**Modo teste** — a esteira inteira em ~1 minuto, sem a placa de vídeo e sem chaves:
 ```powershell
-node src/exemplo/criar-exemplo.js
-node src/montar.js --dia 2026-11-25      # use a data que aparecer na mensagem
+node src/produzir.js --teste --dia 2030-01-01 --qtd 2
 ```
-Cria dois produtos com imagens de teste neutras: o **001** (com clipe de teste 16:9, modelo e 2 versões)
-e o **002** (nome com acentos, **sem clipe e sem modelo** — testa o modo sem clipe).
+(ou marque **Modo teste** na aba Hoje). Usa produtos de exemplo, roteiro pronto (sem o Claude) e imagens/clipes
+de mentira desenhados na hora. **Não grava no histórico da mineração.** Use um dia de teste (2030-…) e apague
+a pasta do dia no fim.
+
+**Só a montagem** — dois produtos de exemplo com fotos de teste e roteiro (cenas com Ken Burns):
+```powershell
+node src/exemplo/criar-exemplo.js --dia 2030-01-01
+node src/montar.js --dia 2030-01-01
+```
+O **002** tem acentos e espaços no nome (testa os caminhos no Windows). Se `assets\musicas` estiver vazia,
+cria uma música de teste.
+
+**Testes automáticos no navegador** (com o painel aberto em outra janela):
+```powershell
+npm run teste:producao -- --dia 2030-01-02            # Modo teste: configurações, minerar, produzir, material, postar
+npm run teste:painel -- --dia 2030-01-03 --sem-claude # novos produtos, editor, fotos, montagem, postar, histórico
+```
+Sem `--sem-claude`, o teste do painel usa o Claude de verdade para escrever o roteiro.
 
 ---
 
@@ -373,12 +353,10 @@ e o **002** (nome com acentos, **sem clipe e sem modelo** — testa o modo sem c
 | Área livre embaixo (interface do app) | `zona_segura_inferior_pct` (padrão `15`) |
 | Música mais alta/baixa | `musica.volume` (ex.: `0.10` a `0.25`) |
 | Desligar a música | `musica.ativa: false` |
-| Zoom nas fotos | `ken_burns.zoom_maximo` (ex.: `1.10` a `1.25`) |
+| Zoom nas fotos (Ken Burns) | `ken_burns.zoom_maximo` (ex.: `1.10` a `1.25`) |
 | Gancho sem clipe (zoom e texto) | `gancho_sem_clipe.zoom_final`, `duracao_zoom_seg`, `escala_texto`, `cor_texto` |
-| Cena de modelo/foto faltando | `cena_faltando`: `"substituir"` (usa outra imagem) ou `"pular"` |
 | Tipo de transição | `transicao.tipo`: `"xfade"`, `"zoom_punch"` ou `"nenhuma"` |
 | Duração/estilo da transição | `transicao.duracao_seg` (`0.2`), `transicao.efeito_xfade` (`"fade"`, `"slideleft"`…) |
-| Pasta vigiada pelo organizador | `organizar.pasta_downloads` (vazio = Downloads do Windows) |
 | Qualidade/tamanho do vídeo | `video.crf` (menor = melhor), `video.maxrate` / `video.bufsize` |
 | Apagar arquivos temporários | `manter_trabalho: false` |
 | Produtos por dia / palavras-chave | `mineracao.quantidade`, `mineracao.palavras_chave`, `mineracao.categorias` |
@@ -386,13 +364,10 @@ e o **002** (nome com acentos, **sem clipe e sem modelo** — testa o modo sem c
 | Pesos da pontuação | `mineracao.pontuacao` (`peso_comissao`, `peso_vendas`, `peso_nota`, `vendas_escala`: `"log"` ou `"linear"`) |
 | Não minerar (só os produtos que eu cadastrar) | `produzir.minerar: false` |
 | Versões por produto | `produzir.versoes` (1 a 3) |
-| Modo de vídeo | `video_ia.modo`: `economico`, `equilibrado`, `completo`, `flow_manual` |
-| Clipe de IA | `video_ia.modelo`, `video_ia.resolucao` (`360p`/`720p`/`1080p`), `video_ia.duracao_seg` |
-| Modelo / tamanho das imagens | `imagem_ia.modelo` (`gemini-nano-banana-2.1`…), `imagem_ia.tamanho` (`1K`/`2K`/`4K`) |
-| Lote barato (Batch API) | `imagem_ia.batch`: `"auto"` (só no agendamento), `"sempre"`, `"nunca"`; `batch_espera_max_min` |
-| Limite de gasto por dia | `custo.limite_diario_usd` (`0` = sem limite) |
-| Tabela de preços (estimativa e custo) | `custo.precos` |
-| Tudo simulado (testes) | `simulado: true` |
+| ComfyUI: pasta, abrir sozinho, tempos-limite | `comfy.pasta`, `comfy.auto_iniciar`, `comfy.timeouts_seg` |
+| Qualidade das imagens / opções por cena | `comfy.imagem.qualidade` (`padrao`/`alta`), `comfy.imagem.variacoes_por_cena` (1–3) |
+| Clipes: qualidade, duração, quais cenas | `comfy.video.qualidade` (`padrao`/`rapida`), `comfy.video.duracao_seg`, `comfy.video.cenas_animadas` (`todas`/`gancho`) |
+| Modo teste (produtos de exemplo, sem GPU) | `modo_teste: true` |
 
 **Músicas:** arquivos `.mp3`/`.m4a` em `assets\musicas\`. Cada versão usa uma música diferente
 (quando há músicas suficientes). Apague o `musica-teste.m4a` quando colocar as suas.
@@ -412,10 +387,9 @@ em `assets\fontes\` e escreva o nome da família em `"fonte"`.
 | `Não consegui substituir final_v1.mp4: ele está aberto…` | feche o vídeo no player e rode de novo |
 | `Não consegui limpar _PARA_POSTAR/...` | feche os vídeos da pasta `_PARA_POSTAR` e rode de novo |
 | `Roteiro inválido: ... contém valor` | tire o preço do `texto_tela`, da `narracao` e da `legenda_post` |
+| `roteiro sem "storyboard" (o formato antigo…)` | roteiros antigos (cenas `clipe`/`foto`/`modelo`) não são mais aceitos: apague o `roteiro.json` e peça "gerar roteiros do dia" |
 | Produto em **aguardando — sem roteiro.json** | peça "gerar roteiros do dia" |
-| Produto em **aguardando — sem imagens** | coloque ao menos uma imagem em `fotos\` ou `modelo\` |
-| Organizador: `não existe produto 007` | o número no nome do arquivo não bate com nenhum produto do dia |
-| Organizador: `tipo de arquivo não reconhecido` | só imagens (jpg/png/webp) e vídeos (mp4/mov/webm) |
+| Produto em **aguardando — sem imagens** | coloque ao menos uma foto em `fotos\` (ou pela aba Material) |
 | `roteiro.json inválido` | erro de digitação no JSON — rode `node src/validar.js` para ver onde |
 | `final_vN.mp4 reprovado na verificação` | o vídeo saiu com defeito e não foi salvo; rode de novo |
 | Computador muito lento durante a montagem | diminua `workers` para `1` |
@@ -423,14 +397,10 @@ em `assets\fontes\` e escreva o nome da família em `"fonte"`.
 | Painel: página não abre | confira se o `npm run painel` está rodando; rode `npm install` se for a primeira vez |
 | Painel: `Claude não encontrado` | defina `claude.caminho` no `config.json` com o caminho do `claude.exe` |
 | Painel: `Já existe uma montagem em andamento` | espere terminar (pode ter sido iniciada pelo terminal) |
-| Painel: arquivo arrastado recusado | aceitos: fotos/modelo `jpg`, `png`, `webp`; clipe `mp4` |
-| `Sem chaves da Shopee no .env: usando dados SIMULADOS` | preencha `SHOPEE_APP_ID`/`SHOPEE_APP_SECRET` no `.env` (passo 1.6) |
+| Painel: arquivo arrastado recusado | aceitos: fotos `jpg`, `png`, `webp` |
+| `Faltam as chaves da Shopee (SHOPEE_APP_ID e SHOPEE_APP_SECRET)…` | preencha o `.env` (passo 1.6), cadastre os produtos à mão ou use o Modo teste |
 | `Shopee: ...` (erro de assinatura/autorização) | confira o App ID e o Secret no `.env` (sem aspas, sem espaços) |
 | `Shopee: ... Cannot query field "xxx"` | a Shopee mudou o nome de um campo: ajuste `CAMPOS_OFERTA` em `src/shopee.js` |
-| `sem GEMINI_API_KEY: vídeos com as fotos reais` | preencha `GEMINI_API_KEY` no `.env` |
-| `Gemini HTTP 429` / `quota` | limite de uso da sua conta Google; tente mais tarde ou aumente a cota/faturamento |
-| `Gemini não gerou a imagem (SAFETY…)` | o prompt da imagem foi bloqueado: ajuste o `prompt_imagem` no editor e clique **Refazer** na aba Material |
-| `Limite diário de gasto atingido` | normal: o resto saiu com as fotos reais. Aumente `custo.limite_diario_usd` se quiser |
 | Produto `sem foto do produto em fotos/` | a foto real é obrigatória como referência: envie pela aba Material |
 | `Já existe uma produção em andamento` | espere terminar (pode ser a tarefa agendada) |
 | Topo do painel: **"PC: ComfyUI fechado"** | abra o ComfyUI (`run_nvidia_gpu.bat`) ou ligue "Abrir o ComfyUI sozinho"; sem ele, o vídeo sai com as fotos |
@@ -447,18 +417,16 @@ em `assets\fontes\` e escreva o nome da família em `"fonte"`.
 
 ### O preço NUNCA aparece no vídeo
 Preços e descontos variam de anúncio para anúncio. Por isso o preço **não aparece** no texto da tela,
-na legenda, na narração, no post, nem em selo. O CTA é sempre do tipo **"link na descrição"**.
+na legenda, na narração, no post, nem nos prompts das imagens. O CTA é sempre do tipo **"link na descrição"**.
 - A esteira **bloqueia** roteiros com valores (R$, "49,90", "reais", "30% off"…) e indica a cena.
   Ajuste em `config.json → bloqueio_valores`.
 - Limitação: número por extenso sem a palavra "reais" ("quarenta e nove e noventa") não é detectado.
-- O selo de preço existe no código, mas fica **desligado** (`selo_preco.ativo: false`).
 
-### Modo sem clipe
-O vídeo **nunca deixa de sair por falta de clipe**:
-- Cena `clipe` sem arquivo → usa a **imagem da modelo** ou, se não houver, a **melhor foto**
-  (maior resolução). Na abertura, essa imagem entra com **zoom rápido** e **texto do topo maior e amarelo**.
-- Cena `modelo` sem imagem → usa outra foto (ou é pulada, com `cena_faltando: "pular"`).
-- Só não sai vídeo se o produto não tiver **nenhuma** imagem (fica "aguardando").
+### O vídeo sempre sai (fallback)
+Cada cena usa, nesta ordem: o **clipe** da cena (`clipes/cenaN.mp4`) → a **imagem** do storyboard
+(`storyboard/cenaN.png`, com Ken Burns) → as **fotos do produto** (Ken Burns). Na abertura, se não houver
+clipe, a imagem entra com **zoom rápido** e **texto do topo maior e amarelo**.
+Só não sai vídeo se o produto não tiver **nenhuma** imagem (fica "aguardando").
 
 ### Área livre na parte de baixo
 Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legenda fica sempre acima.
@@ -467,11 +435,13 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 
 ## 9. Referência técnica
 
-### `roteiro.json` — formato storyboard (produção automática)
+### `roteiro.json` — formato storyboard (o único aceito)
 ```json
 {
+  "produto_en": "black robot vacuum cleaner with self-emptying base",
+  "texto_logo": "idali Life",
   "storyboard": [
-    { "cena": 1, "papel": "gancho", "prompt_imagem": "descrição visual", "prompt_video": "ação de 4 s" },
+    { "cena": 1, "papel": "gancho", "prompt_imagem": "(EN) the scene", "prompt_movimento": "(EN) one simple motion" },
     "… 6 itens (o último é o CTA)"
   ],
   "versoes": [
@@ -482,33 +452,17 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 }
 ```
 - As **6 imagens são do produto** e valem para todas as versões; cada cena aponta para uma com `"imagem": N`.
-- Cada cena usa, nesta ordem: o clipe enviado por você (só a 1ª cena) → o clipe de IA `storyboard/cenaN.mp4`
-  (modos equilibrado/completo) → a imagem `storyboard/cenaN.png` (Ken Burns) → as fotos reais.
-- A validação exige 6 imagens com `prompt_imagem`, confere o preço também nos prompts e avisa se a
-  última cena não for o CTA.
-
-### `roteiro.json` (com versões — formato antigo, continua aceito)
-```json
-{
-  "versoes": [
-    { "id": "v1", "voz": "pt-BR-FranciscaNeural",
-      "cenas": [ { "tipo": "clipe", "texto_tela": "Até 4 palavras", "narracao": "Gancho." }, ... ],
-      "legenda_post": "...", "hashtags": ["#achadinhos", "#shopee"] },
-    { "id": "v2", "voz": "pt-BR-AntonioNeural", "cenas": [ ... ], "legenda_post": "...", "hashtags": [ ... ] }
-  ]
-}
-```
-- `tipo`: `clipe` / `foto` / `modelo`. `arquivo` (opcional): nome do arquivo; sem ele, usa o próximo da pasta.
-- Opcionais na cena: `inicio` (s, de onde começar o clipe), `duracao` (cena sem narração).
-- Opcionais na versão: `voz`, `velocidade`, `musica` (nome de um arquivo de `assets/musicas`).
-- O formato antigo (sem `versoes`, com `cenas` direto) continua aceito e gera `final_v1.mp4`.
+- A validação exige 6 imagens com `prompt_imagem`, `"imagem"` em toda cena, confere o preço também nos
+  prompts e avisa se a última cena não for o CTA. O formato antigo (cenas `tipo: clipe/foto/modelo`) é recusado.
+- Opcionais na cena: `duracao` (cena sem narração). Opcionais na versão: `voz`, `velocidade`, `musica`
+  (nome de um arquivo de `assets/musicas`).
 - Vozes pt-BR: `pt-BR-FranciscaNeural`, `pt-BR-AntonioNeural`, `pt-BR-ThalitaMultilingualNeural`.
 
 ### Saídas e status
 - `final_vN.mp4`: H.264 (`-crf 20 -preset veryfast -maxrate 6M -bufsize 12M`) + AAC 192k, -14 LUFS.
   Antes de salvar, a esteira **verifica** resolução, codecs e continuidade do áudio.
 - `status.json`: `etapa` (`aguardando material`, `pendente`, `narração`, `render`, `concluído`, `erro`),
-  `inicio`, `fim`, `duracao_video`, `erro`, `material` {fotos, clipes, modelo}, `tem_roteiro`,
+  `inicio`, `fim`, `duracao_video`, `erro`, `material` {fotos, clipes, storyboard}, `tem_roteiro`,
   `versoes` {v1: {etapa, duracao, erro}}.
 - `resumo.json` (dia): `total`, `concluidos`, `com_erro`, `aguardando_material`, `pendentes`, `total_videos`, `produtos`.
 
@@ -516,45 +470,40 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 | Comando | Função |
 |---|---|
 | `npm run painel` | painel web em http://localhost:3333 |
-| `npm run teste:painel [-- --dia D]` | teste automático do painel num navegador (Edge) — com o painel aberto |
-| `npm run teste:producao [-- --dia D]` | teste automático da produção (simulada) no navegador — com o painel aberto |
-| `node src/produzir.js [--noite] [--auto] [--simulado] [--estimar] [--dia D] [--qtd N] [--sim] [--continuar]` | produção automática do dia (`--noite` = tudo no seu PC + hibernar/desligar se configurado) |
-| `node src/minerar.js [--listar] [--simulado] [--dia D] [--quantidade N]` | só a mineração (`--listar` mostra a pontuação sem criar) |
-| `scripts\agendar.ps1 -Hora HH:MM [-Noite] [-Simulado]` / `scripts\desagendar.ps1` | agenda / remove a produção diária no Windows |
+| `npm run teste:painel [-- --dia D] [--sem-claude]` | teste automático do painel num navegador (Edge) — com o painel aberto |
+| `npm run teste:producao [-- --dia D]` | teste automático da produção (Modo teste) no navegador — com o painel aberto |
+| `node src/produzir.js [--noite] [--auto] [--teste] [--estimar] [--dia D] [--qtd N] [--sim] [--continuar]` | produção automática do dia (`--noite` = abre o ComfyUI + hibernar/desligar se configurado) |
+| `node src/minerar.js [--listar] [--teste] [--dia D] [--quantidade N]` | só a mineração (`--listar` mostra a pontuação sem criar) |
+| `scripts\agendar.ps1 -Hora HH:MM [-Noite] [-Teste]` / `scripts\desagendar.ps1` | agenda / remove a produção diária no Windows |
 | `node src/novo.js [--dia D] [--arquivo X]` | produtos.txt → pastas dos produtos |
 | `node src/validar.js [--dia D \| <pasta>]` | confere roteiros (formato, preço, duração estimada) |
-| `node src/organizar.js [--dia D] [--pasta P] [--uma-vez]` | organiza downloads nos produtos |
 | `node src/montar.js --dia D [--workers N] [--refazer]` | monta todos os vídeos do dia |
 | `node src/montar.js <pasta> [--refazer]` | monta um produto |
-| `node src/exemplo/criar-exemplo.js` | cria produtos de teste |
+| `node src/exemplo/criar-exemplo.js [--dia D]` | cria 2 produtos de exemplo (fotos + roteiro de teste) |
 
 ### Módulos (`src/`)
 | arquivo | função |
 |---|---|
-| `produzir.js` | orquestrador "Produzir o dia": etapas, retomada, estimativa (custo e tempo de GPU), relatório, modo noite |
+| `produzir.js` | orquestrador "Produzir o dia": etapas, retomada, estimativa de tempo, Modo teste, relatório, modo noite |
 | `provedores/comfy/cliente.js` | ComfyUI: estado (`/system_stats`), abrir o `.bat`, envio de imagens, execução com progresso (WebSocket + histórico), download, limpeza, fila única da GPU |
 | `provedores/comfy/workflows.js` | monta os workflows a partir de `comfy/mapa.json` |
+| `storyboard.js` | 6 imagens por produto no ComfyUI (Qwen) com foto de referência, variações, prancha, refazer imagem |
+| `clipes.js` | clipes das cenas no ComfyUI (LTX), sem áudio; falha → Ken Burns |
 | `armazenamento.js` | SSD → HD externo: entrega conferida, limpeza, pendentes (HD desconectado), arquivar dias antigos |
-| `disco.js`, `tempos.js` | espaço livre dos discos; tempos de cada job (`dados/tempos.json`) e estimativa da noite |
+| `disco.js`, `tempos.js` | espaço livre dos discos; tempos de cada job (`dados/tempos.json`) e estimativas |
 | `minerar.js` | mineração: busca, pontuação, equilíbrio, histórico de 14 dias, foto e links (`buscarCandidatos`, `criarProdutosMinerados`) |
-| `shopee.js` | cliente da Shopee Affiliate API (assinatura SHA256, `productOfferV2`, `generateShortLink`) + dados simulados |
-| `storyboard.js` | 6 imagens por produto com foto de referência, lote (Batch API), prancha, refazer imagem |
-| `video_ia.js` | clipes de IA por modo (economico/equilibrado/completo/flow_manual), queda para Ken Burns |
-| `gemini.js` | cliente da API do Gemini: imagem (`generateContent`), lote (`batchGenerateContent`), vídeo (Omni) |
-| `custos.js` | preços, orçamento com limite diário, registro em `dados/custos.json` |
+| `shopee.js` | cliente da Shopee Affiliate API (assinatura SHA256, `productOfferV2`, `generateShortLink`) + produtos do Modo teste |
 | `configuracoes.js` | campos editáveis pela aba Configurações (validação + gravação no `config.json`) |
 | `env.js` | lê as chaves do `.env` (nunca expõe os valores) |
-| `imagens.js` | ffmpeg: foto de referência reduzida, prancha, imagens/clipes simulados |
-| `roteiro_simulado.js` | roteiro storyboard de teste (modo simulado, sem o Claude) |
+| `imagens.js` | ffmpeg: foto de referência reduzida, prancha, imagens/clipes do Modo teste |
+| `roteiro_teste.js` | roteiro storyboard do Modo teste (sem o Claude) |
 | `trava.js`, `dados.js` | trava entre processos (montagem/produção) e arquivos em `dados/` |
 | `montar.js` | CLI da montagem e resumo |
 | `montagem.js` | montagem de vários produtos (fila paralela) + trava única (painel e terminal) |
-| `pipeline.js` | um produto: versões, retomada, modo sem clipe, etapas, progresso |
-| `material.js` | listar/salvar/remover fotos, modelo e clipes (upload do painel) |
-| `prompts.js` | lê os prompts da modelo e do clipe do `prompts.md` |
+| `pipeline.js` | um produto: versões, retomada, fallback (clipe → imagem → foto), etapas, progresso |
+| `material.js` | listar/salvar/remover fotos (upload do painel) e listar clipes |
 | `claude.js` | encontra e executa o Claude Code (`claude -p`) com permissões mínimas |
 | `novo.js` | criação de produtos (`criarProdutos`, `lerListaProdutos`) |
-| `organizar.js` | organizador de downloads (`organizarUmaVez`, `classificar`) |
 | `roteiro.js` / `validar.js` | leitura das versões, validação e estimativa de duração |
 | `postagem.js` | `_PARA_POSTAR/` + `postar.txt` |
 | `fila.js` | execução paralela com N workers |
@@ -576,37 +525,40 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 O "postado" fica em `status.json → postados { v1: data }`; `_PARA_POSTAR/indice.json` liga cada vídeo
 ao produto/versão. As travas são `logs/.montagem.lock` e `logs/.producao.lock` (liberadas sozinhas se o processo morrer).
 
-Arquivos da produção: `<pasta de trabalho>/<dia>/producao.json` (etapas, para a retomada e o painel), `<pasta de trabalho>/<dia>/relatorio.txt`,
-`<produto>/storyboard/` (imagens, clipes, `_ref/` = fotos de referência reduzidas), `<produto>/storyboard.jpg` (prancha),
-`dados/custos.json` (gastos por dia/produto) e `dados/minerados.json` (produtos já usados, para não repetir).
-`produto.json` de um produto minerado guarda também `item_id`, `vendas`, `nota`, `comissao_rs`, `links_versao` e `simulado`.
+Arquivos da produção: `<pasta de trabalho>/<dia>/producao.json` (etapas, para a retomada e o painel),
+`<pasta de trabalho>/<dia>/relatorio.txt`, `<produto>/storyboard/` (imagens, `prancha.jpg`, `seeds.json`,
+`_ref/` = fotos de referência reduzidas), `<produto>/clipes/` (clipes das cenas), `dados/tempos.json`
+(tempos medidos) e `dados/minerados.json` (produtos já usados, para não repetir — o Modo teste não grava aqui).
+`produto.json` de um produto minerado guarda também `item_id`, `vendas`, `nota`, `comissao_rs`, `links_versao`
+e, no Modo teste, `teste: true`.
 
 ### Observações
 - O edge-tts 7.x gera o SRT por frase; o tempo de cada palavra é estimado pelo tamanho das palavras.
 - A mixagem de áudio é feita num comando separado do vídeo (juntos, o ffmpeg perdia trechos de áudio).
 - Com `xfade`, cada cena (menos a última) é renderizada com a duração da transição a mais no fim,
   para a narração e as legendas não se deslocarem.
-- Velocidade medida da fala: ~2,6 palavras/s (usada pelo `validar.js` para estimar a duração).
+- Velocidade medida da fala: ~3,3 palavras/s a +8% (usada pelo `validar.js` para estimar a duração).
 - Shopee: a documentação oficial só abre logado no portal de afiliados; a assinatura e os campos seguem a
   versão conhecida da API. Se a Shopee mudar um campo, o erro aparece no log (ajuste em `src/shopee.js`).
-- Gemini: imagens por `generateContent` (o mesmo formato vale para o lote), vídeo pelo endpoint `interactions`.
-  Os caminhos das APIs reais foram testados com respostas simuladas; a primeira produção real com as suas
-  chaves é a validação final — rode antes com `--quantidade 1` e confira o relatório e a fatura.
 
 ---
 
 ## Roteiro de evolução
 
+A v2 ("1 clique, tudo local") está em andamento na branch `v2-1clique`; o plano e as decisões estão em
+`docs/plano-v2.md`.
+
 | Etapa | Situação |
 |---|---|
 | Montagem dos vídeos | ✅ pronto |
-| Preparação: `novo.js`, roteiros via Claude, `organizar.js` | ✅ pronto |
-| Produção em massa: paralelo, retomada, versões, modo sem clipe, `_PARA_POSTAR` | ✅ pronto |
-| **Painel web** — novos produtos, roteiros (Claude + editor), material (arrastar e soltar), montagem ao vivo, postar, histórico | ✅ pronto |
-| **Produção automática em 1 clique** — mineração Shopee, storyboard com IA, clipes, custo, configurações, agendamento | ✅ pronto |
-| **Provedor local (ComfyUI)** — imagens Qwen 2.1, clipes LTX-2.3, queda automática, modo noite, SSD → HD externo | ✅ pronto |
-| Tela única "1 clique" (skill `findflow-ui`: cabeçalho, barra de comando, cards, drawer, tema claro) | ⏳ próximo |
-| Validar com a chave da Shopee e calibrar a pontuação com as vendas reais | ⏳ quando a chave chegar |
+| Preparação: `novo.js`, roteiros via Claude | ✅ pronto |
+| Produção em massa: paralelo, retomada, versões, fallback, `_PARA_POSTAR` | ✅ pronto |
+| **Painel web** — novos produtos, roteiros (Claude + editor), material, montagem ao vivo, postar, histórico | ✅ pronto |
+| **Produção automática em 1 clique** — mineração Shopee, storyboard, clipes, configurações, agendamento | ✅ pronto |
+| **Provedor local (ComfyUI)** — imagens Qwen 2.1, clipes LTX-2.3, fallback, modo noite, SSD → HD externo | ✅ pronto |
+| v2 · Fase 1 — remoções (Gemini, Flow, custos, selo, formato antigo) e Modo teste | ✅ pronto |
+| v2 · Fase 2 — mineração de oportunidades (pouca concorrência, feeds, verificador opcional) | ⏳ próximo |
+| v2 · Fases 3–6 — storyboard premium, vídeo premium + post.txt, tela única, entrega | ⏳ depois |
 | Postagem automática na Shopee Vídeo / TikTok | 💡 ideia |
 | Relatório de vendas por versão (subIds) no painel | 💡 ideia |
 
@@ -615,6 +567,22 @@ Este README é atualizado a cada etapa nova.
 ---
 
 ## Histórico de mudanças
+
+### 2026-11-28 — v2, Fase 1: só o seu PC (remoções e Modo teste)
+- **Removido:** Google Flow (modo `flow_manual`, organizador de Downloads `src/organizar.js`, prompts para copiar
+  `src/prompts.js` e `prompts.md`, upload de imagem da modelo e de clipe), Gemini (`src/gemini.js`, Nano Banana,
+  Omni Flash, lote/Batch API, `GEMINI_API_KEY`), tudo de custo em dinheiro (`src/custos.js`, `dados/custos.json`,
+  US$, gasto do dia, limite diário, diálogo de gasto, custo do Claude no log), selo de preço (`selo_preco`),
+  escolha de provedores (`provedores.imagem`/`provedores.video`), formato antigo de roteiro (cenas
+  `clipe`/`foto`/`modelo`, campos `tipo`/`arquivo`/`inicio`, `cena_faltando`) e a pasta `modelo/`.
+- **Fallback único:** ComfyUI falhou → fotos do produto com Ken Burns.
+- **"Simulado" virou Modo teste** (`modo_teste`, `--teste`, caixa "Modo teste"): produtos de exemplo, roteiro
+  pronto, imagens/clipes de mentira sem GPU (~1 min para 2 produtos) e **sem mexer no histórico** da mineração.
+- `src/video_ia.js` → `src/clipes.js`; `src/roteiro_simulado.js` → `src/roteiro_teste.js`.
+- Estimativa em **minutos** (imagens, clipes e montagem pelos tempos medidos) no lugar do custo.
+- Sem as chaves da Shopee a busca avisa com clareza (não cai mais em dados falsos sozinha).
+- `criar-exemplo.js` agora cria exemplos no formato storyboard.
+- Testes: `teste:producao` 21/21 e `teste:painel --sem-claude` 24/24 (o modo sem Claude grava o roteiro de teste).
 
 ### 2026-11-28 — Provedor local (ComfyUI): imagens e vídeo no seu PC
 - **ComfyUI** (`src/provedores/comfy/`): estado com GPU/memória, abre o `run_nvidia_gpu.bat` sozinho (opcional),

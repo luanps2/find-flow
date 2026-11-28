@@ -107,10 +107,9 @@ function desenharIndicadores() {
   const m = e.montagem;
   const pil = (txt, classe, titulo = '') => `<span class="pilula ${classe}" title="${esc(titulo)}">${esc(txt)}</span>`;
   const pr = e.producao ?? { rodando: false };
-  // ComfyUI (GPU local): só aparece quando algum provedor usa o PC
+  // ComfyUI (GPU local): faz as imagens e os clipes
   const c = e.comfy ?? {};
-  const usaLocal = c.provedores?.imagem === 'local' || c.provedores?.video === 'local';
-  const pilComfy = !usaLocal ? null : c.verificando
+  const pilComfy = c.verificando
     ? pil('PC: verificando…', '')
     : c.online
       ? pil(`PC pronto · ${c.vram_livre_gb} GB livres`, 'ativa', `Local (ComfyUI ${c.versao}) — ${c.gpu}: ${c.vram_livre_gb} de ${c.vram_total_gb} GB de memória de vídeo livres`)
@@ -131,7 +130,6 @@ function desenharIndicadores() {
     pilComfy,
     pilDisco,
     pil(m.rodando ? `Montando${m.origem === 'terminal' ? ' (terminal)' : ''}` : 'Montagem parada', m.rodando ? 'trabalhando' : ''),
-    pil(e.organizador.ativo ? `Organizador ligado (${e.organizador.total})` : 'Organizador desligado', e.organizador.ativo ? 'ativa' : '', e.organizador.pasta),
     pil(e.claude.rodando ? 'Claude gerando roteiros' : e.claude.encontrado === false ? 'Claude não encontrado' : 'Claude pronto', e.claude.rodando ? 'trabalhando' : e.claude.encontrado === false ? '' : 'ativa'),
   ].filter(Boolean).join('');
 }

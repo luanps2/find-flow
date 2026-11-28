@@ -1,5 +1,5 @@
-// Roteiro/storyboard SIMULADO (modo --simulado): substitui o Claude nos testes,
-// para rodar a produção inteira sem gastar nada. Segue as mesmas regras do
+// Roteiro/storyboard do MODO TESTE: substitui o Claude, para rodar a produção
+// inteira em poucos minutos. Segue as mesmas regras do
 // CLAUDE.md (6 cenas, gancho, CTA sem preço, 12–15 s, prompts em inglês,
 // versões com voz e ordem diferentes).
 import { writeFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ function nomeCurto(nome) {
   return String(nome ?? 'esse produto').split(/\s+/).slice(0, 3).join(' ').toLowerCase().replace(/[,.;:]+$/, '');
 }
 
-export function roteiroSimulado(produto, versoes = 3) {
+export function roteiroTeste(produto, versoes = 3) {
   const n = nomeCurto(produto.nome);
   const vendeu = /vendid/i.test(produto.observacoes ?? '');
   const storyboard = [
@@ -59,8 +59,8 @@ export function roteiroSimulado(produto, versoes = 3) {
   };
 }
 
-/** Escreve roteiro.json simulado na pasta do produto. */
-export function escreverRoteiroSimulado(pastaProduto, versoes = 3) {
+/** Escreve o roteiro.json de teste na pasta do produto. */
+export function escreverRoteiroTeste(pastaProduto, versoes = 3) {
   const produto = lerJson(path.join(pastaProduto, 'produto.json')) ?? {};
-  writeFileSync(path.join(pastaProduto, 'roteiro.json'), JSON.stringify(roteiroSimulado(produto, versoes), null, 2) + '\n', 'utf8');
+  writeFileSync(path.join(pastaProduto, 'roteiro.json'), JSON.stringify(roteiroTeste(produto, versoes), null, 2) + '\n', 'utf8');
 }

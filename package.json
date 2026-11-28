@@ -13,7 +13,6 @@
     "minerar": "node src/minerar.js",
     "montar": "node src/montar.js",
     "novo": "node src/novo.js",
-    "organizar": "node src/organizar.js",
     "validar": "node src/validar.js",
     "exemplo": "node src/exemplo/criar-exemplo.js",
     "teste:painel": "node testes/e2e-painel.js",

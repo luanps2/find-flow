@@ -1,12 +1,10 @@
-// Aba MATERIAL: por produto — copiar prompts, arrastar e soltar fotos/modelo/clipe, miniaturas.
-import { api, esc, avisar, copiar, $, $$, url, classeEtapa } from '../app.js';
+// Aba MATERIAL: por produto — fotos (arrastar e soltar), storyboard (refazer, escolher variação) e clipes.
+import { api, esc, avisar, $, $$, url, classeEtapa } from '../app.js';
 
 const ZONAS = [
   { sub: 'fotos', titulo: 'Fotos do produto', aceita: '.jpg,.jpeg,.png,.webp', multiplo: true, dica: 'Arraste fotos aqui<br>ou clique para escolher<br><small>jpg, png, webp</small>' },
-  { sub: 'modelo', titulo: 'Imagem da modelo', aceita: '.jpg,.jpeg,.png,.webp', multiplo: false, dica: 'Arraste a imagem da modelo<br><small>jpg, png, webp</small>' },
-  { sub: 'clipes', titulo: 'Clipe (gancho)', aceita: '.mp4', multiplo: false, dica: 'Arraste o clipe do Flow<br><small>mp4</small>' },
 ];
-const EXT_OK = { fotos: /\.(jpe?g|png|webp)$/i, modelo: /\.(jpe?g|png|webp)$/i, clipes: /\.mp4$/i };
+const EXT_OK = { fotos: /\.(jpe?g|png|webp)$/i };
 
 let alvoAtual = null;
 let enviando = 0; // uploads em andamento (evita recarregar a tela no meio)
@@ -62,17 +60,11 @@ function htmlStoryboard(ctx, p, sb) {
 }
 
 function htmlCartao(ctx, p, m, sb) {
-  const pr = m.prompts;
   return `
     <h3>
       <span class="mono fraco">${esc(p.numero)}</span> ${esc(p.nome)}
       <span class="etapa ${classeEtapa(p.rotulo)}" style="margin-left:auto">${esc(p.rotulo)}</span>
     </h3>
-    <div class="grupo-btn">
-      <button class="btn secundario pequeno" data-copiar="modelo" ${pr.modelo ? '' : 'disabled'} title="${pr.modelo ? esc(pr.modelo) : 'Sem prompts.md — gere os roteiros primeiro'}">Copiar prompt da modelo</button>
-      <button class="btn secundario pequeno" data-copiar="clipe" ${pr.clipe ? '' : 'disabled'} title="${pr.clipe ? esc(pr.clipe) : 'Sem prompts.md — gere os roteiros primeiro'}">Copiar prompt do clipe</button>
-      ${pr.existe ? '' : `<span class="fraco" style="font-size:.8rem;align-self:center">${p.tem_roteiro ? 'este produto não tem prompts.md' : 'sem prompts.md — gere os roteiros primeiro'}</span>`}
-    </div>
     <div class="zonas">
       ${ZONAS.map((z) => `
         <div class="zona" data-zona="${z.sub}">
@@ -124,12 +116,6 @@ async function atualizarCartao(ctx, pasta, cartao) {
 }
 
 function ligarCartao(ctx, p, m, cartao) {
-  $$('[data-copiar]', cartao).forEach((b) => b.addEventListener('click', () => {
-    const tipo = b.dataset.copiar;
-    const texto = m.prompts[tipo];
-    const nome = tipo === 'modelo' ? m.prompts.nomeModelo : m.prompts.nomeClipe;
-    copiar(texto, `Prompt ${tipo === 'modelo' ? 'da modelo' : 'do clipe'} copiado${nome ? ` — salve como ${nome}` : ''}`);
-  }));
   $$('[data-zona]', cartao).forEach((zona) => {
     const sub = zona.dataset.zona;
     const entrada = $('[data-entrada]', zona);
@@ -156,13 +142,13 @@ function ligarCartao(ctx, p, m, cartao) {
   }));
   $$('[data-refazer-cena]', cartao).forEach((b) => b.addEventListener('click', async () => {
     const n = b.dataset.refazerCena;
-    if (!confirm(`Gerar de novo a imagem ${n} do storyboard? (custa uma imagem; o clipe dessa cena, se houver, é refeito na próxima produção)`)) return;
+    if (!confirm(`Gerar de novo a imagem ${n} do storyboard? (o clipe dessa cena, se houver, é refeito na próxima produção)`)) return;
     b.disabled = true;
     b.textContent = 'Gerando…';
     enviando++;
     try {
       const r = await api(`produto/${url(ctx.dia, p.pasta)}/storyboard/${n}/refazer`, { metodo: 'POST', corpo: {} });
-      avisar(`Imagem ${n} gerada${r.usd ? ` (US$ ${r.usd.toFixed(3)})` : ''}`, 'ok');
+      if (r.ok) avisar(`Imagem ${n} gerada`, 'ok');
     } catch (e) {
       avisar(e.message, 'erro', 7000);
     } finally {
@@ -184,30 +170,14 @@ function ligarCartao(ctx, p, m, cartao) {
 
 export async function render(alvo, ctx) {
   alvoAtual = alvo;
-  const [d, estado] = await Promise.all([api(`dia/${ctx.dia}`), api('estado')]);
-  const org = estado.organizador;
+  const d = await api(`dia/${ctx.dia}`);
   alvo.innerHTML = `
     <div class="cabecalho-aba">
-      <div><h1>Material</h1><p>Fotos, storyboard e clipes de cada produto. A foto real é a referência das imagens geradas; sem clipe ou modelo o vídeo sai do mesmo jeito.</p></div>
-      <div class="cartao" style="padding:10px 14px;display:flex;gap:12px;align-items:center">
-        <div><strong>Organizador de Downloads</strong><br>
-          <small class="fraco">${org.ativo ? `ligado · ${org.total} arquivo(s) movido(s)` : 'arquivos "003_xxx.jpg" baixados vão direto para o produto'}</small></div>
-        <button class="btn ${org.ativo ? 'perigo' : 'secundario'} pequeno" id="btn-organizador">${org.ativo ? 'Desligar' : 'Ligar'}</button>
-      </div>
+      <div><h1>Material</h1><p>Fotos, storyboard e clipes de cada produto. A foto real é a referência das imagens geradas; sem imagens ou clipes, o vídeo sai com as fotos do produto.</p></div>
     </div>
     ${d.produtos.length === 0 ? '<div class="cartao vazio"><strong>Nenhum produto neste dia</strong><a href="#novos">Cadastre produtos</a> primeiro.</div>'
       : `<div id="cartoes">${d.produtos.map((p) => `<div class="cartao cartao-material" data-pasta="${esc(p.pasta)}"><span class="fraco">Carregando ${esc(p.nome)}…</span></div>`).join('')}</div>`}
   `;
-
-  $('#btn-organizador').addEventListener('click', async () => {
-    try {
-      const r = await api('organizador', { metodo: 'POST', corpo: { ligar: !org.ativo, dia: ctx.dia } });
-      avisar(r.ativo ? `Organizador ligado: vigiando ${r.pasta}` : 'Organizador desligado', 'ok');
-      render(alvo, ctx);
-    } catch (e) {
-      avisar(e.message, 'erro');
-    }
-  });
 
   // carrega os cartões em paralelo
   await Promise.all(d.produtos.map(async (p) => {
@@ -219,6 +189,6 @@ export async function render(alvo, ctx) {
 }
 
 export function aoMudar(ctx) {
-  // mudanças vindas do organizador ou de outra aba: recarrega se nada estiver sendo enviado
+  // mudanças vindas da produção ou de outra aba: recarrega se nada estiver sendo enviado
   if (alvoAtual && ctx.aba === 'material' && enviando === 0) render(alvoAtual, ctx);
 }

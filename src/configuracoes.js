@@ -29,14 +29,8 @@ export const CAMPOS = [
   // ---- produção ----
   { grupo: 'Produção', caminho: 'produzir.versoes', tipo: 'int', min: 1, max: 3, rotulo: 'Versões por produto' },
   { grupo: 'Produção', caminho: 'produzir.pausar_no_storyboard', tipo: 'bool', rotulo: 'Pausar para revisar o storyboard', ajuda: 'Para depois das imagens; você revisa as pranchas e clica em Continuar. Não vale no agendamento.' },
-  { grupo: 'Produção', caminho: 'simulado', tipo: 'bool', rotulo: 'Modo simulado (não gasta nada)', ajuda: 'Shopee, Claude, imagens e vídeo simulados — para testar a esteira.' },
+  { grupo: 'Produção', caminho: 'modo_teste', tipo: 'bool', rotulo: 'Modo teste', ajuda: 'Produtos de exemplo e imagens/clipes de mentira, sem usar a placa de vídeo. Não entra no histórico.' },
   // ---- imagens e vídeo ----
-  { grupo: 'Imagens e vídeo', caminho: 'provedores.imagem', inteira: true, tipo: 'opcao', opcoes: ['local', 'gemini', 'fotos'], rotulo: 'Quem cria as imagens',
-    rotulos: { local: 'Meu PC (ComfyUI), grátis', gemini: 'Google Gemini, pago', fotos: 'Só as fotos do produto' },
-    ajuda: 'Se o ComfyUI estiver desligado, o vídeo usa as fotos do produto.' },
-  { grupo: 'Imagens e vídeo', caminho: 'provedores.video', inteira: true, tipo: 'opcao', opcoes: ['local', 'flow_manual', 'api', 'kenburns'], rotulo: 'Quem anima as cenas',
-    rotulos: { local: 'Meu PC (ComfyUI), grátis', flow_manual: 'Eu envio os clipes (Google Flow)', api: 'Gemini Omni, pago', kenburns: 'Só zoom nas imagens' },
-    ajuda: 'Cena sem clipe fica com zoom suave na imagem.' },
   { grupo: 'Imagens e vídeo', caminho: 'comfy.video.cenas_animadas', inteira: true, tipo: 'opcao', opcoes: ['todas', 'gancho'], rotulo: 'Cenas animadas',
     rotulos: { todas: 'Todas as 6 cenas', gancho: 'Só o gancho (cena 1)' } },
   { grupo: 'Imagens e vídeo', caminho: 'comfy.imagem.qualidade', tipo: 'opcao', opcoes: ['padrao', 'alta'], rotulo: 'Qualidade das imagens',
@@ -58,18 +52,6 @@ export const CAMPOS = [
   { grupo: 'Modo noite', caminho: 'noite.ao_terminar', inteira: true, tipo: 'opcao', opcoes: ['nada', 'hibernar', 'desligar'], rotulo: 'Quando terminar a produção da noite',
     rotulos: { nada: 'Deixar o PC ligado', hibernar: 'Hibernar o PC', desligar: 'Desligar o PC' } },
   { grupo: 'Modo noite', caminho: 'noite.horas', tipo: 'int', min: 1, max: 14, rotulo: 'Horas disponíveis à noite', ajuda: 'Usado para estimar quantos produtos cabem.' },
-  // ---- APIs pagas (avançado) ----
-  { grupo: 'Avançado: APIs pagas', caminho: 'video_ia.modo', tipo: 'opcao', opcoes: ['equilibrado', 'completo'], rotulo: 'Cenas animadas pela API',
-    rotulos: { equilibrado: 'Só o gancho', completo: 'Todas as cenas' } },
-  { grupo: 'Avançado: APIs pagas', caminho: 'video_ia.resolucao', tipo: 'opcao', opcoes: ['360p', '720p', '1080p'], rotulo: 'Resolução do clipe (API)' },
-  { grupo: 'Avançado: APIs pagas', caminho: 'video_ia.duracao_seg', tipo: 'int', min: 3, max: 15, rotulo: 'Duração do clipe (API, s)' },
-  { grupo: 'Avançado: APIs pagas', caminho: 'video_ia.modelo', inteira: true, tipo: 'texto', rotulo: 'Modelo de vídeo (API)', ajuda: 'Padrão: gemini-omni-1.2-flash.' },
-  { grupo: 'Avançado: APIs pagas', caminho: 'imagem_ia.modelo', inteira: true, tipo: 'opcao', opcoes: ['gemini-nano-banana-2.1', 'gemini-3.1-flash-lite-image', 'gemini-3.1-flash-image', 'gemini-3-pro-image'], rotulo: 'Modelo de imagem (Gemini)' },
-  { grupo: 'Avançado: APIs pagas', caminho: 'imagem_ia.tamanho', tipo: 'opcao', opcoes: ['1K', '2K', '4K'], rotulo: 'Tamanho da imagem (Gemini)' },
-  { grupo: 'Avançado: APIs pagas', caminho: 'imagem_ia.batch', inteira: true, tipo: 'opcao', opcoes: ['auto', 'sempre', 'nunca'], rotulo: 'Lote barato (-50%)',
-    rotulos: { auto: 'Só na produção agendada', sempre: 'Sempre', nunca: 'Nunca' } },
-  // ---- custo ----
-  { grupo: 'Avançado: APIs pagas', caminho: 'custo.limite_diario_usd', tipo: 'num', min: 0, passo: 0.5, rotulo: 'Limite de gasto por dia (US$)', ajuda: 'Só vale para as APIs pagas. Ao atingir, o restante sai com as fotos reais. 0 = sem limite.' },
   // ---- vozes e música ----
   { grupo: 'Vozes e música', caminho: 'vozes_variacao', tipo: 'lista', sugestoes: VOZES, rotulo: 'Vozes das versões (v1, v2, v3)', ajuda: 'Separadas por vírgula, na ordem das versões.' },
   { grupo: 'Vozes e música', caminho: 'voz_padrao', inteira: true, tipo: 'opcao', opcoes: VOZES, rotulo: 'Voz padrão' },

@@ -3,20 +3,21 @@
 // (sem repetir os últimos dias, equilibrando categorias), baixa a foto e cria os
 // produtos do dia (reaproveita o criarProdutos do novo.js).
 //
-//   node src/minerar.js [--dia AAAA-MM-DD] [--quantidade N] [--simulado] [--listar]
+//   node src/minerar.js [--dia AAAA-MM-DD] [--quantidade N] [--teste] [--listar]
 //
-// Sem SHOPEE_APP_ID/SHOPEE_APP_SECRET no .env, funciona em MODO SIMULADO.
+// Precisa de SHOPEE_APP_ID/SHOPEE_APP_SECRET no .env. --teste (ou "modo_teste" no config)
+// usa produtos de exemplo e NÃO grava no histórico.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { carregarConfig, RAIZ, pastaDoDia, pastaSaida } from './config.js';
 import { dataLocal, criarLog } from './log.js';
 import { temShopee } from './env.js';
-import { buscarOfertas, gerarLinkCurto, ofertasSimuladas, linkCurtoSimulado } from './shopee.js';
+import { buscarOfertas, gerarLinkCurto, ofertasTeste, linkCurtoTeste } from './shopee.js';
 import { criarProdutos } from './novo.js';
 import { listarProdutosDoDia, atualizarMaterial } from './status.js';
 import { lerDados, gravarDados, lerJson, gravarJson, esperar } from './dados.js';
-import { desenharFotoSimulada } from './imagens.js';
+import { desenharFotoTeste } from './imagens.js';
 
 const log = criarLog('minerar');
 const ARQ_HISTORICO = 'minerados.json';
@@ -47,7 +48,7 @@ export function itensRecentes(dia, dias) {
 
 function registrarHistorico(itens, dia) {
   const h = lerDados(ARQ_HISTORICO, { itens: {} });
-  for (const o of itens) h.itens[o.item_id] = { dia, nome: o.nome.slice(0, 80), simulado: !!o.simulado };
+  for (const o of itens) h.itens[o.item_id] = { dia, nome: o.nome.slice(0, 80) };
   // guarda só os últimos 90 dias
   const corte = new Date(`${dia}T12:00:00`);
   corte.setDate(corte.getDate() - 90);
@@ -93,14 +94,13 @@ export function selecionar(candidatos, quantidade, maxPorCategoria) {
 // ------------------------------------------------------------------ busca
 /**
  * Busca e pontua os candidatos (não cria nada).
- * Retorna { simulado, candidatos (todos, ordenados), selecionados (ids), avisos }.
+ * Retorna { teste, candidatos (todos, ordenados), selecionados (ids), avisos }.
  */
-export async function buscarCandidatos({ cfg, dia, palavras = null, quantidade = null, simulado = null, aoLinha = () => {} }) {
+export async function buscarCandidatos({ cfg, dia, palavras = null, quantidade = null, teste = null, aoLinha = () => {} }) {
   const m = cfg.mineracao;
-  const sim = simulado ?? (cfg.simulado || !temShopee());
+  const sim = !!(teste ?? cfg.modo_teste);
   const avisos = [];
-  if (!sim && !temShopee()) throw new Error('Faltam SHOPEE_APP_ID/SHOPEE_APP_SECRET no .env');
-  if (sim && !cfg.simulado && simulado == null) avisos.push('Sem chaves da Shopee no .env: usando dados SIMULADOS.');
+  if (!sim && !temShopee()) throw new Error('Faltam as chaves da Shopee (SHOPEE_APP_ID e SHOPEE_APP_SECRET) no arquivo .env. Sem elas, cadastre os produtos à mão ou use o Modo teste.');
 
   const termos = (palavras?.length ? palavras : m.palavras_chave).map((p) => String(p).trim()).filter(Boolean);
   const fontes = [
@@ -113,7 +113,7 @@ export async function buscarCandidatos({ cfg, dia, palavras = null, quantidade =
   for (const f of fontes) {
     aoLinha(`Buscando "${f.rotulo}"…`);
     if (sim) {
-      brutos.push(...ofertasSimuladas({ palavra: f.palavra, semente: dia }).map((o) => ({ ...o, origem: f.rotulo })));
+      brutos.push(...ofertasTeste({ palavra: f.palavra, semente: dia }).map((o) => ({ ...o, origem: f.rotulo })));
       continue;
     }
     for (let pagina = 1; pagina <= m.paginas_por_busca; pagina++) {
@@ -156,7 +156,7 @@ export async function buscarCandidatos({ cfg, dia, palavras = null, quantidade =
   const qtd = quantidade ?? m.quantidade;
   const selecionados = selecionar(candidatos, qtd, m.max_por_categoria).map((c) => c.item_id);
   aoLinha(`${brutos.length} oferta(s) encontradas, ${candidatos.length} candidata(s), ${selecionados.length} escolhida(s).`);
-  return { simulado: sim, candidatos, selecionados, avisos };
+  return { teste: sim, candidatos, selecionados, avisos };
 }
 
 // ------------------------------------------------------------------ criação
@@ -171,15 +171,15 @@ function observacoesDaOferta(o) {
   return [
     formatarVendas(o.vendas),
     o.nota ? `nota ${String(o.nota).replace('.', ',')} de 5` : null,
-    o.observacoes_simuladas ?? null,
+    o.observacoes_teste ?? null,
   ].filter(Boolean).join(', ');
 }
 
-async function baixarFoto(o, pastaProduto, simulado) {
+async function baixarFoto(o, pastaProduto, teste) {
   const pasta = path.join(pastaProduto, 'fotos');
   mkdirSync(pasta, { recursive: true });
-  if (simulado || !o.imagem) {
-    await desenharFotoSimulada(path.join(pasta, 'foto1.jpg'), { rotulo: o.nome, indice: Number(o.item_id.slice(-2)) || 0 });
+  if (teste || !o.imagem) {
+    await desenharFotoTeste(path.join(pasta, 'foto1.jpg'), { rotulo: o.nome, indice: Number(o.item_id.slice(-2)) || 0 });
     return 'foto1.jpg';
   }
   const r = await fetch(o.imagem, { signal: AbortSignal.timeout(30000) });
@@ -196,7 +196,7 @@ async function baixarFoto(o, pastaProduto, simulado) {
  * foto em fotos/, link de afiliado curto (um por versão, com subIds) e histórico.
  * Retorna { criados: [pasta], repetidos, falhas: [texto] }.
  */
-export async function criarProdutosMinerados({ cfg, dia, ofertas, simulado = false, aoLinha = () => {} }) {
+export async function criarProdutosMinerados({ cfg, dia, ofertas, teste = false, aoLinha = () => {} }) {
   const pastaDia = pastaDoDia(dia, cfg);
   const lista = ofertas.map((o) => ({
     nome: o.nome,
@@ -205,7 +205,7 @@ export async function criarProdutosMinerados({ cfg, dia, ofertas, simulado = fal
     observacoes: observacoesDaOferta(o),
     extras: {
       origem: 'mineracao',
-      simulado: !!(simulado || o.simulado),
+      teste: !!(teste || o.teste),
       item_id: o.item_id,
       vendas: o.vendas,
       nota: o.nota,
@@ -230,7 +230,7 @@ export async function criarProdutosMinerados({ cfg, dia, ofertas, simulado = fal
     const numero = path.basename(pasta).slice(0, 3);
     aoLinha(`${path.basename(pasta)}: foto e link…`);
     try {
-      await baixarFoto(o, pasta, simulado || o.simulado);
+      await baixarFoto(o, pasta, teste || o.teste);
     } catch (e) {
       falhas.push(`${path.basename(pasta)}: não baixou a foto (${e.message}) — envie pela aba Material`);
     }
@@ -238,7 +238,7 @@ export async function criarProdutosMinerados({ cfg, dia, ofertas, simulado = fal
     const origem = o.link_produto ?? o.link_oferta;
     if (origem) {
       try {
-        const gerar = (ids) => (simulado || o.simulado ? linkCurtoSimulado(origem, ids) : gerarLinkCurto(origem, ids));
+        const gerar = (ids) => (teste || o.teste ? linkCurtoTeste(origem, ids) : gerarLinkCurto(origem, ids));
         produto.link_afiliado = await gerar(['findflow', diaCurto, numero]);
         if (cfg.mineracao.link_por_versao) {
           produto.links_versao = {};
@@ -251,18 +251,19 @@ export async function criarProdutosMinerados({ cfg, dia, ofertas, simulado = fal
     gravarJson(arqProduto, produto);
     atualizarMaterial(pasta);
   }
-  registrarHistorico(ofertas.filter((o) => criados.some((p) => lerJson(path.join(p, 'produto.json'))?.item_id === o.item_id)), dia);
+  // o Modo teste nunca mexe no histórico (os exemplos não contam como "já divulgados")
+  if (!teste) registrarHistorico(ofertas.filter((o) => !o.teste).filter((o) => criados.some((p) => lerJson(path.join(p, 'produto.json'))?.item_id === o.item_id)), dia);
   for (const f of falhas) log.aviso(f);
   return { criados, repetidos, falhas };
 }
 
 /** Busca + escolhe + cria, de uma vez (usado pelo "Produzir o dia"). */
-export async function minerarDia({ cfg, dia, quantidade = null, simulado = null, aoLinha = () => {} }) {
-  const busca = await buscarCandidatos({ cfg, dia, quantidade, simulado, aoLinha });
+export async function minerarDia({ cfg, dia, quantidade = null, teste = null, aoLinha = () => {} }) {
+  const busca = await buscarCandidatos({ cfg, dia, quantidade, teste, aoLinha });
   for (const a of busca.avisos) log.aviso(a);
   const ofertas = busca.candidatos.filter((c) => busca.selecionados.includes(c.item_id));
   if (!ofertas.length) return { ...busca, criados: [], repetidos: [], falhas: ['nenhum produto passou nos filtros'] };
-  const r = await criarProdutosMinerados({ cfg, dia, ofertas, simulado: busca.simulado, aoLinha });
+  const r = await criarProdutosMinerados({ cfg, dia, ofertas, teste: busca.teste, aoLinha });
   return { ...busca, ...r };
 }
 
@@ -273,21 +274,21 @@ async function main() {
   const dia = valor('--dia') ?? dataLocal();
   const cfg = carregarConfig();
   const quantidade = valor('--quantidade') ? parseInt(valor('--quantidade'), 10) : null;
-  const simulado = args.includes('--simulado') ? true : null;
+  const teste = args.includes('--teste') ? true : null;
   const aoLinha = (t) => log.info(t);
 
   if (args.includes('--listar')) {
-    const r = await buscarCandidatos({ cfg, dia, quantidade, simulado, aoLinha });
+    const r = await buscarCandidatos({ cfg, dia, quantidade, teste, aoLinha });
     for (const a of r.avisos) log.aviso(a);
-    console.log(`\n${r.simulado ? '[SIMULADO] ' : ''}Melhores candidatos:`);
+    console.log(`\n${r.teste ? '[TESTE] ' : ''}Melhores candidatos:`);
     for (const c of r.candidatos.slice(0, 30)) {
       const marca = r.selecionados.includes(c.item_id) ? '✔' : ' ';
       console.log(`${marca} ${String(c.pontos).padStart(8)}  ${String(c.vendas).padStart(6)} vend · nota ${c.nota} · comissão R$ ${c.comissao_rs.toFixed(2)} · ${c.origem} · ${c.nome.slice(0, 60)}`);
     }
     return;
   }
-  const r = await minerarDia({ cfg, dia, quantidade, simulado, aoLinha });
-  console.log(`\n${r.simulado ? '[SIMULADO] ' : ''}${r.criados.length} produto(s) criado(s) em saida/${dia}/`);
+  const r = await minerarDia({ cfg, dia, quantidade, teste, aoLinha });
+  console.log(`\n${r.teste ? '[TESTE] ' : ''}${r.criados.length} produto(s) criado(s) em saida/${dia}/`);
   for (const c of r.criados) console.log(`  ${path.basename(c)}`);
   for (const f of r.falhas) console.log(`  aviso: ${f}`);
   console.log('\nPróximo passo: "gerar roteiros do dia" (ou node src/produzir.js para fazer tudo).');

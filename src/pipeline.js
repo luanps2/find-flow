@@ -8,11 +8,10 @@ import { gerarAss } from './legendas.js';
 import { montarNarracao, mixarAudio, renderizarFinal, validarFinal, listarMusicas, usaXfade } from './render.js';
 import { gerarPost } from './post.js';
 import { validarRoteiro } from './roteiro.js';
-import { atualizarStatus, atualizarMaterial, contarMaterial, temImagem, videosProntos, lerStatus, EXT_IMAGEM, EXT_VIDEO } from './status.js';
+import { atualizarStatus, atualizarMaterial, contarMaterial, temImagem, videosProntos, lerStatus, EXT_IMAGEM } from './status.js';
 import { duracaoMidia, infoVideo } from './exec.js';
 import { criarLog } from './log.js';
 import { acharImagemCena, acharClipeCena } from './storyboard.js';
-import { provedorVideo } from './video_ia.js';
 import { registrarTempo } from './tempos.js';
 
 const EXT_FONTE = new Set(['.ttf', '.otf', '.ttc']);
@@ -49,12 +48,10 @@ function listar(pasta, exts) {
     .map((n) => path.join(pasta, n));
 }
 
-/** Material do produto + "melhor foto" (maior resolução), calculada uma vez. */
+/** Fotos do produto + "melhor foto" (maior resolução), calculada uma vez. */
 async function carregarMaterial(pasta) {
   const m = {
-    clipe: listar(path.join(pasta, 'clipes'), EXT_VIDEO),
     foto: listar(path.join(pasta, 'fotos'), EXT_IMAGEM),
-    modelo: listar(path.join(pasta, 'modelo'), EXT_IMAGEM),
     melhorFoto: null,
   };
   let melhorArea = -1;
@@ -75,83 +72,34 @@ async function carregarMaterial(pasta) {
 }
 
 /**
- * Descobre o arquivo de cada cena de uma versão.
- * - Sem "arquivo": usa o próximo arquivo da pasta do tipo.
- * - Clipe faltando: SEMPRE substitui (modelo → melhor foto). O vídeo nunca deixa de
- *   sair por falta de clipe.
- * - Modelo/foto faltando: substitui por outra imagem (ou pula, se cena_faltando = "pular").
- * - A 1ª cena, quando não é um clipe de verdade, vira "gancho": zoom rápido + texto forte.
+ * Descobre o arquivo de cada cena de uma versão (a cena aponta para uma imagem do storyboard):
+ *   1) clipe da cena (clipes/cenaN.mp4, feito pelo ComfyUI)
+ *   2) imagem da cena (storyboard/cenaN.png) com Ken Burns
+ *   3) fallback: as fotos do produto com Ken Burns (ComfyUI fora do ar ou falhou)
+ * A 1ª cena, quando não é um clipe, vira "gancho": zoom rápido + texto forte.
  */
-function resolverCenas(pasta, cenasRoteiro, material, cfg, log) {
-  const pastas = { clipe: 'clipes', foto: 'fotos', modelo: 'modelo' };
-  const usados = { clipe: 0, foto: 0, modelo: 0 };
-  const proximo = (tipo) => {
-    const lista = material[tipo];
-    if (!lista.length) return null;
-    return lista[usados[tipo]++ % lista.length];
-  };
+function resolverCenas(pasta, cenasRoteiro, material, log) {
+  let usadas = 0;
+  const proximaFoto = () => (material.foto.length ? material.foto[usadas++ % material.foto.length] : null);
   const resultado = [];
   const avisos = [];
 
-  cenasRoteiro.forEach((cenaOriginal, i) => {
+  cenasRoteiro.forEach((cena, i) => {
     const n = i + 1;
-    // "inicio" do roteiro = de onde começar o clipe; vira inicio_clipe (o "inicio" passa a ser o da linha do tempo)
-    const { inicio: inicioClipe, ...resto } = cenaOriginal;
-    const cena = { ...resto, ...(inicioClipe != null ? { inicio_clipe: inicioClipe } : {}) };
-    // ---- formato storyboard: a cena aponta para uma imagem do storyboard ----
-    if (cena.imagem != null && !cena.tipo) {
-      const num = Number(cena.imagem);
-      // clipe da cena (clipes/cenaN.mp4: GPU local, Flow ou API); "kenburns" ignora clipes
-      const clipeCena = provedorVideo(cfg) !== 'kenburns' ? acharClipeCena(pasta, num) : null;
-      // clipe antigo enviado sem número de cena (ex.: "gancho.mp4") vale para a 1ª cena
-      const manual = i === 0 && !clipeCena ? material.clipe.find((c) => !/^cena\d+(\.bruto)?\.mp4$/i.test(path.basename(c))) ?? null : null;
-      const clipeIA = clipeCena;
-      const imagem = acharImagemCena(pasta, num);
-      let caminho = manual ?? clipeIA ?? imagem;
-      let tipoReal = manual || clipeIA ? 'clipe' : 'foto';
-      if (!caminho) {
-        // sem a imagem gerada (limite de gasto, falha da API…): usa as fotos reais
-        caminho = proximo('foto') ?? material.melhorFoto ?? material.modelo[0] ?? null;
-        tipoReal = 'foto';
-        if (!caminho) {
-          avisos.push(`cena ${n}: sem imagem do storyboard nem foto — pulada`);
-          return;
-        }
-        avisos.push(`cena ${n}: storyboard cena${num} não existe, usando ${path.basename(caminho)}`);
-      }
-      resultado.push({ ...cena, tipo: tipoReal, tipo_roteiro: 'storyboard', caminho, numero: n });
-      return;
-    }
-    const tipo = String(cena.tipo ?? '').toLowerCase();
-    if (!pastas[tipo]) {
-      avisos.push(`cena ${n}: tipo desconhecido "${cena.tipo}" — pulada`);
-      return;
-    }
-    let caminho = null;
-    if (cena.arquivo) {
-      const candidatos = [path.join(pasta, pastas[tipo], cena.arquivo), path.join(pasta, cena.arquivo)];
-      caminho = candidatos.find((c) => existsSync(c) && statSync(c).isFile()) ?? null;
-    }
-    caminho ??= proximo(tipo);
-
-    let tipoReal = tipo;
+    const num = Number(cena.imagem);
+    const clipe = acharClipeCena(pasta, num);
+    let caminho = clipe ?? acharImagemCena(pasta, num);
+    let tipo = clipe ? 'clipe' : 'foto';
     if (!caminho) {
-      if (tipo !== 'clipe' && cfg.cena_faltando === 'pular') {
-        avisos.push(`cena ${n} (${tipo}): sem arquivo em ${pastas[tipo]}/ — pulada`);
-        return;
-      }
-      caminho =
-        tipo === 'clipe' ? (material.modelo[0] ?? material.melhorFoto)
-        : tipo === 'modelo' ? (proximo('foto') ?? material.melhorFoto)
-        : (material.modelo[0] ?? null);
+      caminho = proximaFoto() ?? material.melhorFoto;
+      tipo = 'foto';
       if (!caminho) {
-        avisos.push(`cena ${n} (${tipo}): nenhuma imagem disponível — pulada`);
+        avisos.push(`cena ${n}: sem imagem do storyboard nem foto do produto — pulada`);
         return;
       }
-      tipoReal = 'foto';
-      avisos.push(`cena ${n} (${tipo}): sem arquivo, usando ${path.basename(caminho)}`);
+      avisos.push(`cena ${n}: storyboard cena${num} não existe, usando ${path.basename(caminho)}`);
     }
-    resultado.push({ ...cena, tipo: tipoReal, tipo_roteiro: tipo, caminho, numero: n });
+    resultado.push({ ...cena, tipo, caminho, numero: n });
   });
 
   if (resultado.length && resultado[0].tipo !== 'clipe') resultado[0].gancho = true;
@@ -164,7 +112,7 @@ function materialMaisRecente(pasta) {
   let maior = 0;
   const ver = (arq) => { try { maior = Math.max(maior, statSync(arq).mtimeMs); } catch { /* não existe */ } };
   ver(path.join(pasta, 'roteiro.json'));
-  for (const [sub, re] of [['storyboard', /^cena\d+\.(png|jpe?g|webp)$/i], ['clipes', /\.(mp4|mov|webm|m4v|mkv)$/i], ['fotos', /\.(png|jpe?g|webp|bmp)$/i], ['modelo', /\.(png|jpe?g|webp|bmp)$/i]]) {
+  for (const [sub, re] of [['storyboard', /^cena\d+\.(png|jpe?g|webp)$/i], ['clipes', /\.(mp4|mov|webm|m4v|mkv)$/i], ['fotos', /\.(png|jpe?g|webp|bmp)$/i]]) {
     const dir = path.join(pasta, sub);
     if (!existsSync(dir)) continue;
     for (const n of readdirSync(dir)) if (re.test(n) && !/\.bruto\./i.test(n)) ver(path.join(dir, n));
@@ -179,7 +127,7 @@ async function montarVersao({ pasta, produto, versao, voz, musica, material, cfg
   const trabalho = path.join(pasta, '_trabalho', id);
   limparPasta(trabalho);
 
-  const { cenas } = resolverCenas(pasta, versao.cenas, material, cfg, log);
+  const { cenas } = resolverCenas(pasta, versao.cenas, material, log);
   if (cenas.length === 0) throw new Error('nenhuma cena utilizável');
 
   // ---------- 1) Narração ----------
@@ -229,7 +177,7 @@ async function montarVersao({ pasta, produto, versao, voz, musica, material, cfg
   const duracaoTotal = t;
 
   // ---------- 3) Legendas ----------
-  writeFileSync(path.join(trabalho, 'legendas.ass'), gerarAss(cenas, cfg, { preco: produto.preco }), 'utf8');
+  writeFileSync(path.join(trabalho, 'legendas.ass'), gerarAss(cenas, cfg), 'utf8');
   const fontes = listar(cfg.pasta_fontes, EXT_FONTE);
   if (fontes.length) {
     mkdirSync(path.join(trabalho, 'fontes'), { recursive: true });
@@ -302,7 +250,7 @@ export async function montarProduto(pastaProduto, cfg, { refazer = false, versoe
     return { pasta: nomePasta, ok: false, aguardando: 'sem roteiro.json', versoes: [] };
   }
   if (!temImagem(contarMaterial(pasta))) {
-    return { pasta: nomePasta, ok: false, aguardando: 'sem imagens (fotos/, modelo/ ou storyboard/)', versoes: [] };
+    return { pasta: nomePasta, ok: false, aguardando: 'sem imagens (fotos/ ou storyboard/)', versoes: [] };
   }
 
   let versoes;

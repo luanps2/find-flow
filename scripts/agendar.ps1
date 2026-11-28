@@ -1,14 +1,14 @@
 ﻿# Agenda a produção automática diária no Agendador de Tarefas do Windows.
 #   powershell -ExecutionPolicy Bypass -File scripts\agendar.ps1 -Hora 03:00
 #   (opcional) -Noite     → modo noite: tudo no seu PC (ComfyUI); hiberna/desliga ao terminar se configurado
-#   (opcional) -Simulado  → agenda em modo simulado, para testar sem gastar
+#   (opcional) -Teste     → agenda no Modo teste (produtos de exemplo, sem GPU), para conferir o agendamento
 #
 # A tarefa roda "node src/produzir.js --auto" na pasta do projeto, com o SEU usuário
 # (é onde o Claude Code está logado). O PC precisa estar ligado ou em suspensão
 # (a tarefa acorda o PC) e com você logado — a tela pode estar bloqueada.
 param(
   [string]$Hora = "03:00",
-  [switch]$Simulado,
+  [switch]$Teste,
   [switch]$Noite,
   [string]$Nome = "FindFlow - Produzir o dia"
 )
@@ -21,7 +21,7 @@ $node = (Get-Command node -ErrorAction SilentlyContinue).Source
 if (-not $node) { throw "Node.js não encontrado no PATH. Instale o Node e abra um novo PowerShell." }
 
 $argumentos = if ($Noite) { "src/produzir.js --noite" } else { "src/produzir.js --auto" }
-if ($Simulado) { $argumentos += " --simulado" }
+if ($Teste) { $argumentos += " --teste" }
 
 $acao = New-ScheduledTaskAction -Execute $node -Argument $argumentos -WorkingDirectory $raiz
 $gatilho = New-ScheduledTaskTrigger -Daily -At $Hora
@@ -35,7 +35,7 @@ Register-ScheduledTask -TaskName $Nome -Action $acao -Trigger $gatilho -Settings
   -Force | Out-Null
 
 Write-Host ""
-Write-Host "Agendado: '$Nome' todo dia às $Hora$(if ($Noite) { ' (modo noite)' })$(if ($Simulado) { ' (SIMULADO)' })." -ForegroundColor Green
+Write-Host "Agendado: '$Nome' todo dia às $Hora$(if ($Noite) { ' (modo noite)' })$(if ($Teste) { ' (MODO TESTE)' })." -ForegroundColor Green
 Write-Host "  Pasta:   $raiz"
 Write-Host "  Comando: $node $argumentos"
 Write-Host ""

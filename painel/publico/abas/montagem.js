@@ -94,7 +94,7 @@ export async function render(alvo, ctx) {
             <h3><span><span class="mono fraco">${esc(p.numero)}</span> ${esc(p.nome)}</span>
               <span class="etapa ${classeEtapa(p.rotulo)}">${esc(p.rotulo)}</span></h3>
             ${!p.tem_roteiro ? '<div class="fraco">sem roteiro — <a href="#roteiros">gerar</a></div>'
-              : p.material.fotos + p.material.modelo === 0 ? '<div class="fraco">sem imagens — <a href="#material">enviar material</a></div>' : ''}
+              : p.material.fotos + p.material.storyboard === 0 ? '<div class="fraco">sem imagens — <a href="#material">enviar material</a></div>' : ''}
             ${p.versoes.map((v) => {
               const pronto = p.prontos.includes(v);
               const sv = p.status_versoes?.[v];
@@ -104,7 +104,7 @@ export async function render(alvo, ctx) {
                 <span class="mono">${esc(v)}</span>
                 <div class="barra ${pronto ? 'ok' : erroV ? 'erro' : ''}"><i style="width:${pronto || erroV ? 100 : 0}%"></i></div>
                 <span class="msg" title="${esc(erroV ?? '')}">${pronto ? 'pronto' : erroV ? `erro: ${esc(erroV.split('\n')[0])}` : 'aguardando'}</span>
-                <button class="btn fantasma pequeno" data-refazer="${esc(p.pasta)}" data-versao="${esc(v)}" ${rodando || !(p.material.fotos + p.material.modelo) ? 'disabled' : ''}>${pronto ? 'Refazer' : 'Montar'}</button>
+                <button class="btn fantasma pequeno" data-refazer="${esc(p.pasta)}" data-versao="${esc(v)}" ${rodando || !(p.material.fotos + p.material.storyboard) ? 'disabled' : ''}>${pronto ? 'Refazer' : 'Montar'}</button>
               </div>`;
             }).join('')}
           </div>`).join('')}

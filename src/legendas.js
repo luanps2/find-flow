@@ -45,17 +45,6 @@ function estilo(nome, e, alinhamento, margemV, margemLR, caixa = null) {
   ].join(',');
 }
 
-/** "29.9" / 29.9 / "R$ 29,90" → "R$ 29,90" */
-export function formatarPreco(preco) {
-  if (preco === null || preco === undefined || String(preco).trim() === '') return null;
-  if (typeof preco === 'number') {
-    return preco.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/ /g, ' ');
-  }
-  const t = String(preco).trim();
-  if (/^\d+([.,]\d{1,2})?$/.test(t)) return formatarPreco(Number(t.replace(',', '.')));
-  return t;
-}
-
 /**
  * Divide cada frase do SRT em palavras, distribuindo o tempo da frase
  * proporcionalmente ao tamanho de cada palavra. (O edge-tts 7.x gera o
@@ -103,11 +92,10 @@ function agruparEmBlocos(palavras, maxPalavras, maxCaracteres) {
  * @param cenas [{inicio, fim, texto_tela, cues}] — tempos de início/fim da
  *        cena no vídeo final e cues relativos ao início da cena.
  */
-export function gerarAss(cenas, cfg, { preco } = {}) {
+export function gerarAss(cenas, cfg) {
   const { largura: L, altura: A } = cfg.video;
   const tt = cfg.texto_tela;
   const lg = cfg.legenda;
-  const sp = cfg.selo_preco;
   const destaque = corAss(lg.cor_destaque);
   const esc = lg.escala_destaque;
 
@@ -117,9 +105,6 @@ export function gerarAss(cenas, cfg, { preco } = {}) {
     ? { cor: lg.cor_caixa, alfa: alfaAss(lg.opacidade_caixa), espaco: lg.espaco_caixa }
     : null;
   const margemLegenda = Math.max(lg.margem_inferior, zonaSegura + (caixaLegenda ? lg.espaco_caixa : 0) + 10);
-  const estiloSelo = {
-    fonte: sp.fonte, tamanho: sp.tamanho, cor: sp.cor_texto, negrito: true,
-  };
 
   const linhas = [
     '[Script Info]',
@@ -137,7 +122,6 @@ export function gerarAss(cenas, cfg, { preco } = {}) {
     // camada de trás: UMA caixa por bloco, que não muda quando a palavra destaca.
     estilo('Legenda', lg, 2, margemLegenda, lg.margem_lateral),
     estilo('LegendaCaixa', lg, 2, margemLegenda, lg.margem_lateral, caixaLegenda ?? { cor: '#000000', alfa: 'FF', espaco: 0 }),
-    estilo('Selo', estiloSelo, 5, 0, 0, { cor: sp.cor_fundo, alfa: '00', espaco: sp.espessura_caixa }),
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -194,25 +178,6 @@ export function gerarAss(cenas, cfg, { preco } = {}) {
         evento(1, ini, fim, 'Legenda', texto);
       });
     });
-  }
-
-  // ---- selo de preço animado na última cena ----
-  const textoPreco = formatarPreco(preco);
-  if (sp.ativo && textoPreco && cenas.length) {
-    const ultima = cenas.at(-1);
-    const ini = Math.min(ultima.inicio + sp.atraso_seg, ultima.fim - 0.5);
-    // centro do selo, nunca dentro da zona segura inferior
-    const yMax = A - zonaSegura - sp.tamanho;
-    const y = Math.min(Math.round((A * sp.posicao_y_pct) / 100), yMax);
-    const texto = escaparAss(`${sp.prefixo ? `${sp.prefixo} ` : ''}${textoPreco}`);
-    // entra "estourando" (0 → 118% → 100%) e depois pulsa a cada 1,2 s
-    let anim = `\\fscx0\\fscy0\\t(0,220,\\fscx118\\fscy118)\\t(220,380,\\fscx100\\fscy100)`;
-    const durMs = Math.round((ultima.fim - ini) * 1000);
-    for (let t = 1200; t + 500 < durMs; t += 1200) {
-      anim += `\\t(${t},${t + 250},\\fscx107\\fscy107)\\t(${t + 250},${t + 500},\\fscx100\\fscy100)`;
-    }
-    evento(3, ini, ultima.fim, 'Selo',
-      `{\\an5\\pos(${Math.round(L / 2)},${y})\\frz${sp.rotacao_graus}${anim}}${texto}`);
   }
 
   return linhas.join('\n') + '\n';

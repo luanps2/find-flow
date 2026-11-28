@@ -1,0 +1,122 @@
+// CLIPES: transforma as imagens do storyboard em clipes curtos no ComfyUI local
+// (LTX-2.3, image-to-video, sem áudio) → clipes/cenaN.mp4.
+// Quais cenas: comfy.video.cenas_animadas ("todas" | "gancho").
+// Se um clipe falhar (ou o ComfyUI estiver fora do ar), a cena fica com Ken Burns — o vídeo nunca trava.
+// Modo teste: clipes de mentira (zoom lento sobre a imagem, sem GPU).
+import { renameSync, unlinkSync, existsSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { ehStoryboard, lerVersoes } from './roteiro.js';
+import { acharImagemCena, acharClipeCena, lerRoteiro } from './storyboard.js';
+import { desenharClipeTeste } from './imagens.js';
+import { criarLog } from './log.js';
+import { ffmpeg } from './exec.js';
+import { estadoComfy, enviarImagem, executarWorkflow, baixarSaida, apagarDoComfy, SUBPASTA_UPLOAD } from './provedores/comfy/cliente.js';
+import { workflowVideo } from './provedores/comfy/workflows.js';
+import { registrarTempo } from './tempos.js';
+
+/** Quais cenas viram clipe: "todas" | "gancho". */
+export const cenasAnimadas = (cfg) => (cfg.comfy.video.cenas_animadas === 'gancho' ? 'gancho' : 'todas');
+
+/** Números das imagens que viram clipe. */
+export function clipesNecessarios(roteiro, quais) {
+  if (!ehStoryboard(roteiro)) return [];
+  const nums = new Set();
+  for (const v of lerVersoes(roteiro)) {
+    for (const c of quais === 'gancho' ? v.cenas.slice(0, 1) : v.cenas) if (c.imagem != null) nums.add(Number(c.imagem));
+  }
+  return [...nums].sort((a, b) => a - b);
+}
+
+/** Clipes que ainda faltam. cfg pode ser o config ou direto "todas"/"gancho". */
+export function clipesFaltando(pasta, cfg, roteiro = lerRoteiro(pasta)) {
+  const quais = typeof cfg === 'string' ? cfg : cenasAnimadas(cfg);
+  return clipesNecessarios(roteiro, quais).filter((n) => !acharClipeCena(pasta, n));
+}
+
+/** Prompt do clipe (inglês): o movimento da cena + o contexto visual + regras fixas. */
+export function montarPromptMovimento(item, roteiro = {}) {
+  const movimento = String(item.prompt_movimento ?? item.prompt_video ?? '').trim() || 'slow subtle push-in';
+  const produto = String(roteiro.produto_en ?? '').trim() || 'the product';
+  const cena = String(item.prompt_imagem ?? '').trim();
+  return [
+    `${movimento.replace(/\.?$/, '.')}`,
+    cena ? `Scene: ${cena.replace(/\.?$/, '.')}` : null,
+    `Realistic smartphone footage of the ${produto}; it keeps exactly the same shape, colors and logo the whole time.`,
+    'Natural, smooth, continuous motion. No cuts, no text, no captions, nobody talking to the camera.',
+  ].filter(Boolean).join(' ');
+}
+
+/** Remove o áudio do clipe (a narração e a música são nossas). */
+async function semAudio(bruto, destino) {
+  const tmp = `${destino}.tmp.mp4`;
+  await ffmpeg(['-i', bruto, '-an', '-c:v', 'copy', '-movflags', '+faststart', tmp]);
+  renameSync(tmp, destino);
+}
+
+/**
+ * Gera os clipes que faltam de UM produto (só das cenas que já têm imagem).
+ * Retorna { gerados, falhas: [texto], indisponivel }.
+ */
+export async function gerarClipesProduto({ pasta, cfg, teste = false, aoLinha = () => {} }) {
+  const nome = path.basename(pasta);
+  const log = criarLog(nome);
+  const out = { gerados: 0, falhas: [], indisponivel: false };
+  const roteiro = lerRoteiro(pasta);
+  const faltam = clipesFaltando(pasta, cfg, roteiro).filter((n) => acharImagemCena(pasta, n));
+  if (!faltam.length) return out;
+  const pastaClipes = path.join(pasta, 'clipes');
+  mkdirSync(pastaClipes, { recursive: true });
+  const v = cfg.comfy.video;
+
+  if (teste) {
+    aoLinha(`${nome}: ${faltam.length} clipe(s) de teste`);
+    for (const n of faltam) {
+      try {
+        await desenharClipeTeste(path.join(pastaClipes, `cena${n}.mp4`), { imagem: acharImagemCena(pasta, n), segundos: v.duracao_seg });
+        out.gerados++;
+      } catch (e) {
+        out.falhas.push(`cena${n}: ${e.message} — fica com Ken Burns`);
+      }
+    }
+    return out;
+  }
+
+  const st = await estadoComfy(cfg);
+  if (!st.online) {
+    out.indisponivel = true;
+    out.falhas.push(`ComfyUI ${st.erro ?? 'indisponível'} — cenas com Ken Burns`);
+    return out;
+  }
+  const [largura, altura] = v.resolucoes[v.qualidade] ?? v.resolucoes.padrao;
+  aoLinha(`${nome}: ${faltam.length} clipe(s) no ComfyUI (${largura}x${altura}, ${v.duracao_seg}s)`);
+  for (const n of faltam) {
+    const imagem = acharImagemCena(pasta, n);
+    const destino = path.join(pastaClipes, `cena${n}.mp4`);
+    const bruto = path.join(pastaClipes, `cena${n}.bruto.mp4`);
+    const nomeUpload = `${nome}_cena${n}${path.extname(imagem)}`;
+    try {
+      const enviada = await enviarImagem(cfg, imagem, nomeUpload);
+      const { workflow, seed, no_saida } = workflowVideo({
+        imagem: enviada, prompt: montarPromptMovimento(roteiro.storyboard[n - 1], roteiro),
+        largura, altura, duracao: v.duracao_seg, fps: v.fps,
+      });
+      const r = await executarWorkflow(cfg, workflow, { tipo: 'video', aoLinha });
+      const saida = r.saidas.find((x) => x.no === no_saida) ?? r.saidas[0];
+      if (!saida) throw new Error('o ComfyUI não devolveu o vídeo');
+      await baixarSaida(cfg, saida, bruto);
+      await semAudio(bruto, destino);
+      unlinkSync(bruto);
+      apagarDoComfy(cfg, saida);
+      registrarTempo('video', r.segundos, { largura, altura, duracao: v.duracao_seg });
+      out.gerados++;
+      log.info(`Clipe: cena${n}.mp4 (${r.segundos}s, seed ${seed})`);
+    } catch (e) {
+      if (existsSync(bruto)) unlinkSync(bruto);
+      out.falhas.push(`cena${n}: ${e.message} — fica com Ken Burns`);
+      log.aviso(`Clipe cena${n} falhou: ${e.message} (a cena fica com Ken Burns)`);
+    } finally {
+      apagarDoComfy(cfg, { filename: nomeUpload, subfolder: SUBPASTA_UPLOAD, type: 'input' });
+    }
+  }
+  return out;
+}

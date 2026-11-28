@@ -5,7 +5,8 @@
 //   1) suba o painel:  npm run painel
 //   2) rode:           npm run teste:painel   [-- --dia AAAA-MM-DD] [--sem-claude]
 //
-// Percorre: Novos produtos → Gerar roteiros (Claude) → Material (upload, prompts, remover)
+// Percorre: Novos produtos → Gerar roteiros (Claude; com --sem-claude usa o roteiro de teste)
+// → Material (upload de fotos, remover)
 // → Montagem (+ trava, + refazer) → Postar (copiar, marcar postado) → Hoje → Histórico.
 // Capturas de tela em testes/capturas/.
 import { spawn } from 'node:child_process';
@@ -15,6 +16,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { ffmpeg } from '../src/exec.js';
 import { dataLocal } from '../src/log.js';
+import { roteiroTeste } from '../src/roteiro_teste.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -151,9 +153,6 @@ async function criarArquivosTeste() {
     '-frames:v', '1', path.join(pasta, nome)]);
   await img('foto frente ação.jpg', '0xEFF3F6', '1080x1080', '0x1F6FB2');
   await img('foto lateral café.png', '0xF6F1EA', '1200x900', '0x1F6FB2');
-  await img('modelo usando.webp', '0xF3ECF2', '900x1200', '0x9B3D78');
-  await ffmpeg(['-f', 'lavfi', '-i', 'color=c=0xE8EEF2:s=1080x1920:r=30:d=6[bg];color=c=0x1F6FB2:s=420x700:r=30:d=6[p];[bg][p]overlay=x=\'330+80*sin(t)\':y=600',
-    '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', path.join(pasta, 'clipe do gancho.mp4')]);
   writeFileSync(path.join(pasta, 'documento.pdf'), 'não é imagem');
   return pasta;
 }
@@ -229,8 +228,14 @@ async function main() {
       const r = await api(`produto/${DIA}/${encodeURIComponent(pastaNova)}/roteiro`);
       ok('Claude gerou o roteiro do produto novo', !!r.roteiro && r.erros.length === 0,
         r.roteiro ? `${r.versoes.length} versões, ${JSON.stringify(r.duracoes)}${r.erros.length ? ` ERROS: ${r.erros.join('; ')}` : ''}` : 'sem roteiro');
-      const m = await api(`produto/${DIA}/${encodeURIComponent(pastaNova)}/material`);
-      ok('Claude escreveu o prompts.md', !!m.prompts.modelo && !!m.prompts.clipe);
+    }
+    if (SEM_CLAUDE && precisaClaude) {
+      // sem o Claude: grava o roteiro de teste pela própria API do editor
+      const r = await fetch(`${BASE}/api/produto/${DIA}/${encodeURIComponent(pastaNova)}/roteiro`, {
+        method: 'PUT', headers: { 'X-Painel': '1', 'Content-Type': 'application/json' },
+        body: JSON.stringify(roteiroTeste({ nome: nomeTeste }, 2)),
+      });
+      ok('Roteiro de teste salvo pela API (sem o Claude)', r.ok, `HTTP ${r.status}`);
     }
 
     // editor: abre o roteiro do produto novo (ou o 001), edita, tenta salvar com preço (deve bloquear), salva certo
@@ -260,23 +265,13 @@ async function main() {
     await nav.enviarArquivos(sel('fotos'), [path.join(arquivos, 'foto frente ação.jpg'), path.join(arquivos, 'foto lateral café.png')]);
     await nav.esperar(`document.querySelectorAll('.cartao-material[data-pasta="${pastaNova}"] [data-zona="fotos"] .mini').length === 2`, { nome: '2 fotos enviadas' });
     ok('Upload de fotos (nomes com espaço e acento)', true);
-    await nav.enviarArquivos(sel('modelo'), [path.join(arquivos, 'modelo usando.webp')]);
-    await nav.esperar(`document.querySelectorAll('.cartao-material[data-pasta="${pastaNova}"] [data-zona="modelo"] .mini').length === 1`, { nome: 'modelo enviada' });
-    await nav.enviarArquivos(sel('clipes'), [path.join(arquivos, 'clipe do gancho.mp4')]);
-    await nav.esperar(`document.querySelectorAll('.cartao-material[data-pasta="${pastaNova}"] [data-zona="clipes"] .mini').length === 1`, { nome: 'clipe enviado' });
-    ok('Upload da modelo (webp) e do clipe (mp4)', true);
     await nav.enviarArquivos(sel('fotos'), [path.join(arquivos, 'documento.pdf')]);
     await nav.esperar('[...document.querySelectorAll(".toast")].some(t => t.textContent.includes("não aceito"))', { nome: 'recusa do pdf' });
     ok('Arquivo de tipo errado é recusado', true);
     const st = await api(`dia/${DIA}`);
     const pNovo = st.produtos.find((p) => p.pasta === pastaNova);
-    ok('status.json atualizado com o material', pNovo.material.fotos === 2 && pNovo.material.modelo === 1 && pNovo.material.clipes === 1, JSON.stringify(pNovo.material));
-    if (temRoteiroNovo) {
-      await nav.clicar(`.cartao-material[data-pasta="${pastaNova}"] [data-copiar="modelo"]`);
-      await nav.clicar(`.cartao-material[data-pasta="${pastaNova}"] [data-copiar="clipe"]`);
-      const copiados = await nav.avaliar('window.__copiado');
-      ok('Copiar prompt da modelo e do clipe', copiados.length === 2 && copiados.every((t) => t.length > 40), copiados.map((t) => `${t.slice(0, 50)}…`).join(' | '));
-    }
+    ok('status.json atualizado com o material', pNovo.material.fotos === 2 && pNovo.material.modelo === undefined, JSON.stringify(pNovo.material));
+    ok('Material: só a área de fotos (sem modelo, clipe do Flow, prompts ou organizador)', await nav.avaliar(`!document.querySelector('[data-zona="modelo"], [data-zona="clipes"], [data-copiar], #btn-organizador')`));
     // fotos do produto 005 (tinha roteiro, mas nenhuma imagem)
     const p005 = st.produtos.find((p) => p.numero === '005' && p.material.fotos === 0);
     if (p005) {

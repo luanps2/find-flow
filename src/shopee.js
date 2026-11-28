@@ -124,9 +124,9 @@ export async function gerarLinkCurto(urlOrigem, subIds = []) {
 }
 
 // ============================================================================
-// MODO SIMULADO — dados falsos, mas realistas, para testar sem credenciais.
+// MODO TESTE — produtos de exemplo, realistas, para testar sem credenciais.
 // ============================================================================
-const CATALOGO_SIMULADO = [
+const CATALOGO_TESTE = [
   ['cozinha', 100636, [
     ['Mini Processador de Alimentos Elétrico Recarregável USB 250ml', 39.9, '3 lâminas de inox, recarrega no USB, tritura alho e cebola em segundos'],
     ['Kit 10 Potes Herméticos de Vidro com Tampa Antivazamento', 89.9, 'vidro borossilicato, vai ao micro-ondas e freezer, tampa com trava'],
@@ -173,10 +173,10 @@ function aleatorio(semente) {
   };
 }
 
-export function ofertasSimuladas({ palavra = null, semente = '' }) {
+export function ofertasTeste({ palavra = null, semente = '' }) {
   const termo = String(palavra ?? '').toLowerCase();
-  const grupos = CATALOGO_SIMULADO.filter(([nome]) => !termo || nome.includes(termo) || termo.includes(nome));
-  const usar = grupos.length ? grupos : CATALOGO_SIMULADO;
+  const grupos = CATALOGO_TESTE.filter(([nome]) => !termo || nome.includes(termo) || termo.includes(nome));
+  const usar = grupos.length ? grupos : CATALOGO_TESTE;
   const rnd = aleatorio(`${semente}|${termo}`);
   return usar.flatMap(([, categoria, itens]) => itens.map(([nome, preco, obs], i) => {
     const taxa = [0.06, 0.08, 0.1, 0.12, 0.15][Math.floor(rnd() * 5)];
@@ -190,18 +190,18 @@ export function ofertasSimuladas({ palavra = null, semente = '' }) {
       comissao_rs: Math.round(preco * taxa * 100) / 100,
       vendas: Math.round(80 + rnd() ** 2 * 25000),
       nota: Math.round((4.3 + rnd() * 0.7) * 10) / 10,
-      imagem: null, // simulado: a foto é desenhada pelo ffmpeg
-      link_produto: `https://shopee.com.br/produto-simulado-i.${id}`,
-      link_oferta: `https://s.shopee.com.br/simulado${id}`,
+      imagem: null, // teste: a foto é desenhada pelo ffmpeg
+      link_produto: `https://shopee.com.br/produto-teste-i.${id}`,
+      link_oferta: `https://s.shopee.com.br/teste${id}`,
       categoria: String(categoria),
-      loja: 'Loja Simulada',
-      observacoes_simuladas: obs,
-      simulado: true,
+      loja: 'Loja de Teste',
+      observacoes_teste: obs,
+      teste: true,
     };
   }));
 }
 
-export function linkCurtoSimulado(urlOrigem, subIds = []) {
+export function linkCurtoTeste(urlOrigem, subIds = []) {
   const h = createHash('sha1').update(urlOrigem + subIds.join('|')).digest('hex').slice(0, 8);
-  return `https://s.shopee.com.br/sim${h}`;
+  return `https://s.shopee.com.br/teste${h}`;
 }

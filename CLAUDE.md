@@ -2,8 +2,9 @@
 
 Esteira em Node.js que monta vídeos verticais de produtos para Shopee Vídeo / TikTok.
 Fluxo automático: `node src/produzir.js` (ou botão "Produzir o dia" no painel) =
-minerar → roteiros/storyboard (você, via `claude -p`) → imagens (ComfyUI local / Gemini) → clipes (ComfyUI local) → montar → _PARA_POSTAR.
-Fluxo manual continua valendo: `produtos.txt → novo.js → "gerar roteiros do dia" → material → montar.js --dia`.
+minerar → roteiros/storyboard (você, via `claude -p`) → imagens (ComfyUI local) → clipes (ComfyUI local) → montar → _PARA_POSTAR.
+Tudo roda no PC do usuário (sem APIs pagas). Se o ComfyUI falhar, o vídeo sai com as fotos do produto (Ken Burns).
+Cadastro manual continua valendo: `produtos.txt → novo.js → "gerar roteiros do dia" → produzir/montar`.
 
 ## Regras do projeto (sempre)
 - Responder e explicar **em português do Brasil**.
@@ -11,8 +12,7 @@ Fluxo manual continua valendo: `produtos.txt → novo.js → "gerar roteiros do 
 - **Atualizar o README.md** (passo a passo, problemas comuns, histórico) a cada mudança de uso.
 - A aplicação tem **interface gráfica** (painel): módulos novos exportam funções reutilizáveis (não só CLI).
 - **O preço NUNCA aparece no vídeo**: nem no `texto_tela`, nem na `narracao`/legenda, nem na `legenda_post`,
-  nem no `prompt_imagem`/`prompt_movimento`, nem no selo (`selo_preco.ativo` fica `false`). Também nada de
-  "% de desconto". O `preco` do `produto.json` é só registro.
+  nem no `prompt_imagem`/`prompt_movimento`. Também nada de "% de desconto". O `preco` do `produto.json` é só registro.
 - Chaves de API **só no `.env`** (nunca no código, no config.json ou no git).
 - Antes de qualquer alteração em painel/publico, leia e siga .claude/skills/findflow-ui/SKILL.md
 - Ambiente: Windows, Node 24, Python via `python -m edge_tts`, ffmpeg no PATH.
@@ -96,7 +96,7 @@ Formato exato (é o que a esteira lê):
   Palavras como "barato", "preço bom", "promoção" são permitidas; **valores não** (R$, "reais", "49,90", "%").
 - `texto_tela`: **no máximo 4 palavras**, sem ponto final, sem preço.
 - `narracao`: português do Brasil natural, falado, frases curtas. Números por extenso quando a pronúncia importar.
-- Não usar os campos `"tipo"` nem `"arquivo"` (a esteira escolhe imagem, clipe ou foto sozinha).
+- Não usar os campos `"tipo"` nem `"arquivo"` (formato antigo, recusado pela validação): a esteira escolhe clipe, imagem ou foto sozinha.
 - `legenda_post`: 1–2 frases + emoji opcional. `hashtags`: 4 a 6, sempre `#achadinhos` e `#shopee`.
 
 Variação entre as versões (obrigatório):
@@ -108,30 +108,7 @@ Variação entre as versões (obrigatório):
 - A música já é sorteada diferente por versão pela esteira (não colocar `"musica"` no roteiro).
 - `legenda_post` diferente em cada versão.
 
-### 3. Escrever `prompts.md` na pasta do produto (para o modo `flow_manual`)
-```markdown
-# Prompts — <nome do produto>
-
-## Imagem da modelo (ChatGPT / Gemini)
-Anexe a foto do produto (fotos/...) como referência e use:
-> <prompt em português: foto realista vertical 9:16, pessoa brasileira adulta usando/segurando o produto
-> num ambiente coerente com o uso, luz natural, estilo UGC de celular, produto IDÊNTICO ao da foto
-> de referência (cor, formato, detalhes), sem texto, sem logos, sem marca d'água>
-
-Salve como: `NNN_modelo.jpg`
-
-## Clipe de 6 s (Google Flow)
-Use a foto do produto como imagem de referência (frame inicial / ingrediente) e o prompt:
-> <prompt: vídeo vertical 9:16 de 6 segundos, ação concreta mostrando o produto em uso no
-> momento do gancho, movimento de câmera simples (push-in lento ou handheld leve), produto idêntico
-> à referência, iluminação natural, sem texto, sem legendas, sem pessoas falando>
-
-Salve como: `NNN_clipe.mp4`
-```
-- Troque `NNN` pelo número do produto (ex.: `003_modelo.jpg`) — é o que o `organizar.js` usa.
-- O clipe deve ilustrar o **gancho da v1**.
-
-### 4. Validar e corrigir
+### 3. Validar e corrigir
 ```powershell
 node src/validar.js --dia <dia>
 ```
@@ -139,7 +116,7 @@ node src/validar.js --dia <dia>
   e de CTA na última cena.
 - Repita até ficar ✔ (ou só avisos aceitáveis).
 
-### 5. Responder ao usuário
+### 4. Responder ao usuário
 Liste os produtos com roteiro criado (nº de versões e duração estimada de cada uma). Próximo passo:
-no fluxo automático a esteira gera as imagens e os vídeos sozinha; no manual, gerar o material com os
-`prompts.md`, salvar com o prefixo do produto e rodar `node src/organizar.js`.
+a esteira gera as imagens e os clipes no ComfyUI e monta os vídeos sozinha (botão "Produzir" no painel ou
+`node src/produzir.js --dia <dia>`).

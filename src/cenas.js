@@ -1,7 +1,7 @@
 // Renderiza cada cena como um mp4 MUDO em 1080x1920 @ 30fps, com
 // número exato de quadros (para a soma das cenas bater com a narração).
 //  - clipe: corta / congela o último quadro até a duração
-//  - foto / modelo: Ken Burns (zoompan) com fundo desfocado
+//  - foto (imagem do storyboard ou foto do produto): Ken Burns (zoompan) com fundo desfocado
 import { ffmpeg } from './exec.js';
 
 /** Fundo desfocado (cover) + imagem inteira por cima (contain), em LxA. */
@@ -92,7 +92,7 @@ async function cenaImagem({ arquivo, indice, quadros, saida, cfg, punch, gancho 
 }
 
 /** Clipe em TELA CHEIA: scale + crop para 1080x1920 (sem fundo desfocado). */
-async function cenaClipe({ arquivo, quadros, duracao, saida, cfg, punch, inicio = 0 }) {
+async function cenaClipe({ arquivo, quadros, duracao, saida, cfg, punch }) {
   const { largura: L, altura: A, fps } = cfg.video;
   const filtro =
     `[0:v]fps=${fps},scale=${L}:${A}:force_original_aspect_ratio=increase,crop=${L}:${A},` +
@@ -100,8 +100,7 @@ async function cenaClipe({ arquivo, quadros, duracao, saida, cfg, punch, inicio 
     `tpad=stop_mode=clone:stop_duration=${(duracao + 1).toFixed(3)}` +
     `${filtroZoomPunch(cfg, punch)},setsar=1,format=yuv420p[v]`;
 
-  const entrada = inicio > 0 ? ['-ss', String(inicio)] : [];
-  await ffmpeg([...entrada, '-i', arquivo, '-filter_complex', filtro, '-map', '[v]', '-frames:v', String(quadros),
+  await ffmpeg(['-i', arquivo, '-filter_complex', filtro, '-map', '[v]', '-frames:v', String(quadros),
     ...argsCodificacaoIntermediaria(cfg), saida]);
 }
 
@@ -109,8 +108,7 @@ async function cenaClipe({ arquivo, quadros, duracao, saida, cfg, punch, inicio 
 export async function renderizarCena({ cena, indice, quadros, duracao, saida, cfg }) {
   const punch = indice > 0;
   if (cena.tipo === 'clipe') {
-    // inicio_clipe = de onde começar o clipe (campo "inicio" do roteiro); NÃO é o início na linha do tempo
-    await cenaClipe({ arquivo: cena.caminho, quadros, duracao, saida, cfg, punch, inicio: Number(cena.inicio_clipe) || 0 });
+    await cenaClipe({ arquivo: cena.caminho, quadros, duracao, saida, cfg, punch });
   } else {
     await cenaImagem({ arquivo: cena.caminho, indice, quadros, saida, cfg, punch, gancho: !!cena.gancho });
   }

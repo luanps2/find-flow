@@ -1,7 +1,6 @@
 // Carrega config.json e completa com valores padrão.
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 export const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,16 +19,9 @@ const PADRAO = {
   zona_segura_inferior_pct: 15,
   workers: 2,
   vozes_variacao: ['pt-BR-FranciscaNeural', 'pt-BR-AntonioNeural', 'pt-BR-ThalitaMultilingualNeural'],
-  cena_faltando: 'substituir', // "substituir" (usa outra imagem) ou "pular"
   gancho_sem_clipe: { zoom_final: 1.3, duracao_zoom_seg: 0.8, escala_texto: 1.2, cor_texto: '#FFE600' },
-  organizar: { pasta_downloads: '', intervalo_ms: 2000, estabilidade_ms: 1500 },
   painel: { porta: 3333 },
   claude: { caminho: '' }, // vazio = procura no PATH e na extensão do VS Code
-  selo_preco: {
-    ativo: false, // preço NUNCA aparece no vídeo (regra do projeto)
-    prefixo: '', fonte: 'Arial', tamanho: 110, cor_texto: '#FFFFFF', cor_fundo: '#E53935',
-    espessura_caixa: 26, rotacao_graus: 6, posicao_y_pct: 58, atraso_seg: 0.3,
-  },
   ken_burns: { zoom_maximo: 1.15 },
   fundo_desfocado: { intensidade: 18, brilho: -0.12 },
   pasta_fontes: 'assets/fontes',
@@ -64,7 +56,9 @@ const PADRAO = {
   manter_trabalho: true,
 
   // ---------------- produção automática ----------------
-  simulado: false, // true = tudo simulado (Shopee, Claude, imagens, vídeo) — para testar sem gastar
+  // Modo teste: produtos de exemplo, roteiro pronto e imagens/clipes de mentira (sem GPU, rápido);
+  // não grava no histórico da mineração. Serve para conferir a esteira inteira em poucos minutos.
+  modo_teste: false,
   mineracao: {
     quantidade: 10,
     palavras_chave: ['cozinha', 'organização', 'casa', 'beleza', 'pet', 'eletrônicos'],
@@ -100,12 +94,8 @@ const PADRAO = {
     pausar_no_storyboard: false,
   },
   storyboard: { cenas: 6 },
-  // quem gera as imagens e os clipes (com queda automática para fotos / Ken Burns)
-  provedores: {
-    imagem: 'local', // local (ComfyUI) | gemini | fotos
-    video: 'local', // local (ComfyUI) | flow_manual | api | kenburns
-  },
-  // ComfyUI local (GPU): imagens com Qwen Image 2.1 e clipes com LTX-2.3
+  // ComfyUI local (GPU): imagens com Qwen Image 2.1 e clipes com LTX-2.3.
+  // Fallback único: se o ComfyUI falhar, o vídeo sai com as fotos do produto (Ken Burns).
   comfy: {
     url: 'http://127.0.0.1:8188',
     pasta: 'C:\\IA\\ComfyUI_windows_portable',
@@ -120,6 +110,7 @@ const PADRAO = {
       qualidade: 'padrao', // padrao | alta
       resolucoes: { padrao: [768, 1344], alta: [1024, 1792] },
       variacoes_por_cena: 1,
+      max_referencias: 2, // foto principal (image_1) + um close de logo/detalhe (image_2)
     },
     video: {
       qualidade: 'padrao', // padrao | rapida
@@ -127,39 +118,6 @@ const PADRAO = {
       fps: 25,
       duracao_seg: 3,
       cenas_animadas: 'todas', // todas | gancho
-    },
-  },
-  imagem_ia: {
-    modelo: 'gemini-nano-banana-2.1',
-    tamanho: '1K',
-    batch: 'auto', // auto (só no --auto) | sempre | nunca
-    batch_espera_max_min: 120,
-    paralelo: 3,
-    max_referencias: 3,
-    timeout_seg: 180,
-  },
-  video_ia: {
-    modo: 'equilibrado', // economico | equilibrado | completo | flow_manual
-    provedor: 'omni',
-    modelo: 'gemini-omni-1.2-flash',
-    resolucao: '720p',
-    duracao_seg: 4,
-    paralelo: 2,
-    timeout_min: 10,
-  },
-  custo: {
-    limite_diario_usd: 5,
-    precos: {
-      fator_batch: 0.5,
-      imagem: {
-        'gemini-nano-banana-2.1': { '1K': 0.0336, '2K': 0.0504, '4K': 0.113 },
-        'gemini-3.1-flash-lite-image': { '1K': 0.0336 },
-        'gemini-3.1-flash-image': { '1K': 0.067, '2K': 0.101, '4K': 0.151 },
-        'gemini-3-pro-image': { '1K': 0.134, '2K': 0.134, '4K': 0.24 },
-      },
-      video_por_seg: {
-        'gemini-omni-1.2-flash': { '360p': 0.023, '720p': 0.07, '1080p': 0.104 },
-      },
     },
   },
 };
@@ -209,9 +167,6 @@ export function carregarConfig() {
   a.final = a.final ? path.resolve(a.final) : null;
   a.arquivo = a.arquivo ? path.resolve(a.arquivo) : null;
   cfg.musica.pasta = path.resolve(RAIZ, cfg.musica.pasta);
-  cfg.organizar.pasta_downloads = cfg.organizar.pasta_downloads
-    ? path.resolve(cfg.organizar.pasta_downloads)
-    : path.join(os.homedir(), 'Downloads');
   cfg.workers = Math.max(1, parseInt(cfg.workers, 10) || 1);
   return cfg;
 }

@@ -1,5 +1,5 @@
 // Executa o Claude Code em modo não interativo (claude -p) para "gerar roteiros do dia".
-// Permissões mínimas: ler o projeto, escrever/editar só em saida/, e rodar só o validar.js.
+// Permissões mínimas: ler o projeto, escrever/editar só na pasta de trabalho, e rodar só o validar.js.
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -75,8 +75,7 @@ export function descreverEvento(ev) {
     return erros.length ? erros.map((e) => `  ✘ ${String(typeof e.content === 'string' ? e.content : JSON.stringify(e.content)).slice(0, 300)}`).join('\n') : null;
   }
   if (ev.type === 'result') {
-    const custo = ev.total_cost_usd != null ? ` · custo ~US$ ${ev.total_cost_usd.toFixed(3)}` : '';
-    return `${ev.is_error ? '✘ Terminou com erro' : '✔ Terminou'} (${Math.round((ev.duration_ms ?? 0) / 1000)}s${custo})`;
+    return `${ev.is_error ? '✘ Terminou com erro' : '✔ Terminou'} (${Math.round((ev.duration_ms ?? 0) / 1000)}s)`;
   }
   return null;
 }

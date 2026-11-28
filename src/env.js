@@ -10,7 +10,6 @@ export const ARQ_ENV = path.join(RAIZ, '.env');
 export const CHAVES = {
   SHOPEE_APP_ID: 'Shopee Affiliate Open API — App ID',
   SHOPEE_APP_SECRET: 'Shopee Affiliate Open API — Secret',
-  GEMINI_API_KEY: 'Google Gemini (imagens Nano Banana e vídeo Omni Flash)',
 };
 
 let carregado = false;
@@ -41,7 +40,6 @@ export function chave(nome) {
 }
 
 export const temShopee = () => !!(chave('SHOPEE_APP_ID') && chave('SHOPEE_APP_SECRET'));
-export const temGemini = () => !!chave('GEMINI_API_KEY');
 
 /** { NOME: { descricao, configurada } } — NUNCA devolve o valor da chave. */
 export function statusChaves() {

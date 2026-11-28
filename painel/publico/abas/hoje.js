@@ -7,18 +7,13 @@ let linhas = []; // andamento da produção (texto)
 let etapasVivo = {}; // { minerar: { estado, mensagem } }
 
 const ICONE = { pendente: '○', rodando: '◐', ok: '✔', pulada: '–', erro: '✖' };
-const usd = (v) => `US$ ${Number(v ?? 0).toFixed(2)}`;
+const formatarMinutos = (m) => (m < 60 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1).replace('.', ',')} h`);
 
-/** "custo ~US$ X" (APIs pagas) e/ou "~N min no seu PC" (ComfyUI local). */
-function textoEstimativa(e) {
-  const partes = [];
-  if (e.usd_total > 0 || !e.minutos_gpu) partes.push(`custo <b>~${usd(e.usd_total)}</b>${e.simulado ? ' (simulado)' : ''}`);
-  if (e.minutos_gpu > 0 && !e.simulado) partes.push(`<b>~${e.minutos_gpu < 60 ? `${Math.round(e.minutos_gpu)} min` : `${(e.minutos_gpu / 60).toFixed(1).replace('.', ',')} h`}</b> no seu PC`);
-  return partes.join(' · ');
-}
+/** "~N min no seu PC" (pelos tempos medidos de imagem, clipe e montagem). */
+const textoEstimativa = (e) => `<b>~${formatarMinutos(e.minutos)}</b> ${e.teste ? 'no Modo teste' : 'no seu PC'}`;
 
 function rotuloFalta(f) {
-  return { fotos: 'fotos', modelo: 'modelo', clipe: 'clipe', roteiro: 'roteiro', storyboard: 'imagens' }[f] ?? f;
+  return { fotos: 'fotos', roteiro: 'roteiro', storyboard: 'imagens' }[f] ?? f;
 }
 
 function htmlEtapas(etapas, estados) {
@@ -35,13 +30,12 @@ function htmlRelatorio(r) {
   if (!r) return '';
   return `
     <div class="relatorio">
-      <strong>${r.estado === 'concluído' ? 'Última produção' : `Última produção (${esc(r.estado)})`}${r.simulado ? ' · simulada' : ''}</strong>
+      <strong>${r.estado === 'concluído' ? 'Última produção' : `Última produção (${esc(r.estado)})`}${r.teste ? ' · Modo teste' : ''}</strong>
       <span class="fraco"> — ${esc(formatarHora(r.terminou_em))}</span>
       <div class="numeros-relatorio">
         <span><b>${r.produtos}</b> produtos</span>
         <span><b>${r.videos_gerados}</b> vídeos novos</span>
         <span><b>${r.videos_total}</b> no dia</span>
-        <span><b>${usd(r.custo_usd)}</b> nesta produção</span>
         <span><b>${r.minutos}</b> min</span>
       </div>
       ${r.falhas?.length ? `<details><summary>${r.falhas.length} aviso(s) / falha(s)</summary>
@@ -89,7 +83,7 @@ export function aoEvento(tipo, dados, ctx) {
   if (dados.tipo === 'fim') {
     if (dados.erro) avisar(dados.erro, 'erro', 9000);
     else if (dados.pausado) avisar('Produção pausada: revise as pranchas na aba Material e clique em Continuar.', 'aviso', 9000);
-    else avisar(`Produção terminada: ${dados.relatorio.videos_gerados} vídeo(s) novo(s) · ${usd(dados.relatorio.custo_usd)}`, dados.relatorio.falhas.length ? 'aviso' : 'ok', 9000);
+    else avisar(`Produção terminada: ${dados.relatorio.videos_gerados} vídeo(s) novo(s) · ${dados.relatorio.minutos} min`, dados.relatorio.falhas.length ? 'aviso' : 'ok', 9000);
     if (alvoAtual && ctx.aba === 'hoje') render(alvoAtual, ctx);
   }
   if (dados.tipo === 'inicio' && alvoAtual && ctx.aba === 'hoje') render(alvoAtual, ctx);
@@ -107,7 +101,6 @@ export async function render(alvo, ctx) {
   // etapas: ao vivo (se rodando) ou as da última produção deste dia
   const estados = rodandoAqui ? { ...(estado.producao.etapas ?? {}), ...etapasVivo } : (ultima?.etapas ?? {});
   const dataBonita = new Date(`${ctx.dia}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-  const custoHoje = pr.custos.total_usd;
 
   alvo.innerHTML = `
     <div class="cabecalho-aba">
@@ -123,11 +116,11 @@ export async function render(alvo, ctx) {
       <div class="producao-topo">
         <div>
           <h2>Produção automática</h2>
-          <p class="fraco">Minerar → roteiros → imagens → clipes → montar → postar, tudo de uma vez.
-            Modo de vídeo: <strong>${esc(est.modo_video)}</strong> · <a href="#configuracoes">configurar</a></p>
+          <p class="fraco">Minerar → roteiros → imagens → clipes → montar → postar, tudo de uma vez no seu PC.
+            <a href="#configuracoes">Configurar</a></p>
         </div>
         <div class="producao-acoes">
-          <label class="check"><input type="checkbox" id="chk-simulado" ${pr.config.simulado ? 'checked' : ''} ${rodando ? 'disabled' : ''}> Simulado (não gasta nada)</label>
+          <label class="check" title="Produtos de exemplo e imagens de mentira, sem usar a placa de vídeo"><input type="checkbox" id="chk-teste" ${pr.config.modo_teste ? 'checked' : ''} ${rodando ? 'disabled' : ''}> Modo teste</label>
           ${pausado
             ? `<button class="btn grande ok" id="btn-continuar">▶ Continuar (clipes e montagem)</button>`
             : `<button class="btn grande" id="btn-produzir" ${rodando ? 'disabled' : ''}>${rodando ? (rodandoAqui ? 'Produzindo…' : `Produzindo o dia ${esc(estado.producao.dia)}…`) : '▶ Produzir o dia'}</button>`}
@@ -135,9 +128,8 @@ export async function render(alvo, ctx) {
       </div>
       <div class="estimativa" id="estimativa">
         <span>${est.produtos_existentes} produto(s) no dia${est.produtos_novos ? ` + <b>${est.produtos_novos}</b> a minerar` : ''}</span>
-        <span>${est.imagens} imagem(ns) · ${est.clipes} clipe(s)${est.lote ? ' · lote barato' : ''}</span>
-        <span>${textoEstimativa(est)}</span>
-        <span>gasto hoje ${usd(custoHoje)}${est.limite ? ` de ${usd(est.limite)}` : ''}${pr.custos.total_simulado_usd ? ` · simulado ${usd(pr.custos.total_simulado_usd)}` : ''}</span>
+        <span>${est.imagens} imagem(ns) · ${est.clipes} clipe(s)</span>
+        <span id="tempo-estimado">${textoEstimativa(est)}</span>
       </div>
       ${est.avisos.map((a) => `<div class="aviso-linha">⚠ ${esc(a)}</div>`).join('')}
       ${rodandoAqui || ultima ? htmlEtapas(pr.etapas, estados) : ''}
@@ -164,7 +156,7 @@ export async function render(alvo, ctx) {
             <div>
               <div class="nome">${esc(p.nome)}</div>
               <div class="detalhes">
-                ${p.simulado ? '<span class="etiqueta">simulado</span>' : ''}
+                ${p.teste ? '<span class="etiqueta">teste</span>' : ''}
                 ${p.entregue ? '<span class="etiqueta tem" title="Vídeos guardados no HD externo">no HD</span>' : ''}
                 ${p.falta.map((f) => `<span class="etiqueta falta" title="Falta ${esc(rotuloFalta(f))}">falta ${esc(rotuloFalta(f))}</span>`).join('')}
                 ${p.material.fotos ? `<span class="etiqueta tem">${p.material.fotos} foto(s)</span>` : ''}
@@ -183,18 +175,17 @@ export async function render(alvo, ctx) {
   desenharLinhas();
 
   const iniciar = async (continuar) => {
-    const simulado = $('#chk-simulado').checked;
+    const teste = $('#chk-teste').checked;
     let e = est;
-    if (simulado !== !!est.simulado) e = (await api(`dia/${ctx.dia}/producao?simulado=${simulado ? 1 : 0}`)).estimativa;
+    if (teste !== !!est.teste) e = (await api(`dia/${ctx.dia}/producao?teste=${teste ? 1 : 0}`)).estimativa;
     const texto = continuar
       ? 'Continuar a produção (gerar os clipes e montar os vídeos)?'
-      : `Este lote vai custar ~${usd(e.usd_total)}${e.simulado ? ' (SIMULADO — não gasta nada)' : ''}.\n\n` +
-        `${e.produtos_existentes} produto(s) no dia + ${e.produtos_novos} a minerar · ${e.imagens} imagem(ns) · ${e.clipes} clipe(s).\n` +
-        `Gasto hoje: ${usd(e.gasto_hoje)}${e.limite ? ` de ${usd(e.limite)}` : ''}.` +
+      : `Este lote deve levar ~${formatarMinutos(e.minutos)}${e.teste ? ' (Modo teste)' : ' no seu PC'}.\n\n` +
+        `${e.produtos_existentes} produto(s) no dia + ${e.produtos_novos} a minerar · ${e.imagens} imagem(ns) · ${e.clipes} clipe(s).` +
         `${e.avisos.length ? `\n\n⚠ ${e.avisos.join('\n⚠ ')}` : ''}\n\nProduzir agora?`;
     if (!confirm(texto)) return;
     try {
-      await api(`dia/${ctx.dia}/produzir`, { metodo: 'POST', corpo: { simulado, continuar } });
+      await api(`dia/${ctx.dia}/produzir`, { metodo: 'POST', corpo: { teste, continuar } });
       avisar('Produção iniciada', 'ok');
     } catch (err) {
       avisar(err.message, 'erro', 7000);
@@ -202,13 +193,10 @@ export async function render(alvo, ctx) {
   };
   $('#btn-produzir')?.addEventListener('click', () => iniciar(false));
   $('#btn-continuar')?.addEventListener('click', () => iniciar(true));
-  $('#chk-simulado')?.addEventListener('change', async (ev) => {
-    const r = await api(`dia/${ctx.dia}/producao?simulado=${ev.target.checked ? 1 : 0}`);
-    const e = r.estimativa;
-    const el = $('#estimativa');
-    if (el) {
-      el.children[2].innerHTML = textoEstimativa(e);
-    }
+  $('#chk-teste')?.addEventListener('change', async (ev) => {
+    const r = await api(`dia/${ctx.dia}/producao?teste=${ev.target.checked ? 1 : 0}`);
+    const el = $('#tempo-estimado');
+    if (el) el.innerHTML = textoEstimativa(r.estimativa);
   });
 }
 
