@@ -20,7 +20,18 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
     Observações: a API devolve `System Error (10000)` de forma intermitente (5 de 12 páginas; a calibração pula e segue,
     com 1,5 s entre chamadas); a busca por relevância traz muito anúncio de 0 vendas e títulos-lixo ("Beleza Beleza");
     nenhuma loja oficial (Mall) caiu na amostra.
-  - [ ] **2.2 Aguardando o usuário conferir a amostra na Shopee** — só depois construir a pontuação "oportunidade".
+  - [x] **2.2 Nova estratégia: lojas oficiais** (2026-11-28, pedido do usuário: a amostra por palavra-chave não trouxe loja oficial).
+    API conferida por introspecção + teste (não há descrições): `shopOfferV2(keyword, shopType: [Int!], sortType, sellerCommCoveRatio,
+    page, limit, shopId, isKeySeller)` — `shopType: [1]` = só oficiais; `sortType: 2` = maior comissão (1 e 3 dão outras ordens);
+    loja traz commissionRate, sellerCommCoveRatio, ratingStar, remainingBudget, período. `productOfferV2(shopId, isAMSOffer)` filtra
+    pela loja (conferido). Não existe ordenação por itemId/data: a "posição na loja" é entre os produtos LIDOS (até 4×50 por loja).
+    Código: `src/lojas.js` (lista em `dados/lojas_oficiais.json`, 1x/semana; produtos por loja, AMS primeiro, 1,5 s, pula
+    "System Error"), `src/oportunidades.js` (posição/lançamento, filtros, histórico), `src/calibracao.js` (amostra),
+    config `mineracao.lojas` e `mineracao.oportunidade`. Rodada: 300 lojas na lista (44% → 13%), 40 lidas (≥ 23%),
+    5089 produtos, 3569 aprovados, 327 lançamentos, 5 páginas com falha, ~25 min. Amostra de 20 em `docs/calibracao-fase2.md`.
+    Pontos para o usuário decidir: filtro de título derruba títulos SEO de loja oficial ("Quadro … Quadro … Quadro") e nomes
+    curtos de marca ("Total Reset"); a rodada de 40 lojas leva ~25 min.
+  - [ ] **2.3 Aguardando o usuário conferir a nova amostra** — só depois construir a pontuação e o verificador de vídeos.
 - [ ] **3. Storyboard premium**
 - [ ] **4. Vídeo premium + legenda do post**
 - [ ] **5. Interface nova (tela única)**

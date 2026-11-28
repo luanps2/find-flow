@@ -1,126 +1,103 @@
 #!/usr/bin/env node
-// CALIBRAÇÃO da mineração (v2, Fase 2): tira uma amostra de produtos reais da Shopee
-// Affiliate API, espalhada pelo itemId (IDs maiores ≈ anúncios mais novos), para o
-// usuário conferir na Shopee se o itemId serve como indicador de anúncio novo,
-// junto com as vendas e a nota — antes de construir a pontuação "oportunidade".
+// CALIBRAÇÃO da mineração (v2, Fase 2): amostra de produtos que já passam nos filtros de
+// oportunidade (lojas oficiais → produtos por loja → posição do itemId na loja → filtros),
+// para o usuário conferir na Shopee ANTES de construir a pontuação.
 //
-//   node src/calibracao.js [--quantidade 20] [--palavras "cozinha,pet"]
-//   → grava docs/calibracao-fase2.md (tabela com os links para conferir)
+//   node src/calibracao.js [--quantidade 20] [--lojas 40] [--atualizar-lojas]
+//   → grava docs/calibracao-fase2.md
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { carregarConfig, RAIZ } from './config.js';
-import { consultar } from './shopee.js';
-import { esperar } from './dados.js';
+import { coletarOportunidades } from './oportunidades.js';
+import { ROTULO_LOJA } from './shopee.js';
 import { dataLocal, criarLog } from './log.js';
 
 const log = criarLog('calibracao');
-const CAMPOS = [
-  'itemId', 'productName', 'sales', 'ratingStar', 'shopType', 'shopId', 'shopName',
-  'commissionRate', 'commission', 'sellerCommissionRate', 'shopeeCommissionRate', 'productLink',
-];
-
-/** shopType da API: [1] = Mall (loja oficial), [2] = Indicada (Preferred), [] = comum. */
-export function tipoDeLoja(shopType) {
-  const t = Array.isArray(shopType) ? shopType.map(Number) : [];
-  if (t.includes(1)) return 'Loja oficial (Mall)';
-  if (t.includes(2)) return 'Indicada';
-  return 'Comum';
-}
-
-const pct = (v) => Math.round((Number(v) || 0) * 10000) / 100;
-
-function normalizar(n) {
-  return {
-    item_id: String(n.itemId),
-    nome: String(n.productName ?? '').replace(/\s+/g, ' ').trim(),
-    vendas: parseInt(n.sales, 10) || 0,
-    nota: Number(n.ratingStar) || 0,
-    loja_tipo: tipoDeLoja(n.shopType),
-    loja: String(n.shopName ?? ''),
-    comissao_pct: pct(n.commissionRate),
-    comissao_vendedor_pct: pct(n.sellerCommissionRate),
-    comissao_rs: Math.round((Number(n.commission) || 0) * 100) / 100,
-    link: n.productLink ?? '',
-  };
-}
 
 /**
- * Busca as palavras-chave (ordem de relevância, 2 páginas de 50) e escolhe `quantidade`
- * produtos espalhados do menor ao maior itemId. Retorna { amostra, total_lidos, palavras, falhas }.
+ * Escolhe `quantidade` produtos aprovados: lançamentos primeiro, depois os mais recentes
+ * da loja (menor topo_pct); no máximo `porLoja` por loja, para a amostra variar.
  */
-export async function amostraCalibracao({ palavras, quantidade = 20, paginas = 2, aoLinha = () => {} }) {
-  const porId = new Map();
-  const falhas = [];
-  for (const palavra of palavras) {
-    for (let page = 1; page <= paginas; page++) {
-      aoLinha(`Buscando "${palavra}" (página ${page})…`);
-      const q = `{ productOfferV2(keyword: ${JSON.stringify(palavra)}, sortType: 1, page: ${page}, limit: 50) { nodes { ${CAMPOS.join(' ')} } pageInfo { hasNextPage } } }`;
-      let r;
-      try {
-        r = (await consultar(q, { tentativas: 4 }))?.productOfferV2 ?? {};
-      } catch (e) {
-        // a API às vezes devolve "System Error (10000)" de forma intermitente: pula a página
-        falhas.push(`"${palavra}" página ${page}: ${e.message}`);
-        aoLinha(`  falhou (${e.message}) — seguindo`);
-        await esperar(3000);
-        continue;
-      }
-      for (const n of r.nodes ?? []) {
-        const o = normalizar(n);
-        if (o.nome && !porId.has(o.item_id)) porId.set(o.item_id, { ...o, busca: palavra });
-      }
-      await esperar(1500); // não martelar a API (o limite dela não é documentado)
-      if (!r.pageInfo?.hasNextPage) break;
-    }
+export function escolherAmostra(aprovados, quantidade = 20, porLoja = 2) {
+  const ordem = [...aprovados].sort((a, b) => (b.lancamento - a.lancamento) || (a.topo_pct - b.topo_pct) || (b.comissao_pct - a.comissao_pct));
+  const usados = {};
+  const amostra = [];
+  for (const o of ordem) {
+    if (amostra.length >= quantidade) break;
+    if ((usados[o.loja_id] ?? 0) >= porLoja) continue;
+    usados[o.loja_id] = (usados[o.loja_id] ?? 0) + 1;
+    amostra.push(o);
   }
-  if (!porId.size) throw new Error(`Nenhum produto lido da Shopee (${falhas.length} busca(s) falharam: ${falhas[0] ?? ''})`);
-  const todos = [...porId.values()].sort((a, b) => (BigInt(a.item_id) < BigInt(b.item_id) ? -1 : 1));
-  // espalhado pelo itemId: do mais antigo ao mais novo, em passos iguais
-  const n = Math.min(quantidade, todos.length);
-  const idx = new Set(Array.from({ length: n }, (_, i) => Math.round((i * (todos.length - 1)) / Math.max(n - 1, 1))));
-  return { amostra: [...idx].map((i) => todos[i]), total_lidos: todos.length, palavras, falhas };
+  return amostra;
 }
 
-/** Tabela em Markdown para o usuário conferir na Shopee. */
-export function tabelaCalibracao({ amostra, total_lidos, palavras, falhas = [] }, dia = dataLocal()) {
-  const linhas = [
-    '# Calibração da mineração (v2, Fase 2)',
+const num = (v) => String(v).replace('.', ',');
+
+/** Documento em Markdown para o usuário conferir na Shopee. */
+export function tabelaCalibracao({ amostra, coleta, cfg, dia = dataLocal() }) {
+  const l = cfg.mineracao.lojas;
+  const op = cfg.mineracao.oportunidade;
+  const motivos = Object.entries(coleta.motivos).sort((a, b) => b[1] - a[1]).map(([m, n]) => `${m}: ${n}`).join(' · ') || 'nenhum';
+  return [
+    '# Calibração da mineração (v2, Fase 2) — por lojas oficiais',
     '',
-    `Amostra de ${amostra.length} produtos reais da Shopee Affiliate API, gerada em ${dia}, a partir de`,
-    `${total_lidos} produtos das buscas: ${palavras.join(', ')} (ordem de relevância, 2 páginas cada).`,
-    falhas.length ? `(${falhas.length} página(s) não vieram: a API devolveu erro intermitente.)` : null,
-    'Os produtos estão em ordem de **itemId crescente**: a hipótese é que IDs maiores = anúncios mais novos.',
+    `Gerada em ${dia}. Estratégia: lista de lojas oficiais (\`shopOfferV2\`, \`shopType: [1]\`, \`sortType: 2\` = maior comissão;`,
+    `${coleta.lista.total} lojas em \`dados/lojas_oficiais.json\`, ${coleta.lista.do_cache ? 'do cache' : 'atualizada agora'} em ${coleta.lista.atualizado_em.slice(0, 10)})`,
+    `→ produtos das ${coleta.lojas_lidas} lojas de maior comissão (\`productOfferV2\` com \`shopId\`, primeiro \`isAMSOffer: true\`,`,
+    `até ${l.paginas_por_loja} páginas de 50 por loja) → posição do itemId dentro da loja → filtros.`,
     '',
-    '**Como conferir:** abra alguns links (principalmente os do começo, do meio e do fim) e anote na última coluna',
-    'o que a página mostra: quantas avaliações, há quanto tempo a loja/anúncio existe (se aparecer) e se parece um anúncio novo.',
+    `- Produtos lidos: **${coleta.lidos}** · passaram nos filtros: **${coleta.aprovados.length}** · lançamentos entre eles: **${coleta.aprovados.filter((o) => o.lancamento).length}**`,
+    `- Filtros: loja oficial · vendas ≤ ${op.vendas_maximas} (0 permitido) · comissão total ≥ ${op.comissao_minima_total_pct}% · nota ≥ ${num(op.nota_minima)} ou sem nota · sem título curto/repetitivo · fora do histórico`,
+    `- Recusados por motivo: ${motivos}`,
+    `- "Lançamento" = itemId no **top ${op.lancamento_top_pct}% mais recentes da loja** e ≤ ${op.vendas_maximas} vendas.`,
+    `  A posição é entre os produtos **lidos** da loja (até ${l.paginas_por_loja * 50} por loja, dos dois modos de busca), não do catálogo inteiro.`,
+    coleta.falhas.length ? `- ${coleta.falhas.length} página(s) não vieram (a API devolveu "System Error" intermitente) e foram puladas.` : null,
+    '- O **bônus para comissão extra do vendedor** entra na pontuação (próximo passo); aqui ela só aparece na tabela.',
     '',
-    '| # | itemId | Produto | Vendas | Nota | Tipo de loja | Comissão | Comissão extra do vendedor | Comissão R$ | Link | Sua conferência |',
-    '|---|---|---|---|---|---|---|---|---|---|---|',
-    ...amostra.map((o, i) => [
-      i + 1, o.item_id, o.nome.slice(0, 60).replace(/\|/g, '/') + (o.nome.length > 60 ? '…' : ''),
-      o.vendas, o.nota || '—', o.loja_tipo, `${o.comissao_pct}%`, o.comissao_vendedor_pct ? `${o.comissao_vendedor_pct}%` : '—',
-      o.comissao_rs.toFixed(2).replace('.', ','), `[abrir](${o.link})`, '',
-    ].join(' | ').replace(/^/, '| ').replace(/$/, ' |')),
+    '**Como conferir:** abra os links e anote na última coluna: quantas avaliações/vendas a página mostra, se parece',
+    'lançamento recente da loja, se a página tem vídeos do produto e se é mesmo a loja oficial.',
     '',
-    '_A comissão em R$ é só para a pontuação da mineração — nunca aparece nos vídeos._',
+    '| # | Loja | itemId | Posição na loja | Lanç. | Vendas | Nota | Comissão total | Extra do vendedor | Produto | Link | Sua conferência |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|',
+    ...amostra.map((o, i) => `| ${[
+      i + 1,
+      `${o.loja.replace(/\|/g, '/')} (${ROTULO_LOJA[o.loja_tipo] ?? o.loja_tipo})`,
+      o.item_id,
+      `top ${o.topo_pct}% mais recentes (${o.posicao_loja}º de ${o.total_loja})`,
+      o.lancamento ? 'sim' : '—',
+      o.vendas,
+      o.nota ? num(o.nota) : 'sem nota',
+      `${num(o.comissao_pct)}%`,
+      o.comissao_vendedor_pct ? `${num(o.comissao_vendedor_pct)}%` : '—',
+      o.nome.slice(0, 60).replace(/\|/g, '/') + (o.nome.length > 60 ? '…' : ''),
+      `[abrir](${o.link_produto})`,
+      '',
+    ].join(' | ')}|`),
     '',
-  ];
-  return linhas.join('\n');
+    '## Exemplos de títulos recusados (para conferir o filtro)',
+    '',
+    ...Object.entries(coleta.exemplos ?? {}).flatMap(([m, lista]) => [`**${m}:**`, ...lista.map((t) => `- ${t.slice(0, 120).replace(/\|/g, '/')}`), '']),
+    '_A comissão é só para a pontuação da mineração — nunca aparece nos vídeos._',
+    '',
+  ].filter((x) => x !== null).join('\n');
 }
 
 async function main() {
   const args = process.argv.slice(2);
   const valor = (f) => (args.includes(f) ? args[args.indexOf(f) + 1] : undefined);
   const cfg = carregarConfig();
-  const palavras = valor('--palavras')?.split(',').map((s) => s.trim()).filter(Boolean) ?? cfg.mineracao.palavras_chave;
+  if (valor('--lojas')) cfg.mineracao.lojas.por_rodada = parseInt(valor('--lojas'), 10);
   const quantidade = parseInt(valor('--quantidade') ?? '20', 10);
-  const r = await amostraCalibracao({ palavras, quantidade, aoLinha: (t) => log.info(t) });
+  const coleta = await coletarOportunidades({ cfg, forcarLojas: args.includes('--atualizar-lojas'), aoLinha: (t) => log.info(t) });
+  const amostra = escolherAmostra(coleta.aprovados, quantidade);
   const arq = path.join(RAIZ, 'docs', 'calibracao-fase2.md');
-  writeFileSync(arq, tabelaCalibracao(r), 'utf8');
-  console.log(`\n${r.amostra.length} produtos (de ${r.total_lidos} lidos) → ${path.relative(RAIZ, arq)}`);
-  for (const o of r.amostra) {
-    console.log(`${o.item_id.padStart(12)}  ${String(o.vendas).padStart(6)} vend · nota ${String(o.nota || '—').padEnd(3)} · ${o.loja_tipo.padEnd(19)} · ${o.comissao_pct}%${o.comissao_vendedor_pct ? ` (+${o.comissao_vendedor_pct}% vendedor)` : ''} · R$ ${o.comissao_rs.toFixed(2)} · ${o.nome.slice(0, 45)}`);
+  writeFileSync(arq, tabelaCalibracao({ amostra, coleta, cfg }), 'utf8');
+  console.log(`\n${coleta.lojas_lidas} lojas · ${coleta.lidos} produtos lidos · ${coleta.aprovados.length} aprovados · ${coleta.falhas.length} página(s) com falha`);
+  console.log('Recusados:', JSON.stringify(coleta.motivos));
+  console.log(`Amostra de ${amostra.length} → ${path.relative(RAIZ, arq)}`);
+  for (const o of amostra) {
+    console.log(`${o.item_id.padStart(12)} top ${String(o.topo_pct).padStart(3)}% (${o.posicao_loja}/${o.total_loja}) ${o.lancamento ? 'LANÇ' : '    '} · ${String(o.vendas).padStart(3)} vend · nota ${String(o.nota || '—').padEnd(3)} · ${o.comissao_pct}% (+${o.comissao_vendedor_pct}%) · ${o.loja.slice(0, 18)} · ${o.nome.slice(0, 40)}`);
   }
 }
 

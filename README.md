@@ -361,6 +361,8 @@ Sem `--sem-claude`, o teste do painel usa o Claude de verdade para escrever o ro
 | Apagar arquivos temporários | `manter_trabalho: false` |
 | Produtos por dia / palavras-chave | `mineracao.quantidade`, `mineracao.palavras_chave`, `mineracao.categorias` |
 | Filtros da mineração | `mineracao.nota_minima`, `vendas_minimas`, `comissao_minima_pct`, `faixa_preco` (`min`, `max`, `bonus`, `filtrar_fora`), `max_por_categoria`, `dias_sem_repetir` |
+| Busca por lojas (v2) | `mineracao.lojas`: `tipos` (`[1]` = só oficial; `[1,2]` = + indicadas), `atualizar_dias` (7), `paginas_lista`, `por_rodada` (40 lojas), `paginas_por_loja` (4), `intervalo_ms` (1500) |
+| Filtros de oportunidade (v2) | `mineracao.oportunidade`: `vendas_maximas` (30), `comissao_minima_total_pct` (10), `nota_minima` (4,5; sem nota passa), `lancamento_top_pct` (10) |
 | Pesos da pontuação | `mineracao.pontuacao` (`peso_comissao`, `peso_vendas`, `peso_nota`, `vendas_escala`: `"log"` ou `"linear"`) |
 | Não minerar (só os produtos que eu cadastrar) | `produzir.minerar: false` |
 | Versões por produto | `produzir.versoes` (1 a 3) |
@@ -474,7 +476,7 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 | `npm run teste:producao [-- --dia D]` | teste automático da produção (Modo teste) no navegador — com o painel aberto |
 | `node src/produzir.js [--noite] [--auto] [--teste] [--estimar] [--dia D] [--qtd N] [--sim] [--continuar]` | produção automática do dia (`--noite` = abre o ComfyUI + hibernar/desligar se configurado) |
 | `node src/minerar.js [--listar] [--teste] [--dia D] [--quantidade N]` | só a mineração (`--listar` mostra a pontuação sem criar) |
-| `node src/calibracao.js [--quantidade 20] [--palavras "a,b"]` | amostra de produtos reais espalhados por itemId → `docs/calibracao-fase2.md` (para calibrar a mineração) |
+| `node src/calibracao.js [--quantidade 20] [--lojas 40] [--atualizar-lojas]` | amostra de oportunidades das lojas oficiais (posição do itemId na loja, filtros) → `docs/calibracao-fase2.md` |
 | `scripts\agendar.ps1 -Hora HH:MM [-Noite] [-Teste]` / `scripts\desagendar.ps1` | agenda / remove a produção diária no Windows |
 | `node src/novo.js [--dia D] [--arquivo X]` | produtos.txt → pastas dos produtos |
 | `node src/validar.js [--dia D \| <pasta>]` | confere roteiros (formato, preço, duração estimada) |
@@ -492,7 +494,9 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 | `clipes.js` | clipes das cenas no ComfyUI (LTX), sem áudio; falha → Ken Burns |
 | `armazenamento.js` | SSD → HD externo: entrega conferida, limpeza, pendentes (HD desconectado), arquivar dias antigos |
 | `disco.js`, `tempos.js` | espaço livre dos discos; tempos de cada job (`dados/tempos.json`) e estimativas |
-| `calibracao.js` | amostra de calibração da mineração (itemId, vendas, nota, tipo de loja, comissões) |
+| `calibracao.js` | amostra de calibração da mineração (`escolherAmostra`, `tabelaCalibracao`) |
+| `lojas.js` | lojas oficiais (`shopOfferV2`, cache semanal em `dados/lojas_oficiais.json`) e produtos por loja (`productOfferV2` com `shopId`, `isAMSOffer`) |
+| `oportunidades.js` | posição do itemId dentro da loja ("lançamento"), filtros (vendas, comissão, nota, título lixo, histórico) e a rodada completa (`coletarOportunidades`) |
 | `minerar.js` | mineração: busca, pontuação, equilíbrio, histórico de 14 dias, foto e links (`buscarCandidatos`, `criarProdutosMinerados`) |
 | `shopee.js` | cliente da Shopee Affiliate API (assinatura SHA256, `productOfferV2`, `generateShortLink`) + produtos do Modo teste |
 | `configuracoes.js` | campos editáveis pela aba Configurações (validação + gravação no `config.json`) |
@@ -569,6 +573,15 @@ Este README é atualizado a cada etapa nova.
 ---
 
 ## Histórico de mudanças
+
+### 2026-11-28 — v2, Fase 2 (passo 2): busca por lojas oficiais
+- A calibração agora parte das **lojas oficiais** (`shopOfferV2`, `shopType: [1]`, `sortType: 2` = maior comissão —
+  confirmado por introspecção e teste, já que a API não traz descrições), guardadas em `dados/lojas_oficiais.json` e
+  refeitas 1x por semana. Para cada uma das 40 lojas de maior comissão: produtos por `shopId`, primeiro com
+  `isAMSOffer: true` (comissão extra do vendedor), até 4 páginas, 1,5 s entre chamadas, pulando "System Error".
+- **Lançamento** = itemId no top 10% mais recentes **da própria loja** e ≤ 30 vendas.
+- Filtros configuráveis: loja oficial, vendas ≤ 30, comissão total ≥ 10%, nota ≥ 4,5 ou sem nota, título curto/repetitivo,
+  histórico. Novos módulos `src/lojas.js` e `src/oportunidades.js`. A pontuação ainda não foi construída.
 
 ### 2026-11-28 — v2, Fase 2 (passo 1): calibração da mineração
 - Novo `node src/calibracao.js`: 20 produtos reais da Shopee espalhados por itemId, com vendas, nota, tipo de loja

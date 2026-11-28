@@ -16,7 +16,19 @@ export const ENDPOINT = 'https://open-api.affiliate.shopee.com.br/graphql';
 const CAMPOS_OFERTA = [
   'itemId', 'productName', 'commissionRate', 'commission', 'priceMin', 'priceMax', 'sales',
   'ratingStar', 'imageUrl', 'productLink', 'offerLink', 'productCatIds', 'shopName',
+  'shopId', 'shopType', 'sellerCommissionRate', 'shopeeCommissionRate',
 ];
+
+const CAMPOS_LOJA = ['shopId', 'shopName', 'shopType', 'commissionRate', 'sellerCommCoveRatio', 'ratingStar', 'remainingBudget', 'periodStartTime', 'periodEndTime'];
+
+/** shopType da API (lista): 1 = loja oficial (Mall), 2 = indicada (Preferred). Vazio = comum. */
+export function tipoDeLoja(shopType) {
+  const t = Array.isArray(shopType) ? shopType.map(Number) : [];
+  if (t.includes(1)) return 'oficial';
+  if (t.includes(2)) return 'indicada';
+  return 'comum';
+}
+export const ROTULO_LOJA = { oficial: 'Loja oficial', indicada: 'Indicada', comum: 'Comum' };
 
 /** sortType do productOfferV2: 1 relevância · 2 mais vendidos · 3 maior preço · 4 menor preço · 5 maior comissão */
 export const ORDENACAO = { relevancia: 1, vendas: 2, comissao: 5 };
@@ -92,22 +104,53 @@ export function normalizarOferta(n) {
     link_oferta: n.offerLink ?? null,
     categoria: Array.isArray(n.productCatIds) && n.productCatIds.length ? String(n.productCatIds[0]) : 'sem-categoria',
     loja: n.shopName ?? '',
+    loja_id: n.shopId != null ? String(n.shopId) : null,
+    loja_tipo: tipoDeLoja(n.shopType),
+    comissao_vendedor_pct: Math.round((Number(n.sellerCommissionRate) || 0) * 10000) / 100,
+    comissao_shopee_pct: Math.round((Number(n.shopeeCommissionRate) || 0) * 10000) / 100,
   };
 }
 
 /** Uma página de ofertas. Retorna { ofertas, temMais }. */
-export async function buscarOfertas({ palavra = null, categoria = null, ordenar = 'vendas', pagina = 1, limite = 50 }) {
+export async function buscarOfertas({ palavra = null, categoria = null, lojaId = null, ams = null, ordenar = 'vendas', pagina = 1, limite = 50, tentativas = 3 }) {
   const args = [
     palavra ? `keyword: ${gql(palavra)}` : null,
     categoria ? `productCatId: ${parseInt(categoria, 10)}` : null,
+    lojaId ? `shopId: ${String(lojaId).replace(/\D/g, '')}` : null,
+    ams != null ? `isAMSOffer: ${ams ? 'true' : 'false'}` : null,
     `sortType: ${ORDENACAO[ordenar] ?? 2}`,
     `page: ${pagina}`,
     `limit: ${limite}`,
   ].filter(Boolean).join(', ');
   const q = `{ productOfferV2(${args}) { nodes { ${CAMPOS_OFERTA.join(' ')} } pageInfo { page limit hasNextPage } } }`;
-  const d = await consultar(q);
+  const d = await consultar(q, { tentativas });
   const r = d?.productOfferV2 ?? {};
   return { ofertas: (r.nodes ?? []).map(normalizarOferta), temMais: !!r.pageInfo?.hasNextPage };
+}
+
+/**
+ * Uma página de LOJAS (shopOfferV2). tipos: shopType aceitos ([1] = oficial).
+ * ordenar: sortType 2 = maior comissão (testado em 2026-11-28; 1 e 3 devolvem outras ordens).
+ * Retorna { lojas: [{ loja_id, nome, tipo, comissao_pct, cobertura_vendedor, nota, verba_restante, inicio, fim }], temMais }.
+ */
+export async function buscarLojas({ tipos = [1], sortType = 2, pagina = 1, limite = 50, tentativas = 3 }) {
+  const q = `{ shopOfferV2(shopType: ${JSON.stringify(tipos.map(Number))}, sortType: ${sortType}, page: ${pagina}, limit: ${limite}) { nodes { ${CAMPOS_LOJA.join(' ')} } pageInfo { page limit hasNextPage } } }`;
+  const d = await consultar(q, { tentativas });
+  const r = d?.shopOfferV2 ?? {};
+  return {
+    lojas: (r.nodes ?? []).map((n) => ({
+      loja_id: String(n.shopId),
+      nome: String(n.shopName ?? '').trim(),
+      tipo: tipoDeLoja(n.shopType),
+      comissao_pct: Math.round((Number(n.commissionRate) || 0) * 10000) / 100,
+      cobertura_vendedor: Number(n.sellerCommCoveRatio) || 0, // fração dos produtos com comissão extra do vendedor
+      nota: Number(n.ratingStar) || 0,
+      verba_restante: n.remainingBudget ?? null,
+      inicio: n.periodStartTime ? new Date(Number(n.periodStartTime) * 1000).toISOString().slice(0, 10) : null,
+      fim: n.periodEndTime ? new Date(Number(n.periodEndTime) * 1000).toISOString().slice(0, 10) : null,
+    })),
+    temMais: !!r.pageInfo?.hasNextPage,
+  };
 }
 
 /**

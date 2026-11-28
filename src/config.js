@@ -74,6 +74,21 @@ const PADRAO = {
     ordenar_por: 'vendas', // vendas | comissao | relevancia
     pontuacao: { peso_comissao: 1, peso_vendas: 1, peso_nota: 2, vendas_escala: 'log' },
     link_por_versao: true,
+    // v2: busca por LOJAS (shopOfferV2 → productOfferV2 por shopId), não por palavra-chave
+    lojas: {
+      tipos: [1], // shopType aceitos: 1 = loja oficial (Mall), 2 = indicada. [1] = só oficial
+      atualizar_dias: 7, // a lista em dados/lojas_oficiais.json é refeita 1x por semana
+      paginas_lista: 6, // páginas de 50 lojas, ordenadas por comissão (sortType 2)
+      por_rodada: 40, // lojas lidas por rodada (as de maior comissão)
+      paginas_por_loja: 4, // páginas de 50 produtos por loja
+      intervalo_ms: 1500, // pausa entre chamadas (a API devolve "System Error" se apertar)
+    },
+    oportunidade: {
+      vendas_maximas: 30, // 0 vendas é permitido
+      comissao_minima_total_pct: 10, // commissionRate (Shopee + extra do vendedor)
+      nota_minima: 4.5, // produto sem nota também passa
+      lancamento_top_pct: 10, // itemId no topo X% da própria loja (+ poucas vendas) = "lançamento"
+    },
   },
   // onde ficam os arquivos (o C: é um SSD pequeno; o J: é o HD externo grande)
   armazenamento: {
