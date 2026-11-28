@@ -1,0 +1,99 @@
+# FindFlow v2 — "1 clique, tudo local" (plano aprovado em 2026-11-28)
+
+Branch: `v2-1clique`. Implementar em fases, testando cada uma, **commit por fase**.
+Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudança de interface.
+
+## Situação das fases
+- [x] **0. Commit + mudança de pasta** — commit `9023f5f` na `main`; branch `v2-1clique`; projeto copiado para
+  `C:\FindFlow\app` (a pasta antiga `J:\Downloads\automation\top-achados-esteira` fica até o usuário confirmar);
+  dia `2026-11-25` arquivado em `J:\FindFlow\arquivo`; simulado `2026-11-26` apagado. Nenhuma tarefa agendada existia.
+- [ ] **1. Refatoração / remoções**
+- [ ] **2. Mineração de oportunidades** (+ índice dos feeds + verificador opcional)
+- [ ] **3. Storyboard premium**
+- [ ] **4. Vídeo premium + legenda do post**
+- [ ] **5. Interface nova (tela única)**
+- [ ] **6. Testes finais e entrega**
+
+## Decisões do usuário
+1. **Recência:** usar o `itemId` como indicador de anúncio novo (IDs maiores ≈ mais recentes), junto com poucas vendas e nota.
+   **Calibrar:** pegar ~20 produtos, mostrar itemId, vendas e nota; o usuário confere alguns na Shopee. Incluir "novo" no motivo do card.
+2. **Imagens extras:** usar os **feeds oficiais** (`listItemFeeds` / `getItemFeedData`) — `image_link`, `image_link_2`, `image_link_3`…
+   Índice local atualizado **1x por dia**. Produtos fora do feed → verificador (item 3).
+3. **Verificador de finalistas** (opcional, **desligado por padrão**, liga/desliga no painel): Playwright com perfil de Chrome
+   **separado e sem login**, só finalistas do dia (máx. 30 páginas/dia, configurável), pausas aleatórias de 5–15 s.
+   Por produto: baixar todas as imagens do anúncio, registrar sinais de novidade (sem avaliações, poucas vendas) e se a
+   página mostra vídeos do produto. **Captcha, login obrigatório ou bloqueio → parar imediatamente**, marcar
+   "verificação manual" no card e seguir o lote sem esses dados. **Nunca** tentar burlar captcha/anti-robô.
+   Bônus na pontuação para produto sem vídeos encontrados. (Avisado ao usuário: pode contrariar os termos da Shopee.)
+4. **Variação mais fiel:** Claude como juiz (compara as variações de cada cena com a foto real; critério escrito:
+   mesmo formato/cores, logo legível, produto sem deformação, sem objetos/textos estranhos).
+5. **Modo teste:** produtos de exemplo, imagens/clipes **simulados e rápidos (sem GPU)**, sem mexer no histórico.
+6. **Remover** o formato antigo de roteiro (cenas clipe/foto/modelo) e a pasta `modelo/`.
+7. Fase 0 concluída e parada para o usuário reabrir em `C:\FindFlow\app`.
+
+## Pedido original (resumo)
+**1. Remover** (código, config, painel, docs): Google Flow (flow_manual, fila Flow, organizador de Downloads, prompts para
+copiar — `src/prompts.js`, `src/organizar.js`, `prompts.md`), Veo/Gemini/Omni (`src/gemini.js`, `imagem_ia`, `video_ia`,
+batch, `GEMINI_API_KEY`), ElevenLabs, tudo de custo em dinheiro (`src/custos.js`, `dados/custos.json`, US$, gasto hoje,
+limite diário, diálogo de gasto), selo de preço. "Simulado" → **Modo teste**. Fallback único: ComfyUI falhou → fotos do
+produto com Ken Burns. Apagar arquivos/rotas/componentes/chaves órfãos; listar o que foi removido; testes passando.
+
+**2. Mineração** focada em oportunidades e POUCA concorrência: filtros configuráveis (loja oficial/Mall, recência,
+comissão mínima, faixa de preço, categorias, palavra-chave opcional). Pontuação "oportunidade" = comissão R$ × fator de
+novidade × nota × bônus loja oficial (+ bônus comissão extra do vendedor, + bônus sem vídeos do verificador).
+Motivo no card ("Loja oficial · 12 vendas · comissão 14% · novo"). Sem palavra-chave: melhores oportunidades gerais.
+Histórico do que já foi divulgado em `dados/historico.json` → **nunca repetir**. Baixar todas as imagens (principal =
+referência do Qwen). Sem credenciais: aviso claro + cadastro manual por link (resolver `itemId` pela própria API;
+link curto `s.shopee` via redirecionamento).
+
+**3. Storyboard premium:** 6 cenas com papéis fixos (1 gancho, 2 problema/uso, 3 detalhe/diferencial, 4 benefício,
+5 resultado/prova, 6 CTA sem preço). Cada cena: `prompt_imagem` (EN, "Place the [produto] from image 1 into…", logo
+entre aspas), `prompt_movimento` (EN, diferente por cena), `legenda_cena` (PT, descreve produto/marca na cena — entra no
+prompt do LTX e na prancha; NÃO desenhada na imagem), `texto_tela`, `narracao` (12–15 s, sem preço). Prancha com as 6
+imagens numeradas e a `legenda_cena`. 2 variações por cena (configurável) + escolha automática (Claude juiz).
+
+**4. Vídeo premium:** 6 clipes LTX de 2–3 s (704x1216, sem áudio), Ken Burns só no fallback. Ritmo viral: gancho forte
+nos 2 primeiros segundos, cortes rápidos, texto curto, karaokê, música com ducking, CTA "link na descrição".
+**2 versões** por produto (configurável).
+
+**5. post.txt** (uma linha): `[emoji] Nome igual ao anúncio [emoji] #hashtag1 #hashtag2 #hashtag3 #hashtag4 #publi`
+— nome = título do anúncio (só limpar símbolos/maiúsculas em excesso); 3–6 hashtags PT sem acento + `#publi` no fim;
+link de afiliado em **linha separada** e com botão próprio no painel.
+
+**6. Interface — tela única** (skill à risca): cabeçalho (logo, pílulas PC/VRAM, Claude, Shopee, espaço C:/J:, seletor
+de data discreto, tema, engrenagem); barra principal (palavra-chave opcional "Deixe vazio para buscar as melhores
+oportunidades", quantidade com stepper padrão 10, "▶ Produzir" Ctrl+Enter, previsão "~95 min para 10 produtos",
+"Agendar para a noite"); lote em andamento (cards: miniatura, nome, motivo, etapas Buscar → Imagens → Storyboard →
+Clipes → Montagem → Pronto, progresso, clique abre a prancha); prontos para postar (player 9:16, Copiar legenda, Copiar
+link, Baixar, Marcar como postado, "X de Y postados hoje"); configurações em gaveta lateral (critérios de mineração,
+quantidade, versões, variações, qualidade, voz, música, horário noturno, desligar/hibernar, pastas, verificador);
+"Detalhes" em cada card (logs, reprocessar etapa, editar roteiro); estados vazios, skeleton, erros humanos com "Tentar de
+novo", toasts; tema escuro + claro. Checklist da skill com capturas (vazio, produzindo, prontos, gaveta, tema claro,
+1366 px e 820 px). Abas antigas removidas.
+
+**7. Entrega:** Modo teste ponta a ponta + 1 produto real; README, CLAUDE.md e e2e atualizados; mostrar lista de
+removidos, capturas, 1 vídeo final, 1 prancha e 1 post.txt.
+
+## O que a Shopee Affiliate API devolve (testado em 2026-11-28, introspecção GraphQL funciona)
+- `productOfferV2(listType, matchId, keyword, sortType, page, limit, itemId, shopId, productCatId, isAMSOffer, isKeySeller)`
+  — campos: itemId, productName, commissionRate, commission (R$), price, priceMin, priceMax, sales, ratingStar,
+  imageUrl (**só 1 imagem**), shopName, shopId, **shopType** (lista: `[1]` = Mall/oficial, `[2]` = Indicada, `[]` = comum),
+  productCatIds, periodStartTime/periodEndTime (início da **campanha**, quase sempre 26/08/2026 — não é data do anúncio),
+  priceDiscountRate, sellerCommissionRate (comissão extra paga pela loja), shopeeCommissionRate, app/web Exist/New rates,
+  productLink, offerLink.
+- **Não existe:** nº de avaliações, data de publicação, nº de afiliados/vídeos.
+- sortType: 1 relevância, 2 mais vendidos, 5 maior comissão. listType 2 devolve lista de alta comissão; listType 1 veio vazio.
+- Outras: `shopOfferV2` (aceita filtro shopType: SHOPEE_MALL_CB/NON_CB, PREFERRED_*, C2C_*), `generateShortLink`,
+  `generateBatchShortLink`, `conversionReport`, `listItemFeeds(feedMode: FULL|DELTA) { feeds { datafeedId datafeedName date totalCount } }`
+  (2 feeds: 10 mil e 100 mil itens), `getItemFeedData(datafeedId, offset, limit) { rows { columns updateType } pageInfo { offset limit totalCount hasMore } }`
+  — `columns` é um JSON com itemid, title, description, image_link, image_link_2/3…, item_rating, price, sale_price,
+  global_category1/2, product_link.
+
+## Lembretes técnicos
+- Claude gravando fora do projeto (pasta de trabalho no SSD): `--add-dir <pasta>` + regra `Edit(//c/FindFlow/trabalho/**)`.
+- Escrever arquivos com as ferramentas Write/Edit; escapes de `\` e `$$(` em heredoc/python já quebraram arquivos.
+- Testes: `npm run teste:painel` / `npm run teste:producao` (painel aberto), em dias de teste 2030-xx; foto real de teste
+  em `entrada/teste/robo-aspirador.png`; apagar os dias de teste no C: e no J: ao final.
+- ComfyUI: `C:\IA\ComfyUI_windows_portable`, workflows em `comfy/`, mapa em `comfy/mapa.json`.
+- Tempos medidos: imagem ~20 s, clipe 3 s ~65 s, montagem ~17 s por versão.
+- Nunca exibir/registrar a SHOPEE_APP_SECRET.
