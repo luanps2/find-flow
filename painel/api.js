@@ -2,7 +2,7 @@
 import express from 'express';
 import { existsSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { carregarConfig, RAIZ } from '../src/config.js';
+import { carregarConfig, RAIZ, pastaSaida } from '../src/config.js';
 import { dataLocal, criarLog } from '../src/log.js';
 import {
   listarProdutosDoDia, atualizarResumoDia, lerStatus, atualizarMaterial, contarMaterial,
@@ -14,18 +14,29 @@ import { listarMaterial, salvarMaterial, removerMaterial, SUBPASTAS, nomeSeguro 
 import { lerPrompts } from '../src/prompts.js';
 import { executarMontagem, estadoMontagem } from '../src/montagem.js';
 import { gerarParaPostar, lerIndicePostar, separarPost, PASTA_POSTAR } from '../src/postagem.js';
+import { pastaPostar, entregarPendentes, produtosPendentes, hdDisponivel } from '../src/armazenamento.js';
 import { iniciarVigia } from '../src/organizar.js';
-import { executarClaude, localizarClaude } from '../src/claude.js';
+import { executarClaude, localizarClaude, pedidoRoteiros } from '../src/claude.js';
+import { buscarCandidatos, criarProdutosMinerados } from '../src/minerar.js';
+import { produzirDia, estimarProducao, estadoProducao, lerProducao, produtoSimulado, ETAPAS_PRODUCAO } from '../src/produzir.js';
+import { estadoStoryboard, refazerImagem, escolherVariacao, ARQ_PRANCHA } from '../src/storyboard.js';
+import { estadoComfy } from '../src/provedores/comfy/cliente.js';
+import { espacoDisco } from '../src/disco.js';
+import { mediasDeTempo, estimarNoite } from '../src/tempos.js';
+import { criarOrcamento, resumoCustos } from '../src/custos.js';
+import { lerConfiguracoes, salvarConfiguracoes } from '../src/configuracoes.js';
 import { emitir, limparHistorico } from './eventos.js';
 
 const log = criarLog('painel');
-const SAIDA = path.join(RAIZ, 'saida');
+// pasta dos dias de trabalho (config.json → armazenamento.trabalho), lida a cada pedido
+const saida = () => pastaSaida();
 
 // ---------------- estado das tarefas em andamento (só deste processo) ----------------
 const tarefas = {
   montagem: null, // { dia, inicio, progresso: { "003_x": { v1: {progresso, etapa, mensagem} } } }
   claude: null, // { dia, inicio }
   vigia: null, // retorno de iniciarVigia()
+  producao: null, // { dia, inicio, etapas: { id: { estado, mensagem } } }
 };
 
 // ---------------- validação de parâmetros (nunca sair de saida/) ----------------
@@ -38,7 +49,7 @@ class ErroHttp extends Error {
 
 function validarDia(dia) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dia ?? '')) throw new ErroHttp(400, `Data inválida: ${dia}`);
-  return path.join(SAIDA, dia);
+  return path.join(saida(), dia);
 }
 
 function pastaDoProduto(dia, pasta) {
@@ -88,14 +99,23 @@ function resumoProduto(pastaProduto) {
   const material = contarMaterial(pastaProduto);
   const prontos = videosProntos(pastaProduto);
   const versoes = roteiro ? lerVersoes(roteiro).map((v) => v.id) : [];
+  const sb = Array.isArray(roteiro?.storyboard);
+  const entregue = !!status.entregue; // vídeos no HD externo; imagens e clipes já saíram do SSD
   const falta = [];
-  if (!roteiro) falta.push('roteiro');
+  if (!roteiro && !entregue) falta.push('roteiro');
   if (material.fotos === 0) falta.push('fotos');
-  if (material.modelo === 0) falta.push('modelo');
-  if (material.clipes === 0) falta.push('clipe');
+  if (entregue) {
+    // nada falta: já está pronto e guardado
+  } else if (sb) {
+    if (material.storyboard < roteiro.storyboard.length) falta.push('storyboard');
+  } else {
+    // formato antigo: modelo e clipe vêm de fora (ChatGPT / Flow)
+    if (material.modelo === 0) falta.push('modelo');
+    if (material.clipes === 0) falta.push('clipe');
+  }
   let etapa = status.etapa ?? 'aguardando material';
   // produto com tudo pronto mas status antigo: mostra como pronto p/ montar
-  if (etapa === 'aguardando material' && roteiro && material.fotos + material.modelo > 0) etapa = 'pendente';
+  if (etapa === 'aguardando material' && roteiro && material.fotos + material.modelo + material.storyboard > 0) etapa = 'pendente';
   const montando = tarefas.montagem?.progresso?.[nomePasta];
   return {
     pasta: nomePasta,
@@ -109,11 +129,17 @@ function resumoProduto(pastaProduto) {
     falta,
     tem_roteiro: !!roteiro,
     tem_prompts: existsSync(path.join(pastaProduto, 'prompts.md')),
+    simulado: !!produto.simulado,
+    storyboard: sb && !entregue ? { total: roteiro.storyboard.length, prontas: material.storyboard } : null,
+    entregue,
     versoes,
     prontos,
     postados: Object.keys(status.postados ?? {}).filter((v) => prontos.includes(v)),
     erro: status.erro ?? null,
     status_versoes: status.versoes ?? {},
+    // aviso do storyboard (ex.: "ComfyUI indisponível: usando as fotos"), quando não está tudo pronto
+    aviso: status.storyboard?.estado && !['pronto'].includes(status.storyboard.estado) && !String(status.storyboard.estado).startsWith('faltam')
+      ? status.storyboard.estado : null,
   };
 }
 
@@ -138,9 +164,36 @@ function resumoDia(dia) {
   };
 }
 
+// estado do ComfyUI: consultado em segundo plano a cada 5 s no máximo (o /estado não espera a GPU)
+let comfyCache = { online: false, verificando: true };
+let comfyEm = 0;
+function estadoComfyCache() {
+  if (Date.now() - comfyEm > 5000) {
+    comfyEm = Date.now();
+    estadoComfy(carregarConfig(), { timeoutMs: 2000 }).then((e) => { comfyCache = e; }).catch(() => {});
+  }
+  return comfyCache;
+}
+
+function discos() {
+  const cfg = carregarConfig();
+  return {
+    pendentes: cfg.armazenamento.mover_finais ? produtosPendentes(cfg).length : 0,
+    ssd: espacoDisco('C:\\'),
+    externo: espacoDisco(cfg.armazenamento?.final ?? 'J:\\'),
+    minimo_gb: cfg.comfy?.espaco_minimo_gb ?? 30,
+  };
+}
+
 function estadoGeral() {
   const m = estadoMontagem();
+  const pr = estadoProducao();
   return {
+    comfy: { ...estadoComfyCache(), provedores: carregarConfig().provedores },
+    discos: discos(),
+    producao: pr.rodando
+      ? { rodando: true, origem: pr.origem, dia: pr.dia, inicio: pr.inicio, etapa: pr.etapa, etapas: tarefas.producao?.etapas ?? null }
+      : { rodando: false },
     hoje: dataLocal(),
     montagem: m.rodando
       ? { rodando: true, origem: m.origem, dia: m.dia, inicio: m.inicio, progresso: tarefas.montagem?.progresso ?? {} }
@@ -155,6 +208,24 @@ function estadoGeral() {
 const avisarMudanca = (dia) => emitir('mudanca', { dia });
 
 // =====================================================================
+// vídeos que ficaram no SSD (HD externo estava desconectado): a cada minuto, se o HD
+// estiver de volta e nada estiver rodando, move para o HD e refaz o _PARA_POSTAR
+let entregando = false;
+setInterval(async () => {
+  if (entregando || estadoMontagem().rodando || estadoProducao().rodando) return;
+  const cfg = carregarConfig();
+  if (!hdDisponivel(cfg) || !produtosPendentes(cfg).length) return;
+  entregando = true;
+  try {
+    const r = await entregarPendentes(cfg, { gerarParaPostar });
+    for (const dia of r.dias) avisarMudanca(dia);
+  } catch (e) {
+    log.erro(e.message);
+  } finally {
+    entregando = false;
+  }
+}, 60000).unref();
+
 export function criarApi() {
   const api = express.Router();
   api.use(express.json({ limit: '2mb' }));
@@ -162,8 +233,8 @@ export function criarApi() {
   // ---------- geral ----------
   api.get('/estado', rota(() => estadoGeral()));
 
-  api.get('/dias', rota(() => listarDias(SAIDA).map((dia) => {
-    const r = atualizarResumoDia(path.join(SAIDA, dia));
+  api.get('/dias', rota(() => listarDias(saida()).map((dia) => {
+    const r = atualizarResumoDia(path.join(saida(), dia));
     return { dia, produtos: r.total, videos: r.total_videos, postados: r.total_postados, erros: r.com_erro };
   })));
 
@@ -246,14 +317,14 @@ export function criarApi() {
     limparHistorico('claude');
     emitir('claude', { tipo: 'inicio', dia, texto: `Gerando roteiros do dia ${dia}…` });
     log.info(`Gerar roteiros do dia ${dia} (Claude) iniciado pelo painel`);
-    executarClaude({ cfg, pedido: `gerar roteiros do dia ${dia}`, aoLinha: (texto) => emitir('claude', { tipo: 'linha', texto }) })
+    executarClaude({ cfg, pedido: pedidoRoteiros(cfg, dia), aoLinha: (texto) => emitir('claude', { tipo: 'linha', texto }) })
       .then((r) => {
         emitir('claude', { tipo: 'fim', ok: r.ok, texto: r.ok ? 'Roteiros gerados.' : `O Claude terminou com erro (código ${r.codigo}).` });
         log.info(`Gerar roteiros terminou: ${r.ok ? 'ok' : 'com erro'}`);
       })
       .catch((e) => emitir('claude', { tipo: 'fim', ok: false, texto: e.message }))
       .finally(() => {
-        for (const p of listarProdutosDoDia(path.join(SAIDA, dia))) atualizarMaterial(p);
+        for (const p of listarProdutosDoDia(path.join(saida(), dia))) atualizarMaterial(p);
         tarefas.claude = null;
         avisarMudanca(dia);
       });
@@ -289,7 +360,7 @@ export function criarApi() {
 
   api.get('/arquivo/:dia/:pasta/:sub/:nome', rota((req, res) => {
     const p = pastaDoProduto(req.params.dia, req.params.pasta);
-    if (!SUBPASTAS.includes(req.params.sub)) throw new ErroHttp(400, 'Subpasta inválida');
+    if (![...SUBPASTAS, 'storyboard'].includes(req.params.sub)) throw new ErroHttp(400, 'Subpasta inválida');
     const nome = nomeSeguro(req.params.nome);
     const arq = path.join(p, req.params.sub, nome);
     if (nome !== req.params.nome || !existsSync(arq)) throw new ErroHttp(404, 'Arquivo não encontrado');
@@ -406,7 +477,7 @@ export function criarApi() {
   api.get('/postar/:dia/:arquivo', rota((req, res) => {
     const pastaDia = validarDia(req.params.dia);
     const nome = nomeSeguro(req.params.arquivo);
-    const arq = path.join(pastaDia, PASTA_POSTAR, nome);
+    const arq = path.join(pastaPostar(pastaDia), nome);
     if (nome !== req.params.arquivo || !nome.endsWith('.mp4') || !existsSync(arq)) throw new ErroHttp(404, 'Vídeo não encontrado');
     if (req.query.baixar) res.download(arq, nome);
     else res.sendFile(arq);
@@ -420,6 +491,183 @@ export function criarApi() {
     log.info(`${req.params.pasta} ${versao}: ${req.body?.postado !== false ? 'marcado como postado' : 'desmarcado'}`);
     avisarMudanca(req.params.dia);
     return { ok: true, postados: st.postados };
+  }));
+
+  // ---------- storyboard ----------
+  api.get('/produto/:dia/:pasta/storyboard', rota((req) => estadoStoryboard(pastaDoProduto(req.params.dia, req.params.pasta))));
+
+  api.post('/produto/:dia/:pasta/storyboard/:n/variacao', rota((req) => {
+    const p = pastaDoProduto(req.params.dia, req.params.pasta);
+    const n = parseInt(req.params.n, 10);
+    if (!Number.isInteger(n) || n < 1 || n > 20) throw new ErroHttp(400, 'Cena inválida');
+    try {
+      escolherVariacao(p, n, nomeSeguro(String(req.body?.arquivo ?? '')));
+    } catch (e) {
+      throw new ErroHttp(400, e.message);
+    }
+    log.info(`Storyboard: variação escolhida em ${req.params.pasta} cena${n}`);
+    avisarMudanca(req.params.dia);
+    return { ok: true, storyboard: estadoStoryboard(p) };
+  }));
+
+  api.get('/desempenho', rota(() => {
+    const cfg = carregarConfig();
+    const cenas = cfg.comfy.video.cenas_animadas === 'gancho' ? 1 : cfg.storyboard.cenas;
+    return {
+      medias: mediasDeTempo(),
+      noite: estimarNoite({ horas: cfg.noite?.horas ?? 8, imagensPorProduto: cfg.storyboard.cenas, clipesPorProduto: cenas, versoes: cfg.produzir.versoes }),
+      horas: cfg.noite?.horas ?? 8,
+    };
+  }));
+
+  api.get('/prancha/:dia/:pasta', rota((req, res) => {
+    const p = pastaDoProduto(req.params.dia, req.params.pasta);
+    const arq = [path.join(p, ARQ_PRANCHA), path.join(p, 'storyboard.jpg')].find((a) => existsSync(a));
+    if (!arq) throw new ErroHttp(404, 'Prancha ainda não gerada');
+    res.sendFile(arq);
+  }));
+
+  api.post('/produto/:dia/:pasta/storyboard/:n/refazer', rota(async (req) => {
+    const p = pastaDoProduto(req.params.dia, req.params.pasta);
+    const n = parseInt(req.params.n, 10);
+    if (!Number.isInteger(n) || n < 1 || n > 20) throw new ErroHttp(400, 'Cena inválida');
+    if (estadoProducao().rodando) throw new ErroHttp(409, 'Há uma produção em andamento. Aguarde terminar.');
+    const cfg = carregarConfig();
+    // produto simulado (foto falsa) nunca usa a API paga
+    const simulado = !!cfg.simulado || produtoSimulado(p);
+    const orcamento = criarOrcamento({ cfg, dia: req.params.dia, simulado });
+    try {
+      const r = await refazerImagem({ pasta: p, n, cfg, orcamento, simulado });
+      if (r.falhas.length) throw new ErroHttp(502, r.falhas[0]);
+      log.info(`Storyboard refeito pelo painel: ${req.params.pasta} cena${n}`);
+      return { ok: true, usd: r.usd, storyboard: estadoStoryboard(p) };
+    } catch (e) {
+      throw e.status ? e : new ErroHttp(400, e.message);
+    } finally {
+      avisarMudanca(req.params.dia);
+    }
+  }));
+
+  // ---------- mineração ----------
+  api.post('/dia/:dia/minerar/buscar', rota(async (req) => {
+    validarDia(req.params.dia);
+    const { palavras, quantidade, simulado } = req.body ?? {};
+    const cfg = carregarConfig();
+    const lista = Array.isArray(palavras) ? palavras : String(palavras ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+    try {
+      return await buscarCandidatos({
+        cfg, dia: req.params.dia, palavras: lista.length ? lista : null,
+        quantidade: quantidade ? parseInt(quantidade, 10) : null, simulado: simulado ? true : null,
+      });
+    } catch (e) {
+      throw new ErroHttp(502, e.message);
+    }
+  }));
+
+  api.post('/dia/:dia/minerar/criar', rota(async (req) => {
+    validarDia(req.params.dia);
+    const { ofertas, simulado } = req.body ?? {};
+    if (!Array.isArray(ofertas) || !ofertas.length) throw new ErroHttp(400, 'Nenhum produto selecionado');
+    // só os campos esperados, com os tipos certos (os dados vieram da busca acima)
+    const limpas = ofertas.slice(0, 50).map((o) => ({
+      item_id: String(o.item_id ?? '').replace(/\D/g, ''),
+      nome: String(o.nome ?? '').slice(0, 200),
+      preco: Number(o.preco) || 0,
+      comissao_pct: Number(o.comissao_pct) || 0,
+      comissao_rs: Number(o.comissao_rs) || 0,
+      vendas: parseInt(o.vendas, 10) || 0,
+      nota: Number(o.nota) || 0,
+      imagem: /^https:\/\//.test(o.imagem ?? '') ? o.imagem : null,
+      link_produto: /^https:\/\//.test(o.link_produto ?? '') ? o.link_produto : null,
+      link_oferta: /^https:\/\//.test(o.link_oferta ?? '') ? o.link_oferta : null,
+      categoria: String(o.categoria ?? ''),
+      loja: String(o.loja ?? '').slice(0, 100),
+      pontos: Number(o.pontos) || 0,
+      origem: String(o.origem ?? '').slice(0, 60),
+      observacoes_simuladas: o.simulado ? String(o.observacoes_simuladas ?? '').slice(0, 300) : undefined,
+      simulado: !!o.simulado,
+    })).filter((o) => o.item_id && o.nome);
+    const cfg = carregarConfig();
+    const r = await criarProdutosMinerados({ cfg, dia: req.params.dia, ofertas: limpas, simulado: !!simulado });
+    log.info(`Mineração pelo painel: ${r.criados.length} produto(s) criado(s)`);
+    avisarMudanca(req.params.dia);
+    return { criados: r.criados.map((c) => path.basename(c)), repetidos: r.repetidos, falhas: r.falhas };
+  }));
+
+  // ---------- produção do dia ----------
+  api.get('/dia/:dia/producao', rota((req) => {
+    validarDia(req.params.dia);
+    const cfg = carregarConfig();
+    const simulado = req.query.simulado === '1' ? true : null;
+    return {
+      etapas: ETAPAS_PRODUCAO,
+      estimativa: estimarProducao({ cfg, dia: req.params.dia, simulado }),
+      ultima: lerProducao(req.params.dia),
+      custos: resumoCustos(req.params.dia),
+      rodando: estadoProducao(),
+      config: { modo_video: cfg.provedores.video, quantidade: cfg.mineracao.quantidade, simulado: !!cfg.simulado, minerar: cfg.produzir.minerar },
+    };
+  }));
+
+  api.post('/dia/:dia/produzir', rota((req, res) => {
+    const dia = req.params.dia;
+    validarDia(dia);
+    if (estadoProducao().rodando) throw new ErroHttp(409, 'Já existe uma produção em andamento. Aguarde terminar.');
+    if (estadoMontagem().rodando) throw new ErroHttp(409, 'Há uma montagem em andamento. Aguarde terminar.');
+    const { simulado, continuar, quantidade } = req.body ?? {};
+    const cfg = carregarConfig();
+    tarefas.producao = { dia, inicio: new Date().toISOString(), etapas: {} };
+    tarefas.montagem = { dia, inicio: new Date().toISOString(), progresso: {} };
+    limparHistorico('producao');
+    limparHistorico('log');
+    const aoEvento = (ev) => {
+      if (ev.tipo === 'etapa') tarefas.producao.etapas[ev.etapa] = { estado: ev.estado, mensagem: ev.mensagem };
+      emitir('producao', ev);
+      if (ev.tipo === 'etapa' && ev.estado !== 'rodando') avisarMudanca(dia);
+    };
+    const aoProgresso = (ev) => {
+      const prod = (tarefas.montagem.progresso[ev.produto] ??= {});
+      prod[ev.versao] = { progresso: ev.progresso, etapa: ev.etapa, mensagem: ev.mensagem };
+      emitir('progresso', ev);
+    };
+    const promessa = produzirDia({
+      cfg, dia, simulado: simulado ? true : null, continuar: !!continuar,
+      quantidade: quantidade ? parseInt(quantidade, 10) : null, origem: 'painel', aoEvento, aoProgresso,
+    });
+    emitir('producao', { tipo: 'inicio', dia });
+    emitir('estado', estadoGeral());
+    promessa
+      .catch((e) => {
+        log.erro(e.message);
+        emitir('producao', { tipo: 'fim', dia, erro: e.message });
+      })
+      .finally(() => {
+        tarefas.producao = null;
+        tarefas.montagem = null;
+        avisarMudanca(dia);
+        emitir('estado', estadoGeral());
+      });
+    res.status(202);
+    return { iniciado: true };
+  }));
+
+  api.get('/dia/:dia/custos', rota((req) => {
+    validarDia(req.params.dia);
+    return resumoCustos(req.params.dia);
+  }));
+
+  // ---------- configurações ----------
+  api.get('/configuracoes', rota(() => lerConfiguracoes()));
+
+  api.put('/configuracoes', rota((req) => {
+    try {
+      const r = salvarConfiguracoes(req.body ?? {});
+      log.info(`Configurações salvas pelo painel (${r.salvos} campo(s))`);
+      emitir('estado', estadoGeral());
+      return { ok: true, ...r };
+    } catch (e) {
+      throw new ErroHttp(400, e.message);
+    }
   }));
 
   // ---------- erro 404 da API ----------

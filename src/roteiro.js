@@ -4,15 +4,26 @@
 //   { "versoes": [ { "id": "v1", "voz": "...", "cenas": [...], "legenda_post": "...", "hashtags": [...] }, ... ] }
 // Formato antigo (uma versão só) continua aceito:
 //   { "voz": "...", "cenas": [...], "legenda_post": "...", "hashtags": [...] }
-import { verificarValores } from './validacao.js';
+//
+// Formato STORYBOARD (produção automática): 6 imagens por produto, compartilhadas
+// pelas versões — cada cena da versão aponta para uma imagem ("imagem": 1..6):
+//   { "produto_en": "black robot vacuum", "texto_logo": "idali Life",
+//     "storyboard": [ { "cena": 1, "papel": "gancho", "prompt_imagem": "...", "prompt_movimento": "..." }, ... ],
+//     "versoes": [ { "id": "v1", "cenas": [ { "imagem": 1, "texto_tela": "...", "narracao": "..." }, ... ] } ] }
+import { verificarValores, encontrarValores } from './validacao.js';
 
 export const TIPOS_CENA = ['clipe', 'foto', 'modelo'];
-export const PALAVRAS_POR_SEGUNDO = 2.6; // medido com edge-tts pt-BR a +8%
+export const PALAVRAS_POR_SEGUNDO = 3.3; // medido com edge-tts pt-BR a +8% (só a fala, 2026-11-28)
+const PAUSA_FALA_SEG = 0.26; // silêncio inicial da voz (~0,14 s) + cauda mantida (0,12 s)
+
+/** O roteiro está no formato storyboard? */
+export const ehStoryboard = (roteiro) => Array.isArray(roteiro?.storyboard);
 
 /** Normaliza o roteiro em uma lista de versões. Campos de fora valem como padrão. */
 export function lerVersoes(roteiro) {
   const base = { ...roteiro };
   delete base.versoes;
+  delete base.storyboard;
   const lista = Array.isArray(roteiro.versoes) && roteiro.versoes.length ? roteiro.versoes : [roteiro];
   const multiplas = lista.length > 1;
   return lista.map((v, i) => ({
@@ -29,7 +40,7 @@ export function lerVersoes(roteiro) {
 export function estimarDuracao(versao, cfg) {
   return (versao.cenas ?? []).reduce((s, c) => {
     const palavras = String(c.narracao ?? '').split(/\s+/).filter(Boolean).length;
-    const fala = palavras ? palavras / PALAVRAS_POR_SEGUNDO + 0.15 : cfg.duracao_cena_sem_narracao_seg;
+    const fala = palavras ? palavras / PALAVRAS_POR_SEGUNDO + PAUSA_FALA_SEG : cfg.duracao_cena_sem_narracao_seg;
     return s + Math.max(fala + cfg.folga_cena_seg, cfg.duracao_minima_cena_seg);
   }, 0);
 }
@@ -47,6 +58,25 @@ export function validarRoteiro(roteiro, cfg) {
   if (versoes.length > 3) avisos.push(`${versoes.length} versões (o recomendado é 2 ou 3)`);
   const ids = new Set();
 
+  // ---------- storyboard (imagens do produto) ----------
+  const sb = ehStoryboard(roteiro);
+  const totalImagens = sb ? roteiro.storyboard.length : 0;
+  const esperadas = cfg.storyboard?.cenas ?? 6;
+  if (sb) {
+    if (totalImagens !== esperadas) erros.push(`storyboard com ${totalImagens} imagem(ns) (são ${esperadas})`);
+    roteiro.storyboard.forEach((img, i) => {
+      const n = i + 1;
+      if (Number(img.cena ?? n) !== n) avisos.push(`storyboard item ${n}: "cena" deveria ser ${n}`);
+      if (!String(img.prompt_imagem ?? '').trim()) erros.push(`storyboard cena ${n}: sem prompt_imagem`);
+      if (cfg.bloqueio_valores.ativo) {
+        for (const campo of ['prompt_imagem', 'prompt_movimento', 'prompt_video']) {
+          const v = encontrarValores(img[campo], cfg.bloqueio_valores.padroes);
+          if (v.length) (cfg.bloqueio_valores.acao === 'aviso' ? avisos : erros).push(`storyboard cena ${n} ${campo} contém valor: ${v.map((x) => `"${x}"`).join(', ')}`);
+        }
+      }
+    });
+  }
+
   for (const v of versoes) {
     const p = `versão ${v.id}`;
     if (ids.has(v.id)) erros.push(`${p}: id repetido`);
@@ -55,15 +85,30 @@ export function validarRoteiro(roteiro, cfg) {
       erros.push(`${p}: sem "cenas"`);
       continue;
     }
+    if (sb && v.cenas.length !== esperadas) avisos.push(`${p}: ${v.cenas.length} cenas (o storyboard pede ${esperadas})`);
     v.cenas.forEach((c, i) => {
       const n = i + 1;
-      if (!TIPOS_CENA.includes(String(c.tipo ?? '').toLowerCase())) erros.push(`${p} cena ${n}: tipo inválido "${c.tipo}"`);
+      if (sb && c.imagem != null) {
+        const img = Number(c.imagem);
+        if (!Number.isInteger(img) || img < 1 || img > totalImagens) erros.push(`${p} cena ${n}: "imagem" ${c.imagem} não existe no storyboard (1 a ${totalImagens})`);
+      } else if (sb && !c.tipo) {
+        erros.push(`${p} cena ${n}: sem "imagem" (número da imagem do storyboard)`);
+      } else if (!TIPOS_CENA.includes(String(c.tipo ?? '').toLowerCase())) {
+        erros.push(`${p} cena ${n}: tipo inválido "${c.tipo}"`);
+      }
       if (!String(c.narracao ?? '').trim()) avisos.push(`${p} cena ${n}: sem narração`);
       const palavrasTela = String(c.texto_tela ?? '').split(/\s+/).filter(Boolean).length;
       if (palavrasTela > 4) avisos.push(`${p} cena ${n}: texto_tela com ${palavrasTela} palavras (máx. 4)`);
     });
+    if (sb) {
+      const ultima = v.cenas.at(-1) ?? {};
+      if (!/link|descri|confer|corre|garant/i.test(`${ultima.narracao ?? ''} ${ultima.texto_tela ?? ''}`)) {
+        avisos.push(`${p}: a última cena deveria ser o CTA ("o link está na descrição")`);
+      }
+    }
     const dur = estimarDuracao(v, cfg);
-    if (dur < 15 || dur > 25) avisos.push(`${p}: duração estimada ${dur.toFixed(1)}s (alvo 15–25s)`);
+    const alvo = cfg.duracao_alvo ?? { min: 12, max: 15 };
+    if (dur < alvo.min || dur > alvo.max) avisos.push(`${p}: duração estimada ${dur.toFixed(1)}s (alvo ${alvo.min}–${alvo.max}s)`);
     if (!v.legenda_post) avisos.push(`${p}: sem legenda_post`);
     if (!v.hashtags || (Array.isArray(v.hashtags) && v.hashtags.length === 0)) avisos.push(`${p}: sem hashtags`);
 

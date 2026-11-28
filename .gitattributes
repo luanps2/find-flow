@@ -1,5 +1,7 @@
 # Quebras de linha padronizadas (LF) no repositório, em qualquer sistema
 * text=auto eol=lf
+# scripts do Windows PowerShell: CRLF
+*.ps1 text eol=crlf
 
 # Arquivos binários: nunca converter
 *.png binary

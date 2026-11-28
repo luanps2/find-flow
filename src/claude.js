@@ -4,7 +4,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import os from 'node:os';
-import { RAIZ } from './config.js';
+import { RAIZ, pastaSaida } from './config.js';
 
 export const FERRAMENTAS_PERMITIDAS = [
   'Read',
@@ -14,6 +14,23 @@ export const FERRAMENTAS_PERMITIDAS = [
   'Edit(saida/**)',
   'Bash(node src/validar.js:*)',
 ];
+
+/**
+ * Regra de gravação para uma pasta FORA do projeto (ex.: C:\FindFlow\trabalho, no SSD):
+ * o Claude Code só aceita no formato "Edit(//c/FindFlow/trabalho/**)" (testado em 2026-11-28),
+ * junto com --add-dir. Dentro do projeto, a regra relativa "Write(saida/**)" já basta.
+ */
+/** Texto do pedido "gerar roteiros do dia" com a pasta dos produtos (pode estar no SSD, fora do projeto). */
+export function pedidoRoteiros(cfg, dia, versoes = null) {
+  const pasta = path.join(pastaSaida(cfg), dia);
+  return `gerar roteiros do dia ${dia} (${versoes ?? cfg.produzir?.versoes ?? 3} versões por produto, formato storyboard; pasta dos produtos: ${pasta})`;
+}
+
+export function regraPastaExterna(pasta) {
+  const p = path.resolve(pasta).replace(/\\/g, '/');
+  const m = p.match(/^([A-Za-z]):\/(.*)$/);
+  return m ? `Edit(//${m[1].toLowerCase()}/${m[2].replace(/\/+$/, '')}/**)` : `Edit(/${p}/**)`;
+}
 
 /**
  * Onde está o claude? 1) config.json → claude.caminho  2) PATH  3) extensão do VS Code (mais nova).
@@ -73,14 +90,19 @@ export function executarClaude({ cfg, pedido, aoLinha = () => {} }) {
   if (!exe) {
     return Promise.reject(new Error('Claude Code não encontrado. Instale a CLI ou defina "claude.caminho" no config.json.'));
   }
+  // a pasta de trabalho pode estar fora do projeto (SSD): libera gravar só nela
+  const trabalho = pastaSaida(cfg);
+  const fora = path.relative(RAIZ, trabalho).startsWith('..') || path.isAbsolute(path.relative(RAIZ, trabalho));
   const args = [
     '-p', pedido,
     '--output-format', 'stream-json', '--verbose',
     '--permission-mode', 'default',
-    '--allowedTools', ...FERRAMENTAS_PERMITIDAS,
+    ...(fora ? ['--add-dir', trabalho] : []),
+    '--allowedTools', ...FERRAMENTAS_PERMITIDAS, ...(fora ? [regraPastaExterna(trabalho)] : []),
   ];
   return new Promise((resolve, reject) => {
-    const proc = spawn(exe, args, { cwd: RAIZ, windowsHide: true, env: process.env });
+    // stdin fechado: sem isso o claude espera 3 s por uma entrada que nunca vem
+    const proc = spawn(exe, args, { cwd: RAIZ, windowsHide: true, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
     let resto = '';
     let resultado = null;
     let erroTxt = '';

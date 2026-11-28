@@ -5,14 +5,14 @@
 import { mkdirSync, writeFileSync, existsSync, readdirSync, copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { RAIZ } from '../config.js';
+import { RAIZ, pastaDoDia } from '../config.js';
 import { ffmpeg } from '../exec.js';
 import { dataLocal } from '../log.js';
 
 const args = process.argv.slice(2);
 const iDia = args.indexOf('--dia');
 const dia = iDia >= 0 ? args[iDia + 1] : dataLocal();
-const pastaDia = path.join(RAIZ, 'saida', dia);
+const pastaDia = pastaDoDia(dia);
 
 const json = (arq, obj) => writeFileSync(arq, JSON.stringify(obj, null, 2) + '\n', 'utf8');
 

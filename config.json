@@ -5,7 +5,6 @@
   "folga_cena_seg": 0.25,
   "duracao_minima_cena_seg": 1.5,
   "duracao_cena_sem_narracao_seg": 2.5,
-
   "video": {
     "largura": 1080,
     "altura": 1920,
@@ -16,43 +15,37 @@
     "bufsize": "12M",
     "audio_bitrate": "192k"
   },
-
   "transicao": {
     "tipo": "xfade",
     "duracao_seg": 0.2,
     "efeito_xfade": "fade",
     "zoom_punch_intensidade": 0.12
   },
-
   "zona_segura_inferior_pct": 15,
-
   "workers": 2,
-
-  "vozes_variacao": ["pt-BR-FranciscaNeural", "pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural"],
-
+  "vozes_variacao": [
+    "pt-BR-FranciscaNeural",
+    "pt-BR-AntonioNeural",
+    "pt-BR-ThalitaMultilingualNeural"
+  ],
   "cena_faltando": "substituir",
-
   "gancho_sem_clipe": {
     "zoom_final": 1.3,
     "duracao_zoom_seg": 0.8,
     "escala_texto": 1.2,
     "cor_texto": "#FFE600"
   },
-
   "organizar": {
     "pasta_downloads": "",
     "intervalo_ms": 2000,
     "estabilidade_ms": 1500
   },
-
   "painel": {
     "porta": 3333
   },
-
   "claude": {
     "caminho": ""
   },
-
   "selo_preco": {
     "ativo": false,
     "prefixo": "",
@@ -65,18 +58,14 @@
     "posicao_y_pct": 58,
     "atraso_seg": 0.3
   },
-
   "ken_burns": {
     "zoom_maximo": 1.15
   },
-
   "fundo_desfocado": {
     "intensidade": 18,
     "brilho": -0.12
   },
-
   "pasta_fontes": "assets/fontes",
-
   "texto_tela": {
     "fonte": "Arial",
     "tamanho": 96,
@@ -89,7 +78,6 @@
     "margem_topo": 230,
     "margem_lateral": 70
   },
-
   "legenda": {
     "fonte": "Arial",
     "tamanho": 84,
@@ -110,7 +98,6 @@
     "palavras_por_bloco": 3,
     "max_caracteres_bloco": 18
   },
-
   "musica": {
     "ativa": true,
     "pasta": "assets/musicas",
@@ -123,7 +110,6 @@
       "liberacao_ms": 450
     }
   },
-
   "bloqueio_valores": {
     "ativo": true,
     "acao": "erro",
@@ -136,8 +122,100 @@
       "\\b(de|por)\\s+\\d+\\s+(por|pagando)\\b"
     ]
   },
-
-  "volume_narracao": 1.0,
+  "volume_narracao": 1,
   "loudness_lufs": -14,
-  "manter_trabalho": true
+  "manter_trabalho": true,
+  "simulado": false,
+  "mineracao": {
+    "quantidade": 10,
+    "palavras_chave": [
+      "cozinha",
+      "organização",
+      "casa",
+      "beleza",
+      "pet",
+      "eletrônicos"
+    ],
+    "categorias": [],
+    "faixa_preco": {
+      "min": 20,
+      "max": 150,
+      "bonus": 1.3,
+      "filtrar_fora": false
+    },
+    "nota_minima": 4.5,
+    "vendas_minimas": 100,
+    "comissao_minima_pct": 0,
+    "max_por_categoria": 3,
+    "dias_sem_repetir": 14,
+    "paginas_por_busca": 2,
+    "itens_por_pagina": 50,
+    "ordenar_por": "vendas",
+    "pontuacao": {
+      "peso_comissao": 1,
+      "peso_vendas": 1,
+      "peso_nota": 2,
+      "vendas_escala": "log"
+    },
+    "link_por_versao": true
+  },
+  "produzir": {
+    "minerar": true,
+    "versoes": 3,
+    "pausar_no_storyboard": false
+  },
+  "storyboard": {
+    "cenas": 6
+  },
+  "imagem_ia": {
+    "modelo": "gemini-nano-banana-2.1",
+    "tamanho": "1K",
+    "batch": "auto",
+    "batch_espera_max_min": 120,
+    "paralelo": 3,
+    "max_referencias": 3,
+    "timeout_seg": 180
+  },
+  "video_ia": {
+    "modo": "equilibrado",
+    "provedor": "omni",
+    "modelo": "gemini-omni-1.2-flash",
+    "resolucao": "720p",
+    "duracao_seg": 4,
+    "paralelo": 2,
+    "timeout_min": 10
+  },
+  "custo": {
+    "limite_diario_usd": 5,
+    "precos": {
+      "fator_batch": 0.5,
+      "imagem": {
+        "gemini-nano-banana-2.1": {
+          "1K": 0.0336,
+          "2K": 0.0504,
+          "4K": 0.113
+        },
+        "gemini-3.1-flash-lite-image": {
+          "1K": 0.0336
+        },
+        "gemini-3.1-flash-image": {
+          "1K": 0.067,
+          "2K": 0.101,
+          "4K": 0.151
+        },
+        "gemini-3-pro-image": {
+          "1K": 0.134,
+          "2K": 0.134,
+          "4K": 0.24
+        }
+      },
+      "video_por_seg": {
+        "gemini-omni-1.2-flash": {
+          "360p": 0.023,
+          "720p": 0.07,
+          "1080p": 0.104
+        }
+      }
+    }
+  }
 }

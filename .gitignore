@@ -1,5 +1,5 @@
 # ============================================================
-# Top Achados — o que NÃO vai para o git
+# FindFlow — o que NÃO vai para o git
 # ============================================================
 
 # ---- dependências (recriadas com "npm install") ----
@@ -55,6 +55,10 @@ _trabalho/
 # ---- configurações locais / segredos ----
 .env
 .env.*
+!.env.exemplo
+
+# ---- dados da aplicação (histórico da mineração, custos) ----
+dados/
 .claude/settings.local.json
 
 # ---- sistema e editores ----

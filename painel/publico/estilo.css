@@ -1,4 +1,4 @@
-/* Painel Top Achados — tema escuro, sem dependências */
+/* Painel FindFlow — tema escuro, sem dependências */
 :root {
   --fundo: #0e1014;
   --fundo-2: #151820;
@@ -70,6 +70,8 @@ label > span.rotulo { display: block; font-size: .8rem; color: var(--texto-2); m
 .pilula::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--texto-3); }
 .pilula.ativa { color: var(--texto); }
 .pilula.ativa::before { background: var(--ok); box-shadow: 0 0 0 3px rgba(62, 207, 142, .2); }
+.pilula.alerta { color: var(--aviso); }
+.pilula.alerta::before { background: var(--aviso); }
 .pilula.trabalhando::before { background: var(--aviso); animation: pulso 1.2s infinite; }
 @keyframes pulso { 50% { opacity: .3; } }
 
@@ -223,7 +225,7 @@ tr.clicavel:hover td { background: var(--cartao-2); }
 .item-roteiro.ativo { border-color: var(--destaque); }
 .item-roteiro small { display: block; }
 .versoes-abas { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
-.cena { display: grid; grid-template-columns: 30px 120px 1fr 2fr auto; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--borda); }
+.cena { display: grid; grid-template-columns: 30px 150px 1fr 2fr auto; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--borda); }
 .cena .n { color: var(--texto-3); font-family: var(--mono); padding-top: 9px; }
 .cena textarea { min-height: 40px; }
 .cena .acoes-cena { display: flex; flex-direction: column; gap: 4px; }
@@ -247,6 +249,88 @@ tr.clicavel:hover td { background: var(--cartao-2); }
 .vazio strong { display: block; color: var(--texto); font-size: 1.05rem; margin-bottom: 6px; }
 
 /* ---------- responsivo ---------- */
+/* ---------- produção automática (aba Hoje) ---------- */
+.producao { margin-bottom: 18px; border-color: rgba(255, 90, 54, .35); }
+.producao-topo { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.producao-topo p { margin: 0; }
+.producao-acoes { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.check { display: inline-flex; align-items: center; gap: 8px; font-size: .88rem; color: var(--texto-2); cursor: pointer; }
+.check input { width: auto; accent-color: var(--destaque); }
+.estimativa { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 6px; font-size: .88rem; color: var(--texto-2); }
+.estimativa b { color: var(--texto); }
+.aviso-linha { font-size: .84rem; color: var(--aviso); margin: 4px 0; }
+.aviso-texto { color: var(--aviso); }
+.ok-texto { color: var(--ok); }
+.etapas-producao { list-style: none; padding: 0; margin: 14px 0 10px; display: grid; gap: 6px; }
+.etapas-producao li { display: grid; grid-template-columns: 22px minmax(150px, 240px) 1fr; gap: 10px; align-items: center; font-size: .88rem; }
+.etapas-producao .icone { text-align: center; color: var(--texto-3); }
+.etapas-producao .msg { color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.etapas-producao li.rodando .icone { color: var(--aviso); animation: pulso 1.2s infinite; }
+.etapas-producao li.rodando .titulo { color: var(--texto); font-weight: 600; }
+.etapas-producao li.ok .icone { color: var(--ok); }
+.etapas-producao li.erro .icone, .etapas-producao li.erro .msg { color: var(--erro); }
+.etapas-producao li.pulada { opacity: .7; }
+.relatorio { border-top: 1px solid var(--borda); margin-top: 12px; padding-top: 12px; font-size: .9rem; }
+.numeros-relatorio { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 8px 0; color: var(--texto-2); }
+.numeros-relatorio b { color: var(--texto); }
+.relatorio details { margin: 6px 0; color: var(--texto-2); }
+.relatorio summary { cursor: pointer; color: var(--aviso); }
+.relatorio ul { margin: 6px 0; padding-left: 20px; max-height: 180px; overflow: auto; }
+
+/* ---------- storyboard (aba Material) ---------- */
+.storyboard { margin-top: 14px; border-top: 1px solid var(--borda); padding-top: 12px; }
+.storyboard .titulo-zona { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; font-size: .9rem; }
+.grade-storyboard { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.cena-sb { margin: 0; position: relative; display: flex; flex-direction: column; gap: 6px; }
+.cena-sb img, .cena-sb .sem-imagem { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; border: 1px solid var(--borda); background: #000; display: block; }
+.cena-sb .sem-imagem { display: grid; place-items: center; color: var(--texto-3); font-size: .75rem; background: var(--fundo); border-style: dashed; text-align: center; padding: 6px; }
+.cena-sb figcaption { font-size: .75rem; color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cena-sb figcaption b { color: var(--destaque); margin-right: 4px; }
+.prancha-mini { width: 100%; border-radius: 8px; border: 1px solid var(--borda); display: block; }
+.variacoes { display: flex; gap: 4px; }
+.variacao { padding: 0; border: 1px solid var(--borda); border-radius: 6px; background: #000; cursor: pointer; width: 40px; height: 40px; overflow: hidden; }
+.variacao img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.variacao:hover, .variacao:focus-visible { outline: 2px solid var(--destaque); outline-offset: 1px; }
+.pequeno-aviso { font-size: .8rem; margin-top: 4px; }
+.selo-clipe { position: absolute; top: 6px; left: 6px; background: rgba(0, 0, 0, .7); color: var(--ok); font-size: .65rem; padding: 2px 6px; border-radius: 99px; }
+
+/* ---------- editor: prompts do storyboard ---------- */
+.sb-editor { margin-top: 14px; border: 1px solid var(--borda); border-radius: 10px; padding: 10px 12px; }
+.sb-editor summary { cursor: pointer; font-weight: 600; }
+.sb-item { display: grid; grid-template-columns: 26px 1fr; gap: 10px; margin-top: 10px; }
+.sb-item .n { color: var(--destaque); font-weight: 700; padding-top: 22px; }
+
+/* ---------- desempenho do PC (configurações) ---------- */
+.lista-tempos { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.lista-tempos li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; font-size: .9rem; }
+.lista-tempos b { font-variant-numeric: tabular-nums; }
+.lista-tempos small { grid-column: 1 / -1; font-size: .75rem; }
+.destaque-noite { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--fundo); border: 1px solid var(--borda); }
+
+/* ---------- mineração ---------- */
+.minerar-campos { grid-template-columns: 1fr 120px auto auto; align-items: end; }
+.tabela-rolagem { overflow-x: auto; }
+.tabela { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.tabela th { text-align: left; color: var(--texto-2); font-weight: 600; padding: 8px; border-bottom: 1px solid var(--borda); white-space: nowrap; }
+.tabela td { padding: 7px 8px; border-bottom: 1px solid var(--borda); white-space: nowrap; }
+.tabela td.nome-produto { white-space: normal; min-width: 220px; max-width: 420px; }
+.tabela tr.marcado td { background: rgba(255, 90, 54, .06); }
+.tabela input { width: auto; accent-color: var(--destaque); }
+
+/* ---------- configurações ---------- */
+.campo-cfg .ajuda { display: block; margin-top: 4px; font-size: .75rem; color: var(--texto-3); }
+.campo-cfg.check { align-items: flex-start; flex-wrap: wrap; color: var(--texto); }
+.campo-cfg.check .ajuda { flex-basis: 100%; margin-left: 26px; margin-top: 0; }
+.lista-chaves, .lista-musicas { padding-left: 0; list-style: none; margin: 0; display: grid; gap: 8px; font-size: .88rem; }
+.lista-musicas li { color: var(--texto-2); }
+.bloco-cmd { background: var(--fundo); border: 1px solid var(--borda); border-radius: 8px; padding: 10px; white-space: pre-wrap; word-break: break-all; font-size: .8rem; }
+
+@media (max-width: 900px) {
+  .grade-storyboard { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .minerar-campos { grid-template-columns: 1fr 1fr; }
+  .etapas-producao li { grid-template-columns: 22px 1fr; }
+  .etapas-producao .msg { grid-column: 2; white-space: normal; }
+}
 @media (max-width: 900px) {
   .layout-roteiros { grid-template-columns: 1fr; }
   .lista-roteiros { position: static; flex-direction: row; overflow-x: auto; }

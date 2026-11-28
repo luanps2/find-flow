@@ -5,7 +5,7 @@
 // Retomada automática: versões que já têm final_vN.mp4 são puladas.
 import path from 'node:path';
 import { existsSync } from 'node:fs';
-import { carregarConfig, RAIZ } from './config.js';
+import { carregarConfig, RAIZ, pastaDoDia, pastaSaida } from './config.js';
 import { executarMontagem } from './montagem.js';
 import { log } from './log.js';
 
@@ -78,7 +78,7 @@ async function main() {
       console.error(`Data inválida: "${dia ?? ''}". Use AAAA-MM-DD.\n\n${USO}`);
       process.exit(1);
     }
-    pastaDia = path.join(RAIZ, 'saida', dia);
+    pastaDia = pastaDoDia(dia);
   } else {
     const pasta = path.resolve(args.find((a) => !a.startsWith('--')) ?? '');
     if (!existsSync(pasta)) {

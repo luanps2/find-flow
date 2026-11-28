@@ -8,9 +8,12 @@ import { gerarAss } from './legendas.js';
 import { montarNarracao, mixarAudio, renderizarFinal, validarFinal, listarMusicas, usaXfade } from './render.js';
 import { gerarPost } from './post.js';
 import { validarRoteiro } from './roteiro.js';
-import { atualizarStatus, atualizarMaterial, contarMaterial, temImagem, videosProntos, EXT_IMAGEM, EXT_VIDEO } from './status.js';
+import { atualizarStatus, atualizarMaterial, contarMaterial, temImagem, videosProntos, lerStatus, EXT_IMAGEM, EXT_VIDEO } from './status.js';
 import { duracaoMidia, infoVideo } from './exec.js';
 import { criarLog } from './log.js';
+import { acharImagemCena, acharClipeCena } from './storyboard.js';
+import { provedorVideo } from './video_ia.js';
+import { registrarTempo } from './tempos.js';
 
 const EXT_FONTE = new Set(['.ttf', '.otf', '.ttc']);
 
@@ -90,8 +93,35 @@ function resolverCenas(pasta, cenasRoteiro, material, cfg, log) {
   const resultado = [];
   const avisos = [];
 
-  cenasRoteiro.forEach((cena, i) => {
+  cenasRoteiro.forEach((cenaOriginal, i) => {
     const n = i + 1;
+    // "inicio" do roteiro = de onde começar o clipe; vira inicio_clipe (o "inicio" passa a ser o da linha do tempo)
+    const { inicio: inicioClipe, ...resto } = cenaOriginal;
+    const cena = { ...resto, ...(inicioClipe != null ? { inicio_clipe: inicioClipe } : {}) };
+    // ---- formato storyboard: a cena aponta para uma imagem do storyboard ----
+    if (cena.imagem != null && !cena.tipo) {
+      const num = Number(cena.imagem);
+      // clipe da cena (clipes/cenaN.mp4: GPU local, Flow ou API); "kenburns" ignora clipes
+      const clipeCena = provedorVideo(cfg) !== 'kenburns' ? acharClipeCena(pasta, num) : null;
+      // clipe antigo enviado sem número de cena (ex.: "gancho.mp4") vale para a 1ª cena
+      const manual = i === 0 && !clipeCena ? material.clipe.find((c) => !/^cena\d+(\.bruto)?\.mp4$/i.test(path.basename(c))) ?? null : null;
+      const clipeIA = clipeCena;
+      const imagem = acharImagemCena(pasta, num);
+      let caminho = manual ?? clipeIA ?? imagem;
+      let tipoReal = manual || clipeIA ? 'clipe' : 'foto';
+      if (!caminho) {
+        // sem a imagem gerada (limite de gasto, falha da API…): usa as fotos reais
+        caminho = proximo('foto') ?? material.melhorFoto ?? material.modelo[0] ?? null;
+        tipoReal = 'foto';
+        if (!caminho) {
+          avisos.push(`cena ${n}: sem imagem do storyboard nem foto — pulada`);
+          return;
+        }
+        avisos.push(`cena ${n}: storyboard cena${num} não existe, usando ${path.basename(caminho)}`);
+      }
+      resultado.push({ ...cena, tipo: tipoReal, tipo_roteiro: 'storyboard', caminho, numero: n });
+      return;
+    }
     const tipo = String(cena.tipo ?? '').toLowerCase();
     if (!pastas[tipo]) {
       avisos.push(`cena ${n}: tipo desconhecido "${cena.tipo}" — pulada`);
@@ -127,6 +157,19 @@ function resolverCenas(pasta, cenasRoteiro, material, cfg, log) {
   if (resultado.length && resultado[0].tipo !== 'clipe') resultado[0].gancho = true;
   for (const a of avisos) log.aviso(a);
   return { cenas: resultado, avisos };
+}
+
+/** Data (ms) do arquivo de material mais recente do produto. */
+function materialMaisRecente(pasta) {
+  let maior = 0;
+  const ver = (arq) => { try { maior = Math.max(maior, statSync(arq).mtimeMs); } catch { /* não existe */ } };
+  ver(path.join(pasta, 'roteiro.json'));
+  for (const [sub, re] of [['storyboard', /^cena\d+\.(png|jpe?g|webp)$/i], ['clipes', /\.(mp4|mov|webm|m4v|mkv)$/i], ['fotos', /\.(png|jpe?g|webp|bmp)$/i], ['modelo', /\.(png|jpe?g|webp|bmp)$/i]]) {
+    const dir = path.join(pasta, sub);
+    if (!existsSync(dir)) continue;
+    for (const n of readdirSync(dir)) if (re.test(n) && !/\.bruto\./i.test(n)) ver(path.join(dir, n));
+  }
+  return maior;
 }
 
 /** Monta UMA versão → final_<id>.mp4 + post_<id>.txt. Retorna a duração. */
@@ -247,13 +290,19 @@ export async function montarProduto(pastaProduto, cfg, { refazer = false, versoe
     return { pasta: nomePasta, ok: false, versoes: [], erro: `Pasta do produto não existe: ${pasta}` };
   }
 
+  // ---- já entregue no HD externo (vídeos conferidos e SSD limpo): nada a fazer ----
+  const st = lerStatus(pasta);
+  if (st?.entregue && !refazer) {
+    return { pasta: nomePasta, ok: true, versoes: Object.keys(st.finais ?? {}).map((id) => ({ id, ok: true, pulada: true, duracao: st.finais[id].duracao ?? null })) };
+  }
+
   // ---- ainda não está pronto para montar? (não é erro: só aguarda) ----
   atualizarMaterial(pasta);
   if (!existsSync(path.join(pasta, 'roteiro.json'))) {
     return { pasta: nomePasta, ok: false, aguardando: 'sem roteiro.json', versoes: [] };
   }
   if (!temImagem(contarMaterial(pasta))) {
-    return { pasta: nomePasta, ok: false, aguardando: 'sem imagens (fotos/ ou modelo/)', versoes: [] };
+    return { pasta: nomePasta, ok: false, aguardando: 'sem imagens (fotos/, modelo/ ou storyboard/)', versoes: [] };
   }
 
   let versoes;
@@ -271,7 +320,15 @@ export async function montarProduto(pastaProduto, cfg, { refazer = false, versoe
     return { pasta: nomePasta, ok: false, versoes: [], erro: e.message };
   }
 
-  const prontas = new Set(videosProntos(pasta));
+  // pronta = final_vN.mp4 existe E é mais novo que o material (imagens, clipes, fotos, roteiro);
+  // se chegou material novo depois (ex.: o ComfyUI estava fora do ar), a versão é remontada
+  const recente = materialMaisRecente(pasta);
+  const prontas = new Set(videosProntos(pasta).filter((id) => {
+    const local = path.join(pasta, `final_${id}.mp4`);
+    return existsSync(local) ? statSync(local).mtimeMs >= recente : true; // já no HD: conta como pronta
+  }));
+  const desatualizadas = videosProntos(pasta).filter((id) => !prontas.has(id));
+  if (desatualizadas.length) log.info(`Material novo desde a última montagem: remontando ${desatualizadas.join(', ')}`);
   const fazer = versoes.filter((v) =>
     (!soVersoes || soVersoes.includes(v.id)) && (refazer || !prontas.has(v.id)));
   const resultados = versoes
@@ -307,7 +364,9 @@ export async function montarProduto(pastaProduto, cfg, { refazer = false, versoe
       aoProgresso({ produto: nomePasta, versao: versao.id, etapa, progresso, mensagem });
     try {
       prog(0, 'narração', 'iniciando');
+      const t0 = Date.now();
       const duracao = await montarVersao({ pasta, produto, versao, voz, musica, material, cfg, log, aoMudarEtapa, prog });
+      registrarTempo('montagem', (Date.now() - t0) / 1000, { versao: versao.id });
       statusVersoes[versao.id] = { etapa: 'concluído', duracao };
       resultados.push({ id: versao.id, ok: true, pulada: false, duracao });
       log.info(`[${versao.id}] Concluído: final_${versao.id}.mp4 (${duracao}s)`);

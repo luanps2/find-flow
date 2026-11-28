@@ -6,8 +6,10 @@ import * as material from './abas/material.js';
 import * as montagem from './abas/montagem.js';
 import * as postar from './abas/postar.js';
 import * as historico from './abas/historico.js';
+import * as minerar from './abas/minerar.js';
+import * as configuracoes from './abas/configuracoes.js';
 
-const ABAS = { hoje, novos, roteiros, material, montagem, postar, historico };
+const ABAS = { hoje, minerar, novos, roteiros, material, montagem, postar, historico, configuracoes };
 
 // ------------------------------------------------------------------ utilidades
 export const $ = (sel, raiz = document) => raiz.querySelector(sel);
@@ -104,12 +106,38 @@ function desenharIndicadores() {
   if (!e) return;
   const m = e.montagem;
   const pil = (txt, classe, titulo = '') => `<span class="pilula ${classe}" title="${esc(titulo)}">${esc(txt)}</span>`;
+  const pr = e.producao ?? { rodando: false };
+  // ComfyUI (GPU local): só aparece quando algum provedor usa o PC
+  const c = e.comfy ?? {};
+  const usaLocal = c.provedores?.imagem === 'local' || c.provedores?.video === 'local';
+  const pilComfy = !usaLocal ? null : c.verificando
+    ? pil('PC: verificando…', '')
+    : c.online
+      ? pil(`PC pronto · ${c.vram_livre_gb} GB livres`, 'ativa', `Local (ComfyUI ${c.versao}) — ${c.gpu}: ${c.vram_livre_gb} de ${c.vram_total_gb} GB de memória de vídeo livres`)
+      : pil('PC: ComfyUI fechado', 'alerta', 'O ComfyUI não está aberto. Ele abre sozinho ao iniciar a produção (se ligado em Configurações); senão, as imagens usam as fotos do produto.');
+  // espaço: SSD (C:) e HD externo
+  const d = e.discos;
+  const pilDisco = !d ? null : (() => {
+    const ssd = d.ssd?.livre_gb;
+    const ext = d.externo?.conectado ? d.externo.livre_gb : null;
+    const pouco = ssd != null && ssd < d.minimo_gb;
+    const espera = d.pendentes ? ` · ${d.pendentes} aguardando o HD` : '';
+    const texto = `C: ${ssd ?? '?'} GB${ext != null ? ` · ${d.externo.disco.replace(/\\$/, '')} ${ext} GB` : ' · HD externo desconectado'}${espera}`;
+    return pil(texto, pouco || ext == null || d.pendentes ? 'alerta' : '',
+      `Espaço livre. SSD (C:)${pouco ? ` abaixo de ${d.minimo_gb} GB — libere espaço` : ''}; HD externo: ${ext != null ? `${ext} GB livres` : 'desconectado — os vídeos ficam no SSD e são movidos quando ele voltar'}${d.pendentes ? `; ${d.pendentes} produto(s) com vídeo esperando para ir ao HD` : ''}`);
+  })();
   $('#indicadores').innerHTML = [
+    ...(pr.rodando ? [pil(`Produzindo${pr.origem === 'agendador' ? ' (agendado)' : pr.origem === 'terminal' ? ' (terminal)' : ''}`, 'trabalhando', `etapa: ${pr.etapa ?? ''}`)] : []),
+    pilComfy,
+    pilDisco,
     pil(m.rodando ? `Montando${m.origem === 'terminal' ? ' (terminal)' : ''}` : 'Montagem parada', m.rodando ? 'trabalhando' : ''),
     pil(e.organizador.ativo ? `Organizador ligado (${e.organizador.total})` : 'Organizador desligado', e.organizador.ativo ? 'ativa' : '', e.organizador.pasta),
     pil(e.claude.rodando ? 'Claude gerando roteiros' : e.claude.encontrado === false ? 'Claude não encontrado' : 'Claude pronto', e.claude.rodando ? 'trabalhando' : e.claude.encontrado === false ? '' : 'ativa'),
-  ].join('');
+  ].filter(Boolean).join('');
 }
+
+// o estado do PC/discos muda sozinho: atualiza a cada 15 s (leve: o servidor usa cache)
+setInterval(() => { if (!document.hidden) atualizarEstado(); }, 15000);
 
 async function atualizarEstado() {
   try {
@@ -143,7 +171,7 @@ function conectarEventos() {
     const dados = JSON.parse(ev.data);
     for (const a of Object.values(ABAS)) a.aoEvento?.(tipo, dados, ctx);
   };
-  for (const tipo of ['log', 'claude', 'progresso', 'montagem', 'historico']) fonte.addEventListener(tipo, repassar(tipo));
+  for (const tipo of ['log', 'claude', 'progresso', 'montagem', 'historico', 'producao']) fonte.addEventListener(tipo, repassar(tipo));
   fonte.addEventListener('estado', (ev) => {
     ctx.estado = JSON.parse(ev.data);
     desenharIndicadores();
@@ -160,6 +188,10 @@ function conectarEventos() {
   });
   fonte.addEventListener('montagem', () => atualizarEstado());
   fonte.addEventListener('claude', () => atualizarEstado());
+  fonte.addEventListener('producao', (ev) => {
+    const d = JSON.parse(ev.data);
+    if (d.tipo !== 'linha') atualizarEstado();
+  });
   fonte.onopen = () => atualizarEstado();
 }
 

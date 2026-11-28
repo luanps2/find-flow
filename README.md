@@ -1,8 +1,13 @@
-# Top Achados — Esteira de vídeos de afiliado
+# FindFlow — Esteira de vídeos de afiliado
 
 Produz em massa vídeos verticais de produtos (1080x1920, 30fps) para **Shopee Vídeo / TikTok**:
 narração com voz neural, zoom nas fotos, legendas estilo TikTok, música, **2–3 versões por produto**
 e uma pasta pronta para postar com todos os textos.
+
+**Produção automática em 1 clique:** minera os produtos na Shopee, escreve os roteiros (Claude),
+gera o storyboard e anima as cenas **no seu PC** (ComfyUI: Qwen Image 2.1 + LTX-2.3, sem custo por
+imagem/vídeo), monta, guarda os vídeos no HD externo e separa para postar — com **modo noite** para os
+vídeos estarem prontos de manhã. As APIs pagas (Gemini) continuam como opção.
 
 > **Situação atual:** tudo pode ser feito pelo **painel web** (`npm run painel` → http://localhost:3333)
 > ou pelos comandos de terminal, que continuam funcionando.
@@ -11,6 +16,7 @@ e uma pasta pronta para postar com todos os textos.
 
 ## Sumário
 1. [Instalação (uma vez só)](#1-instalação-uma-vez-só)
+2. [Produção automática (1 clique)](#produção-automática-1-clique)
 2. [Usando pelo painel (recomendado)](#usando-pelo-painel-recomendado)
 3. [Fluxo do dia a dia pelo terminal (resumo)](#2-fluxo-do-dia-a-dia-resumo)
 4. [Passo a passo do dia pelo terminal](#3-passo-a-passo-do-dia)
@@ -31,7 +37,7 @@ Você precisa de: **Node.js**, **Python** com o pacote **edge-tts**, e **ffmpeg*
 
 **1.1 — Abra o terminal na pasta do projeto**
 No VS Code: menu *Terminal → Novo Terminal*. Ou no Explorer, clique com o botão direito na pasta
-`top-achados-esteira` → *Abrir no Terminal*.
+do projeto (`findflow`) → *Abrir no Terminal*.
 
 **1.2 — Confira se está tudo instalado** (cole um por vez):
 ```powershell
@@ -61,6 +67,130 @@ A narração usa o serviço de voz da Microsoft: **precisa de internet**.
 as **músicas** de `assets/musicas/` e as **fontes** de `assets/fontes/` — coloque as suas nessas pastas.
 Para testar sem material real: `node src/exemplo/criar-exemplo.js` (gera também uma música de teste).
 
+**1.6 — Chaves das APIs (para a produção automática)** — copie o modelo e preencha:
+```powershell
+copy .env.exemplo .env
+notepad .env
+```
+| Chave | Onde conseguir | Para quê |
+|---|---|---|
+| `SHOPEE_APP_ID` e `SHOPEE_APP_SECRET` | portal de afiliados da Shopee → **Open API** | minerar produtos e gerar os links de afiliado |
+| `GEMINI_API_KEY` | https://aistudio.google.com → **Get API key** (precisa de faturamento ativo: as imagens e vídeos não têm cota grátis) | imagens do storyboard e clipes de IA |
+
+O `.env` **nunca vai para o git**. Sem as chaves, tudo funciona em **modo simulado** (dados e imagens falsos,
+para testar a esteira sem gastar) — a aba **Configurações** mostra quais chaves estão faltando.
+
+---
+
+## Produção automática (1 clique)
+
+```
+ Minerar (Shopee) → fotos → roteiros + storyboard (Claude) → 6 imagens (seu PC: Qwen)
+   → clipes das cenas (seu PC: LTX) → narração → montar → HD externo + _PARA_POSTAR → relatório
+```
+
+**Pelo painel:** aba **Hoje** → **▶ Produzir o dia**. Antes de começar aparece a estimativa
+(*"~18 min no seu PC"*, ou o custo em US$ se usar as APIs pagas). Cada etapa mostra o andamento ao vivo;
+no fim, o relatório traz produtos, imagens, clipes, vídeos, falhas e tempo (também em `relatorio.txt` do dia).
+Marque **Simulado** para testar sem gastar nada.
+
+**Pelo terminal:**
+```powershell
+node src/produzir.js                 # mostra a estimativa e pergunta antes
+node src/produzir.js --estimar       # só a estimativa
+node src/produzir.js --qtd 5         # quantos produtos minerar
+node src/produzir.js --noite         # lote completo no seu PC, sem perguntas (veja "Modo noite")
+node src/produzir.js --simulado      # tudo simulado (não gasta)
+node src/produzir.js --auto          # sem perguntas (para o agendamento)
+```
+
+**Se cair no meio** (internet, PC desligou…): rode de novo / clique de novo. Cada etapa pula o que já
+está pronto — imagens e clipes já gerados **não são feitos de novo**. Se o material de um produto mudou
+depois do vídeo (ex.: o ComfyUI estava fechado e as imagens vieram depois), o vídeo é **remontado sozinho**.
+
+### As etapas
+| Etapa | O que faz |
+|---|---|
+| **Minerar** | Busca na Shopee Affiliate API pelas palavras-chave, pontua (**comissão R$ × vendas × nota**, bônus na faixa de preço), equilibra as categorias, ignora produtos usados nos últimos 14 dias, **baixa a foto** e cria os produtos do dia. O link de afiliado é curto e tem **um por versão** (subId). **Sem a chave da Shopee**, a mineração fica de fora e entram só os produtos que você cadastrar (nada de produtos falsos). |
+| **Roteiros** | O Claude escreve o **storyboard** (6 imagens por produto, prompts em inglês) e 2–3 versões de roteiro que reordenam essas imagens (regras no `CLAUDE.md`: gancho, CTA sem preço, **12–15 s**). |
+| **Imagens** | **Primeiro todas as imagens de todos os produtos** (só o modelo de imagem carregado na GPU). Sempre com a **foto real do produto** como referência (`image_1`; um 2º close de logo/detalhe vai em `image_2`). Pessoas: adultas e genéricas. Salva `storyboard/cena1.png … cena6.png` (+ opções `cena1_v2.png…`) e a prancha `storyboard/prancha.jpg`. |
+| **Clipes** | **Depois**, todos os clipes (só o modelo de vídeo na GPU): cada cena animada vira `clipes/cenaN.mp4` (sem áudio). Cena sem clipe fica com zoom suave (Ken Burns). |
+| **Montar / Postar** | Narração, legendas, música, versões em paralelo → vídeos copiados para o **HD externo** (conferidos) e `_PARA_POSTAR` do dia. |
+
+### Quem faz as imagens e os vídeos (aba Configurações → "Imagens e vídeo")
+| Opção | Imagens (`provedores.imagem`) | Clipes (`provedores.video`) |
+|---|---|---|
+| **Meu PC (ComfyUI)** — padrão, grátis | `local`: Qwen Image 2.1 (~20 s por imagem) | `local`: LTX-2.3 (~65 s por clipe de 3 s) |
+| Google Gemini — pago | `gemini`: Nano Banana (US$ 0,0336/imagem) | `api`: Gemini Omni Flash (US$ 0,07/s) |
+| Sem IA | `fotos`: usa as fotos do produto | `kenburns`: só zoom nas imagens |
+| Manual | — | `flow_manual`: você gera no Google Flow e solta na aba Material (`NNN_cenaX.mp4` também é encaixado pelo organizador) |
+
+**Queda automática:** se o ComfyUI estiver fechado (e não abrir sozinho) ou um job falhar 2 vezes, a imagem usa
+a foto do produto e a cena fica com Ken Burns — o produto mostra o aviso e o lote **nunca trava**.
+
+### Seu PC (ComfyUI)
+- O ComfyUI portátil fica em `C:\IA\ComfyUI_windows_portable` (`comfy.pasta`). Com **"Abrir o ComfyUI sozinho"**
+  ligado, a produção abre o `run_nvidia_gpu.bat` se ele estiver fechado e espera ficar pronto.
+- Os workflows são os seus, exportados em formato API: `comfy/qwen_storyboard_api.json` e `comfy/ltx_i2v_api.json`.
+  **Qual nó recebe o quê** (prompt, imagem, tamanho, seed, duração) está em `comfy/mapa.json` — para trocar de
+  workflow, exporte o novo e atualize só o mapa.
+- Qualidade: imagens 768×1344 (padrão) ou 1024×1792 (alta); clipes 704×1216 (padrão) ou 512×896 (rápida), 25 fps,
+  2–3 s cada (vídeos de 12–15 s ficam mais dinâmicos com 6 clipes curtos). **Cenas animadas:** todas ou só o gancho.
+- **Opções de imagem por cena** (1–3): com 2 ou 3, escolha a melhor clicando na miniatura (aba Material).
+- O FindFlow apaga da pasta `output` do ComfyUI tudo o que já baixou, e avisa se o **C:** tiver menos de 30 GB livres.
+- No topo do painel: **"PC pronto · X GB livres"** (memória de vídeo) e o espaço livre do C: e do HD externo.
+  Em Configurações → **Desempenho do PC**: tempo médio de cada imagem, clipe e montagem, e quantos produtos cabem numa noite.
+
+### Modo noite
+```powershell
+node src/produzir.js --noite
+```
+Roda o lote inteiro no seu PC (sem APIs pagas), abre o ComfyUI se precisar, gera o relatório e — se você escolher
+em Configurações → **Modo noite** — **hiberna** (em 60 s) ou **desliga** o PC (em 2 min; cancele com `shutdown /a`)
+ao terminar. Padrão: deixar ligado. Para agendar: `scripts\agendar.ps1 -Hora 01:00 -Noite`.
+
+### Onde ficam os arquivos (SSD e HD externo)
+| O quê | Onde | Config |
+|---|---|---|
+| Lote em andamento (fotos, storyboard, clipes, renders) | **SSD** `C:\FindFlow\trabalho\<dia>\` | `armazenamento.trabalho` |
+| Vídeos prontos, posts, roteiro, prancha + `_PARA_POSTAR` | **HD externo** `J:\FindFlow\videos\<dia>\` | `armazenamento.final` |
+| Dias com mais de 7 dias | `J:\FindFlow\arquivo\<dia>\` | `armazenamento.arquivo`, `arquivar_apos_dias` |
+
+- Ao terminar cada produto, os vídeos são **copiados e conferidos** (tamanho + duração) e **só então** apagados do SSD,
+  junto com os clipes, imagens e renders. Ficam no SSD: roteiro, posts e a prancha.
+- **HD desconectado:** os vídeos ficam no SSD, o painel avisa ("HD externo desconectado") e eles são movidos
+  sozinhos quando o HD voltar (o painel confere a cada minuto). Nunca se perde um vídeo.
+- Os dias antigos são arquivados no HD ao iniciar uma produção (`arquivar_automatico`).
+
+> **Sobre o Veo:** o Google desligou o Veo 3.1 na API do Gemini em 22/10/2026; o provedor pago de vídeo usa o
+> **Gemini Omni Flash**. O caminho principal é o vídeo local (LTX-2.3 na sua GPU).
+
+### Controle de custo (só para as APIs pagas)
+- No seu PC não há custo por imagem/vídeo; a estimativa mostra o **tempo** de GPU.
+- **Estimativa** antes de rodar (painel e terminal).
+- **Custo real** por produto e por dia em `dados/custos.json`. As APIs não devolvem o valor cobrado:
+  ele é **calculado** com o que foi gerado × a tabela de preços do config. Confira a fatura no Google Cloud.
+- **Limite diário** (`custo.limite_diario_usd`, padrão US$ 5): ao atingir, o restante sai no
+  **modo econômico com as fotos reais** (sem gerar imagens novas). O vídeo sai do mesmo jeito.
+- Produtos **simulados** (minerados sem as chaves) nunca usam a API paga.
+
+### Revisar antes dos clipes (opcional)
+Com **Pausar para revisar o storyboard** ligado (Configurações), a produção para depois das imagens.
+Veja as pranchas na aba **Material**, clique **Refazer** numa imagem ruim (paga só ela) e depois
+**▶ Continuar** na aba Hoje. Não vale para a produção agendada.
+
+### Agendar (vídeos prontos de manhã)
+No PowerShell, na pasta do projeto:
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\agendar.ps1 -Hora 03:00
+```
+- Cria a tarefa **"FindFlow - Produzir o dia"** no Agendador de Tarefas do Windows, rodando
+  `node src/produzir.js --auto` todo dia nesse horário, com o **seu usuário** (é onde o Claude está logado).
+- O PC precisa estar **ligado ou em suspensão** (a tarefa acorda o PC) e **com você logado** (tela bloqueada serve).
+- Testar agora: `Start-ScheduledTask -TaskName "FindFlow - Produzir o dia"`. Para testar sem gastar: `-Simulado`.
+- Remover: `powershell -ExecutionPolicy Bypass -File scripts\desagendar.ps1`.
+- De manhã: aba **Hoje** (relatório) e **Postar**. Log em `logs\<dia>.log`.
+
 ---
 
 ## Usando pelo painel (recomendado)
@@ -78,13 +208,16 @@ de **montagem**, **organizador** e **Claude**.
 ### O dia a dia pelas abas
 | # | Aba | O que fazer |
 |---|---|---|
+| 0 | **Hoje → Produzir o dia** | Faz tudo sozinho (veja [Produção automática](#produção-automática-1-clique)). As abas abaixo servem para fazer cada etapa à mão ou revisar. |
+| ★ | **Minerar** | Busque na Shopee (ou simulado): a tabela mostra pontos, vendas, nota e comissão. Os melhores já vêm marcados; ajuste e clique **Criar produtos** (baixa a foto e gera os links). |
 | 1 | **Novos produtos** | Preencha nome, preço (só registro), link e observações — ou cole várias linhas `nome \| preço \| link \| observações`. Clique **Criar produtos**. |
 | 2 | **Roteiros** | Clique **Gerar roteiros do dia**: o Claude escreve o roteiro (2–3 versões) e o `prompts.md` de cada produto sem roteiro; o andamento aparece no log. Depois, clique num produto para **ver e editar** cada versão (cenas, voz, legenda, hashtags) e **Salvar** — preço é bloqueado e a duração estimada aparece. |
-| 3 | **Material** | Em cada produto: **Copiar prompt da modelo** → cole no ChatGPT/Gemini com a foto do produto; **Copiar prompt do clipe** → cole no Google Flow. **Arraste** as fotos, a imagem da modelo e o clipe para as áreas do card (ou clique nelas para escolher). Passe o mouse numa miniatura e clique ✕ para remover. Prefere baixar e deixar organizar sozinho? Clique **Ligar** no *Organizador de Downloads* e salve os arquivos como `003_xxx.jpg`. |
+| 3 | **Material** | **Storyboard:** as 6 imagens geradas, a prancha e **Refazer** (gera de novo só aquela imagem). Em cada produto: **Copiar prompt da modelo** → cole no ChatGPT/Gemini com a foto do produto; **Copiar prompt do clipe** → cole no Google Flow. **Arraste** as fotos, a imagem da modelo e o clipe para as áreas do card (ou clique nelas para escolher). Passe o mouse numa miniatura e clique ✕ para remover. Prefere baixar e deixar organizar sozinho? Clique **Ligar** no *Organizador de Downloads* e salve os arquivos como `003_xxx.jpg`. |
 | 4 | **Montagem** | Clique **Montar vídeos do dia**. Cada versão tem sua barra de progresso e o log mostra tudo ao vivo. Versões prontas são puladas. **Refazer** gera de novo um vídeo específico. Só roda uma montagem por vez (nem pelo painel, nem pelo terminal ao mesmo tempo). |
 | 5 | **Postar** | Os vídeos prontos, na ordem. Assista à prévia, **Copiar legenda** (texto + hashtags), **Copiar link**, **Baixar vídeo** e, depois de publicar, **Marcar como postado**. |
-| 6 | **Hoje** | Resumo do dia: produtos, vídeos prontos, pendentes, com erro e postados, e o que falta em cada produto. |
+| 6 | **Hoje** | Botão **Produzir o dia**, estimativa de custo, etapas ao vivo, relatório e o resumo do dia: produtos, vídeos prontos, pendentes, com erro e postados, e o que falta em cada produto. |
 | 7 | **Histórico** | Vídeos feitos e postados por dia. Clique num dia para abri-lo. |
+| 8 | **Configurações** | Quantidade de produtos, palavras-chave, faixa de preço, filtros, versões, modo de vídeo, limite de gasto, vozes e música — sem abrir arquivos. Mostra se as chaves do `.env` estão configuradas. |
 
 > **Sobre "Gerar roteiros do dia":** o painel executa o Claude Code (a extensão do VS Code já traz o
 > programa — o painel o encontra sozinho). Ele usa **a sua conta do Claude**. Por segurança, o Claude
@@ -135,7 +268,7 @@ Cria `saida\<hoje>\003_mini-liquidificador-portatil-usb\` (numeração continua 
 
 ### Passo 3 — Peça ao Claude: **"gerar roteiros do dia"**
 No Claude Code (nesta pasta), escreva **gerar roteiros do dia**. Para cada produto sem roteiro ele cria:
-- `roteiro.json` com **2 ou 3 versões** (ganchos, ordem das cenas e vozes diferentes), 15–25 s cada;
+- `roteiro.json` com **2 ou 3 versões** (ganchos, ordem das cenas e vozes diferentes), 12–15 s cada;
 - `prompts.md` com o prompt da **imagem da modelo** (ChatGPT/Gemini) e do **clipe de 6 s** (Google Flow).
 
 As regras que ele segue estão no `CLAUDE.md`. Para conferir os roteiros a qualquer momento:
@@ -248,6 +381,18 @@ e o **002** (nome com acentos, **sem clipe e sem modelo** — testa o modo sem c
 | Pasta vigiada pelo organizador | `organizar.pasta_downloads` (vazio = Downloads do Windows) |
 | Qualidade/tamanho do vídeo | `video.crf` (menor = melhor), `video.maxrate` / `video.bufsize` |
 | Apagar arquivos temporários | `manter_trabalho: false` |
+| Produtos por dia / palavras-chave | `mineracao.quantidade`, `mineracao.palavras_chave`, `mineracao.categorias` |
+| Filtros da mineração | `mineracao.nota_minima`, `vendas_minimas`, `comissao_minima_pct`, `faixa_preco` (`min`, `max`, `bonus`, `filtrar_fora`), `max_por_categoria`, `dias_sem_repetir` |
+| Pesos da pontuação | `mineracao.pontuacao` (`peso_comissao`, `peso_vendas`, `peso_nota`, `vendas_escala`: `"log"` ou `"linear"`) |
+| Não minerar (só os produtos que eu cadastrar) | `produzir.minerar: false` |
+| Versões por produto | `produzir.versoes` (1 a 3) |
+| Modo de vídeo | `video_ia.modo`: `economico`, `equilibrado`, `completo`, `flow_manual` |
+| Clipe de IA | `video_ia.modelo`, `video_ia.resolucao` (`360p`/`720p`/`1080p`), `video_ia.duracao_seg` |
+| Modelo / tamanho das imagens | `imagem_ia.modelo` (`gemini-nano-banana-2.1`…), `imagem_ia.tamanho` (`1K`/`2K`/`4K`) |
+| Lote barato (Batch API) | `imagem_ia.batch`: `"auto"` (só no agendamento), `"sempre"`, `"nunca"`; `batch_espera_max_min` |
+| Limite de gasto por dia | `custo.limite_diario_usd` (`0` = sem limite) |
+| Tabela de preços (estimativa e custo) | `custo.precos` |
+| Tudo simulado (testes) | `simulado: true` |
 
 **Músicas:** arquivos `.mp3`/`.m4a` em `assets\musicas\`. Cada versão usa uma música diferente
 (quando há músicas suficientes). Apague o `musica-teste.m4a` quando colocar as suas.
@@ -279,6 +424,22 @@ em `assets\fontes\` e escreva o nome da família em `"fonte"`.
 | Painel: `Claude não encontrado` | defina `claude.caminho` no `config.json` com o caminho do `claude.exe` |
 | Painel: `Já existe uma montagem em andamento` | espere terminar (pode ter sido iniciada pelo terminal) |
 | Painel: arquivo arrastado recusado | aceitos: fotos/modelo `jpg`, `png`, `webp`; clipe `mp4` |
+| `Sem chaves da Shopee no .env: usando dados SIMULADOS` | preencha `SHOPEE_APP_ID`/`SHOPEE_APP_SECRET` no `.env` (passo 1.6) |
+| `Shopee: ...` (erro de assinatura/autorização) | confira o App ID e o Secret no `.env` (sem aspas, sem espaços) |
+| `Shopee: ... Cannot query field "xxx"` | a Shopee mudou o nome de um campo: ajuste `CAMPOS_OFERTA` em `src/shopee.js` |
+| `sem GEMINI_API_KEY: vídeos com as fotos reais` | preencha `GEMINI_API_KEY` no `.env` |
+| `Gemini HTTP 429` / `quota` | limite de uso da sua conta Google; tente mais tarde ou aumente a cota/faturamento |
+| `Gemini não gerou a imagem (SAFETY…)` | o prompt da imagem foi bloqueado: ajuste o `prompt_imagem` no editor e clique **Refazer** na aba Material |
+| `Limite diário de gasto atingido` | normal: o resto saiu com as fotos reais. Aumente `custo.limite_diario_usd` se quiser |
+| Produto `sem foto do produto em fotos/` | a foto real é obrigatória como referência: envie pela aba Material |
+| `Já existe uma produção em andamento` | espere terminar (pode ser a tarefa agendada) |
+| Topo do painel: **"PC: ComfyUI fechado"** | abra o ComfyUI (`run_nvidia_gpu.bat`) ou ligue "Abrir o ComfyUI sozinho"; sem ele, o vídeo sai com as fotos |
+| `ComfyUI recusou o workflow (...)` | o workflow ou um modelo mudou: exporte de novo em formato API e confira `comfy/mapa.json` |
+| `tempo esgotado (… s) — job interrompido` | a GPU travou ou está ocupada; aumente `comfy.timeouts_seg` ou reinicie o ComfyUI |
+| `Pouco espaço no C:` | libere espaço (o ComfyUI e o trabalho ficam no SSD); confira se "Mover os vídeos prontos para o HD" está ligado |
+| Topo do painel: **"HD externo desconectado"** | conecte o HD: os vídeos que ficaram no SSD vão sozinhos em até 1 minuto |
+| Produto com **"ComfyUI indisponível: usando as fotos"** | rode a produção de novo com o ComfyUI aberto: as imagens são geradas e o vídeo é remontado |
+| Tarefa agendada não rodou | o PC estava desligado ou sem usuário logado; veja o Agendador de Tarefas → *Histórico* |
 
 ---
 
@@ -306,7 +467,27 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 
 ## 9. Referência técnica
 
-### `roteiro.json` (com versões)
+### `roteiro.json` — formato storyboard (produção automática)
+```json
+{
+  "storyboard": [
+    { "cena": 1, "papel": "gancho", "prompt_imagem": "descrição visual", "prompt_video": "ação de 4 s" },
+    "… 6 itens (o último é o CTA)"
+  ],
+  "versoes": [
+    { "id": "v1", "voz": "pt-BR-FranciscaNeural",
+      "cenas": [ { "imagem": 1, "texto_tela": "Até 4 palavras", "narracao": "Gancho." }, "… 6 cenas" ],
+      "legenda_post": "...", "hashtags": ["#achadinhos", "#shopee"] }
+  ]
+}
+```
+- As **6 imagens são do produto** e valem para todas as versões; cada cena aponta para uma com `"imagem": N`.
+- Cada cena usa, nesta ordem: o clipe enviado por você (só a 1ª cena) → o clipe de IA `storyboard/cenaN.mp4`
+  (modos equilibrado/completo) → a imagem `storyboard/cenaN.png` (Ken Burns) → as fotos reais.
+- A validação exige 6 imagens com `prompt_imagem`, confere o preço também nos prompts e avisa se a
+  última cena não for o CTA.
+
+### `roteiro.json` (com versões — formato antigo, continua aceito)
 ```json
 {
   "versoes": [
@@ -336,6 +517,10 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 |---|---|
 | `npm run painel` | painel web em http://localhost:3333 |
 | `npm run teste:painel [-- --dia D]` | teste automático do painel num navegador (Edge) — com o painel aberto |
+| `npm run teste:producao [-- --dia D]` | teste automático da produção (simulada) no navegador — com o painel aberto |
+| `node src/produzir.js [--noite] [--auto] [--simulado] [--estimar] [--dia D] [--qtd N] [--sim] [--continuar]` | produção automática do dia (`--noite` = tudo no seu PC + hibernar/desligar se configurado) |
+| `node src/minerar.js [--listar] [--simulado] [--dia D] [--quantidade N]` | só a mineração (`--listar` mostra a pontuação sem criar) |
+| `scripts\agendar.ps1 -Hora HH:MM [-Noite] [-Simulado]` / `scripts\desagendar.ps1` | agenda / remove a produção diária no Windows |
 | `node src/novo.js [--dia D] [--arquivo X]` | produtos.txt → pastas dos produtos |
 | `node src/validar.js [--dia D \| <pasta>]` | confere roteiros (formato, preço, duração estimada) |
 | `node src/organizar.js [--dia D] [--pasta P] [--uma-vez]` | organiza downloads nos produtos |
@@ -346,6 +531,22 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 ### Módulos (`src/`)
 | arquivo | função |
 |---|---|
+| `produzir.js` | orquestrador "Produzir o dia": etapas, retomada, estimativa (custo e tempo de GPU), relatório, modo noite |
+| `provedores/comfy/cliente.js` | ComfyUI: estado (`/system_stats`), abrir o `.bat`, envio de imagens, execução com progresso (WebSocket + histórico), download, limpeza, fila única da GPU |
+| `provedores/comfy/workflows.js` | monta os workflows a partir de `comfy/mapa.json` |
+| `armazenamento.js` | SSD → HD externo: entrega conferida, limpeza, pendentes (HD desconectado), arquivar dias antigos |
+| `disco.js`, `tempos.js` | espaço livre dos discos; tempos de cada job (`dados/tempos.json`) e estimativa da noite |
+| `minerar.js` | mineração: busca, pontuação, equilíbrio, histórico de 14 dias, foto e links (`buscarCandidatos`, `criarProdutosMinerados`) |
+| `shopee.js` | cliente da Shopee Affiliate API (assinatura SHA256, `productOfferV2`, `generateShortLink`) + dados simulados |
+| `storyboard.js` | 6 imagens por produto com foto de referência, lote (Batch API), prancha, refazer imagem |
+| `video_ia.js` | clipes de IA por modo (economico/equilibrado/completo/flow_manual), queda para Ken Burns |
+| `gemini.js` | cliente da API do Gemini: imagem (`generateContent`), lote (`batchGenerateContent`), vídeo (Omni) |
+| `custos.js` | preços, orçamento com limite diário, registro em `dados/custos.json` |
+| `configuracoes.js` | campos editáveis pela aba Configurações (validação + gravação no `config.json`) |
+| `env.js` | lê as chaves do `.env` (nunca expõe os valores) |
+| `imagens.js` | ffmpeg: foto de referência reduzida, prancha, imagens/clipes simulados |
+| `roteiro_simulado.js` | roteiro storyboard de teste (modo simulado, sem o Claude) |
+| `trava.js`, `dados.js` | trava entre processos (montagem/produção) e arquivos em `dados/` |
 | `montar.js` | CLI da montagem e resumo |
 | `montagem.js` | montagem de vários produtos (fila paralela) + trava única (painel e terminal) |
 | `pipeline.js` | um produto: versões, retomada, modo sem clipe, etapas, progresso |
@@ -373,7 +574,12 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 | `publico/` | página única em HTML/CSS/JS puro (sem build); uma aba por arquivo em `publico/abas/` |
 
 O "postado" fica em `status.json → postados { v1: data }`; `_PARA_POSTAR/indice.json` liga cada vídeo
-ao produto/versão. A trava da montagem é o arquivo `logs/.montagem.lock` (liberada sozinha se o processo morrer).
+ao produto/versão. As travas são `logs/.montagem.lock` e `logs/.producao.lock` (liberadas sozinhas se o processo morrer).
+
+Arquivos da produção: `<pasta de trabalho>/<dia>/producao.json` (etapas, para a retomada e o painel), `<pasta de trabalho>/<dia>/relatorio.txt`,
+`<produto>/storyboard/` (imagens, clipes, `_ref/` = fotos de referência reduzidas), `<produto>/storyboard.jpg` (prancha),
+`dados/custos.json` (gastos por dia/produto) e `dados/minerados.json` (produtos já usados, para não repetir).
+`produto.json` de um produto minerado guarda também `item_id`, `vendas`, `nota`, `comissao_rs`, `links_versao` e `simulado`.
 
 ### Observações
 - O edge-tts 7.x gera o SRT por frase; o tempo de cada palavra é estimado pelo tamanho das palavras.
@@ -381,6 +587,11 @@ ao produto/versão. A trava da montagem é o arquivo `logs/.montagem.lock` (libe
 - Com `xfade`, cada cena (menos a última) é renderizada com a duração da transição a mais no fim,
   para a narração e as legendas não se deslocarem.
 - Velocidade medida da fala: ~2,6 palavras/s (usada pelo `validar.js` para estimar a duração).
+- Shopee: a documentação oficial só abre logado no portal de afiliados; a assinatura e os campos seguem a
+  versão conhecida da API. Se a Shopee mudar um campo, o erro aparece no log (ajuste em `src/shopee.js`).
+- Gemini: imagens por `generateContent` (o mesmo formato vale para o lote), vídeo pelo endpoint `interactions`.
+  Os caminhos das APIs reais foram testados com respostas simuladas; a primeira produção real com as suas
+  chaves é a validação final — rode antes com `--quantidade 1` e confira o relatório e a fatura.
 
 ---
 
@@ -392,13 +603,59 @@ ao produto/versão. A trava da montagem é o arquivo `logs/.montagem.lock` (libe
 | Preparação: `novo.js`, roteiros via Claude, `organizar.js` | ✅ pronto |
 | Produção em massa: paralelo, retomada, versões, modo sem clipe, `_PARA_POSTAR` | ✅ pronto |
 | **Painel web** — novos produtos, roteiros (Claude + editor), material (arrastar e soltar), montagem ao vivo, postar, histórico | ✅ pronto |
-| Coleta automática de produtos / links de afiliado | 💡 a definir |
+| **Produção automática em 1 clique** — mineração Shopee, storyboard com IA, clipes, custo, configurações, agendamento | ✅ pronto |
+| **Provedor local (ComfyUI)** — imagens Qwen 2.1, clipes LTX-2.3, queda automática, modo noite, SSD → HD externo | ✅ pronto |
+| Tela única "1 clique" (skill `findflow-ui`: cabeçalho, barra de comando, cards, drawer, tema claro) | ⏳ próximo |
+| Validar com a chave da Shopee e calibrar a pontuação com as vendas reais | ⏳ quando a chave chegar |
+| Postagem automática na Shopee Vídeo / TikTok | 💡 ideia |
+| Relatório de vendas por versão (subIds) no painel | 💡 ideia |
 
 Este README é atualizado a cada etapa nova.
 
 ---
 
 ## Histórico de mudanças
+
+### 2026-11-28 — Provedor local (ComfyUI): imagens e vídeo no seu PC
+- **ComfyUI** (`src/provedores/comfy/`): estado com GPU/memória, abre o `run_nvidia_gpu.bat` sozinho (opcional),
+  envio de imagens, execução com progresso, até 2 tentativas, cancelamento, fila única da GPU, limpeza da pasta output.
+  `comfy/mapa.json` diz qual nó recebe cada valor (IDs conferidos nos seus workflows).
+- **Storyboard local:** Qwen Image 2.1 com a foto do produto em `image_1` (e um close em `image_2`), prompts em inglês,
+  768×1344 ou 1024×1792, seed registrada, 1–3 opções por cena (escolha no painel), prancha em `storyboard/prancha.jpg`.
+- **Vídeo local:** LTX-2.3 a partir da imagem da cena, todas as cenas ou só o gancho, clipes de 2–3 s sem áudio em `clipes/cenaN.mp4`.
+- **Ordem:** todas as imagens antes de todos os clipes (sem trocar de modelo na GPU a cada produto).
+- **Queda automática** para fotos / Ken Burns; vídeo **remontado sozinho** quando chega material novo.
+- **Provedores** em `config.json → provedores` (`local`/`gemini`/`fotos` e `local`/`flow_manual`/`api`/`kenburns`).
+- **Roteiro:** vídeos de **12–15 s**, `prompt_movimento`, `produto_en` e `texto_logo`; a narração corta o silêncio
+  final de cada fala (ritmo mais ágil); estimativa de duração recalibrada (3,3 palavras/s).
+- **Modo noite** (`--noite`), tempos médios no painel, hibernar/desligar ao terminar (desligado por padrão).
+- **Armazenamento:** trabalho no SSD (`C:\FindFlow\trabalho`), vídeos prontos no HD externo (`J:\FindFlow\videos`),
+  conferência antes de apagar, pendentes quando o HD está desconectado, arquivo de dias antigos.
+- Sem a chave da Shopee, a produção real usa os produtos cadastrados (não cria produtos falsos).
+- Skill de design `.claude/skills/findflow-ui/SKILL.md` (regras para qualquer mudança no painel).
+- Correções: cenas com clipe depois da 1ª saíam vazias (campo `inicio` com dois sentidos); o `config` padrão podia
+  ser alterado por engano dentro do processo; a prancha falhava com caminho relativo.
+
+### 2026-11-26 — Produção automática em 1 clique
+- Novo nome: **findflow** (`package.json`) / **FindFlow** (painel, README).
+- **Mineração** (`src/minerar.js`, `src/shopee.js`, aba **Minerar**): Shopee Affiliate API com assinatura SHA256,
+  pontuação configurável, equilíbrio de categorias, sem repetir 14 dias, foto baixada, link curto por versão (subIds),
+  modo simulado sem credenciais.
+- **Storyboard** (`src/storyboard.js`): `roteiro.json` com 6 imagens por produto (`prompt_imagem`) compartilhadas
+  pelas versões; imagens 9:16 pelo Nano Banana com a foto real como referência; prancha `storyboard.jpg`;
+  lote barato (Batch API); nada é pago duas vezes; **Refazer** uma imagem pela aba Material.
+  `CLAUDE.md` e `validar.js` atualizados (o formato antigo continua aceito); editor de roteiros com o storyboard.
+- **Vídeo** (`src/video_ia.js`): modos `economico`, `equilibrado`, `completo`, `flow_manual`; clipes pelo
+  **Gemini Omni Flash** (o Veo 3.1 saiu da API do Gemini); falha da API → Ken Burns.
+- **Custo** (`src/custos.js`): estimativa antes de rodar, custo por produto/dia em `dados/custos.json`,
+  limite diário (o restante sai com as fotos reais).
+- **Orquestrador** (`src/produzir.js`, botão **Produzir o dia** na aba Hoje): etapas ao vivo, retomada, relatório,
+  pausa opcional para revisar o storyboard. Aba **Configurações** (edita o `config.json` sem abrir arquivos).
+- **Agendamento:** `node src/produzir.js --auto` + `scripts/agendar.ps1` / `desagendar.ps1`.
+- Chaves só no `.env` (modelo: `.env.exemplo`); `dados/` fora do git.
+- Correções: o Claude não espera mais 3 s pela entrada; o log do Claude só fica vermelho em linhas de erro;
+  os testes com `--dia` agora recarregam a página de verdade.
+- Testes: `npm run teste:producao` (19 verificações no navegador, simulado) e `npm run teste:painel` (26).
 
 ### 2026-11-25 — Preparação para o git
 - `.gitignore`: fora do repositório ficam `node_modules/`, `saida/` (vídeos e produtos), listas de produtos

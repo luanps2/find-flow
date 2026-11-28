@@ -1,0 +1,46 @@
+{
+  "_leia": "Mapa dos workflows do ComfyUI (formato API). Para trocar um workflow, exporte o novo em formato API (dev mode), salve em comfy/ e atualize aqui qual nó/campo recebe cada valor. Os IDs foram conferidos pelo class_type/título em 2026-11-28.",
+
+  "imagem": {
+    "arquivo": "comfy/qwen_storyboard_api.json",
+    "descricao": "Image Edit (Qwen Image 2.1): foto do produto em image_1 → nova foto 9:16",
+    "remover_nos": ["472"],
+    "_remover_nos": "472 = ImageCompare (só gera prévia de comparação)",
+    "imagem_principal": { "no": "470", "campo": "image", "_tipo": "LoadImage «Carregar Imagem» → 459:474 images.image_1" },
+    "imagens_extras": {
+      "_leia": "image_2.. não existem no workflow: o FindFlow cria um LoadImage novo por foto extra e liga nestes campos ({n} = 2, 3…)",
+      "ligar_em": [
+        { "no": "459:474", "campo": "images.image_{n}", "_tipo": "TextEncodeQwenImage21" },
+        { "no": "459:485", "campo": "images.image{n-1}", "_tipo": "BatchImagesNode (entrada do refine)" }
+      ]
+    },
+    "prompt": [
+      { "no": "459:484", "campo": "on_false", "_tipo": "ComfySwitchNode — usado com o refine desligado" },
+      { "no": "459:500", "campo": "prompt", "_tipo": "TextGenerate (OBSOLETO) — usado só com o refine ligado" }
+    ],
+    "refine": { "no": "459:484", "campo": "switch", "padrao": false },
+    "tamanho_personalizado": { "no": "459:468", "campo": "switch", "valor": true, "_tipo": "ComfySwitchNode: true = usa a EmptyLatentImage abaixo" },
+    "largura": { "no": "459:456", "campo": "width", "_tipo": "EmptyLatentImage" },
+    "altura": { "no": "459:456", "campo": "height" },
+    "seed": [
+      { "no": "459:458", "campo": "seed", "_tipo": "KSampler" },
+      { "no": "459:500", "campo": "sampling_mode.seed", "_tipo": "TextGenerate" }
+    ],
+    "saida": { "no": "461", "_tipo": "SaveImageAdvanced" }
+  },
+
+  "video": {
+    "arquivo": "comfy/ltx_i2v_api.json",
+    "descricao": "Image to Video (LTX-2.3): imagem da cena como primeiro quadro → clipe",
+    "remover_nos": [],
+    "imagem_principal": { "no": "269", "campo": "image", "_tipo": "LoadImage «Carregar Imagem»" },
+    "prompt": [ { "no": "320:319", "campo": "value", "_tipo": "PrimitiveStringMultiline «Prompt»" } ],
+    "largura": { "no": "320:312", "campo": "value", "_tipo": "PrimitiveInt «Width»" },
+    "altura": { "no": "320:299", "campo": "value", "_tipo": "PrimitiveInt «Height»" },
+    "duracao_seg": { "no": "320:301", "campo": "value", "_tipo": "PrimitiveInt «Duration» (inteiro, em segundos)" },
+    "fps": { "no": "320:300", "campo": "value", "_tipo": "PrimitiveInt «Frame Rate»" },
+    "seed": [ { "no": "320:277", "campo": "noise_seed", "_tipo": "RandomNoise (1ª passada; a 320:276 é a 2ª, fixa)" } ],
+    "melhorar_prompt": { "no": "320:328", "campo": "value", "padrao": false, "_tipo": "PrimitiveBoolean «Enable Prompt Enhance»" },
+    "saida": { "no": "75", "_tipo": "SaveVideo — sai com áudio do LTX (o FindFlow remove)" }
+  }
+}

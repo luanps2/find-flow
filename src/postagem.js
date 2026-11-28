@@ -4,6 +4,7 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { listarProdutosDoDia, videosProntos } from './status.js';
+import { pastaPostar, arquivoFinal } from './armazenamento.js';
 
 export const PASTA_POSTAR = '_PARA_POSTAR';
 
@@ -16,8 +17,9 @@ export function slugDoProduto(nomePasta) {
     .slice(0, 50) || 'produto';
 }
 
-export function gerarParaPostar(pastaDia) {
-  const destino = path.join(pastaDia, PASTA_POSTAR);
+export function gerarParaPostar(pastaDia, cfg = undefined) {
+  // no HD externo (armazenamento.final/<dia>/_PARA_POSTAR) quando ligado e conectado; senão no SSD
+  const destino = pastaPostar(pastaDia, cfg);
   mkdirSync(destino, { recursive: true });
   for (const n of readdirSync(destino)) {
     try {
@@ -33,9 +35,11 @@ export function gerarParaPostar(pastaDia) {
   for (const pastaProduto of listarProdutosDoDia(pastaDia)) {
     const slug = slugDoProduto(path.basename(pastaProduto));
     for (const v of videosProntos(pastaProduto)) {
+      const origem = arquivoFinal(pastaProduto, v);
+      if (!origem) continue; // está num HD desconectado
       n++;
       const nome = `${String(n).padStart(2, '0')}_${slug}_${v}.mp4`;
-      copyFileSync(path.join(pastaProduto, `final_${v}.mp4`), path.join(destino, nome));
+      copyFileSync(origem, path.join(destino, nome));
       const arqPost = path.join(pastaProduto, `post_${v}.txt`);
       const post = existsSync(arqPost) ? readFileSync(arqPost, 'utf8').trim() : '(sem post)';
       blocos.push(`========== ${nome} ==========\n${post}`);
@@ -51,7 +55,7 @@ export function gerarParaPostar(pastaDia) {
 /** Lê _PARA_POSTAR/indice.json (ou [] se ainda não existe). */
 export function lerIndicePostar(pastaDia) {
   try {
-    return JSON.parse(readFileSync(path.join(pastaDia, PASTA_POSTAR, 'indice.json'), 'utf8'));
+    return JSON.parse(readFileSync(path.join(pastaPostar(pastaDia), 'indice.json'), 'utf8'));
   } catch {
     return [];
   }

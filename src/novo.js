@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, mkdirSync, writeFileSync, renameSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RAIZ } from './config.js';
+import { RAIZ, pastaDoDia } from './config.js';
 import { dataLocal, criarLog } from './log.js';
 import { atualizarStatus, listarProdutosDoDia, atualizarResumoDia, contarMaterial } from './status.js';
 
@@ -48,7 +48,9 @@ function lerProdutoJson(pasta) {
 
 /**
  * Cria as pastas dos produtos no dia. Produtos já existentes no dia
- * (mesmo link ou mesmo nome) não são duplicados.
+ * (mesmo item da Shopee, mesmo link ou mesmo nome) não são duplicados.
+ * Cada item: { nome, preco, link_afiliado, observacoes, extras? } — "extras" vai
+ * junto para o produto.json (usado pela mineração).
  * Retorna { criados: [pasta], repetidos: [nome] }.
  */
 export function criarProdutos(lista, pastaDia) {
@@ -62,6 +64,7 @@ export function criarProdutos(lista, pastaDia) {
   const repetidos = [];
   for (const p of lista) {
     const dup = existentes.find((e) =>
+      (p.extras?.item_id && String(e.item_id ?? '') === String(p.extras.item_id)) ||
       (p.link_afiliado && e.link_afiliado === p.link_afiliado) ||
       String(e.nome ?? '').toLowerCase() === p.nome.toLowerCase());
     if (dup) {
@@ -76,6 +79,7 @@ export function criarProdutos(lista, pastaDia) {
       preco: p.preco,
       link_afiliado: p.link_afiliado,
       observacoes: p.observacoes,
+      ...(p.extras ?? {}), // dados da mineração (item_id, vendas, nota, comissão…)
       criado_em: new Date().toISOString(),
     };
     writeFileSync(path.join(pasta, 'produto.json'), JSON.stringify(produto, null, 2) + '\n', 'utf8');
@@ -113,7 +117,7 @@ async function main() {
     process.exit(1);
   }
 
-  const pastaDia = path.join(RAIZ, 'saida', dia);
+  const pastaDia = pastaDoDia(dia);
   const { criados, repetidos } = criarProdutos(produtos, pastaDia);
   for (const c of criados) log.info(`Criado: ${path.relative(RAIZ, c)}`);
   for (const r of repetidos) log.aviso(`Ignorado (repetido): ${r}`);

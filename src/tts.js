@@ -57,8 +57,28 @@ export async function gerarNarracao({ texto, voz, velocidade, mp3, srt, wavSilen
   }
   if (ultimoErro) throw new Error(`Falha na narração: ${ultimoErro.message}`);
 
-  const duracao = await duracaoMidia(mp3);
+  const total = await duracaoMidia(mp3);
+  // A voz termina com ~0,75 s de silêncio: em vídeos curtos isso deixa o ritmo lento.
+  // A duração informada passa a ser o fim da fala + uma cauda curta (a junção corta o resto).
+  const duracao = config.narracao?.cortar_silencio_final === false ? total : await fimDaFala(mp3, total, config.narracao?.cauda_seg ?? 0.12);
   let cues = existsSync(srt) ? lerSrt(readFileSync(srt, 'utf8')) : [];
   if (cues.length === 0) cues = [{ ini: 0, fim: duracao, texto: limpo }];
+  cues = cues.map((c) => ({ ...c, fim: Math.min(c.fim, duracao) }));
   return { audio: mp3, duracao, cues };
+}
+
+/** Fim da fala (início do silêncio final) + cauda, em segundos. */
+async function fimDaFala(arquivo, total, cauda) {
+  try {
+    const { stderr } = await executar('ffmpeg', ['-hide_banner', '-nostdin', '-i', arquivo, '-af', 'silencedetect=n=-45dB:d=0.15', '-f', 'null', '-']);
+    const inicios = [...stderr.matchAll(/silence_start: ([\d.]+)/g)].map((m) => Number(m[1]));
+    const fins = [...stderr.matchAll(/silence_end: ([\d.]+)/g)].map((m) => Number(m[1]));
+    const ultimoInicio = inicios.at(-1);
+    // silêncio final = começou e não terminou antes do fim do arquivo
+    const terminaEmSilencio = ultimoInicio != null && (fins.length < inicios.length || fins.at(-1) >= total - 0.05);
+    if (!terminaEmSilencio || ultimoInicio < 0.3) return total;
+    return Math.min(total, ultimoInicio + cauda);
+  } catch {
+    return total;
+  }
 }

@@ -1,7 +1,7 @@
 {
-  "name": "top-achados-esteira",
+  "name": "findflow",
   "version": "0.1.0",
-  "description": "Esteira de montagem automática de vídeos verticais de produtos (Shopee Vídeo / TikTok)",
+  "description": "FindFlow — produção automática de vídeos verticais de produtos de afiliado (Shopee Vídeo / TikTok)",
   "type": "module",
   "private": true,
   "engines": {
@@ -9,12 +9,15 @@
   },
   "scripts": {
     "painel": "node painel/servidor.js",
+    "produzir": "node src/produzir.js",
+    "minerar": "node src/minerar.js",
     "montar": "node src/montar.js",
     "novo": "node src/novo.js",
     "organizar": "node src/organizar.js",
     "validar": "node src/validar.js",
     "exemplo": "node src/exemplo/criar-exemplo.js",
-    "teste:painel": "node testes/e2e-painel.js"
+    "teste:painel": "node testes/e2e-painel.js",
+    "teste:producao": "node testes/e2e-producao.js"
   },
   "dependencies": {
     "express": "^5.3.0"

@@ -4,7 +4,7 @@
 //   node src/validar.js --dia AAAA-MM-DD
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { carregarConfig, RAIZ } from './config.js';
+import { carregarConfig, RAIZ, pastaDoDia, pastaSaida } from './config.js';
 import { validarRoteiro, estimarDuracao } from './roteiro.js';
 import { listarProdutosDoDia } from './status.js';
 import { dataLocal } from './log.js';
@@ -14,7 +14,7 @@ const cfg = carregarConfig();
 let pastas;
 if (args.includes('--dia') || args.length === 0) {
   const dia = args.includes('--dia') ? args[args.indexOf('--dia') + 1] : dataLocal();
-  pastas = listarProdutosDoDia(path.join(RAIZ, 'saida', dia));
+  pastas = listarProdutosDoDia(pastaDoDia(dia, cfg));
 } else {
   pastas = [path.resolve(args[0])];
 }

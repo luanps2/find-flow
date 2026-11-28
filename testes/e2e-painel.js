@@ -178,7 +178,10 @@ async function main() {
     // ---- abrir o painel no dia ----
     await nav.ir(`${BASE}/#hoje`);
     await nav.avaliar(`sessionStorage.setItem('dia', '${DIA}')`);
-    await nav.ir(`${BASE}/#hoje`);
+    // recarrega de verdade (trocar só o "#" da URL não relê o dia guardado)
+    await nav.cmd('Page.reload', { ignoreCache: true });
+    await espera(500);
+    await nav.esperar('document.readyState === "complete"');
     await nav.esperar('document.querySelector(".numero strong")', { nome: 'cards do dia' });
     // trocar o confirm() e a área de transferência por versões que registram (headless não tem clipboard)
     const preparar = `window.confirm = () => true; window.__copiado = [];
@@ -217,6 +220,8 @@ async function main() {
     if (!SEM_CLAUDE && !precisaClaude) console.log('  (o produto de teste já tem roteiro — pulando o Claude)');
     if (!SEM_CLAUDE && precisaClaude) {
       await nav.clicar('#btn-gerar');
+      // o log da rodada anterior (histórico) é limpo quando a nova começa: espera isso antes de esperar o fim
+      await nav.esperar('!/Terminou|terminou com erro/.test(document.querySelector("#log-claude")?.textContent ?? "")', { nome: 'Claude começar' });
       console.log('  … Claude gerando roteiros (pode levar alguns minutos)');
       await nav.esperar('document.querySelector("#log-claude")?.textContent.includes("Terminou") || document.querySelector("#log-claude")?.textContent.includes("terminou com erro")', { ms: 15 * 60 * 1000, nome: 'Claude terminar' });
       await espera(1500);

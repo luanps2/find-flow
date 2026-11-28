@@ -12,7 +12,9 @@ export function gerarPost({ produto, roteiro, arquivo }) {
   const partes = [];
   if (roteiro.legenda_post) partes.push(String(roteiro.legenda_post).trim());
   if (tags.length) partes.push(tags.join(' '));
-  if (produto.link_afiliado) partes.push(`🛒 Link: ${produto.link_afiliado}`);
+  // link próprio da versão (mineração com subIds) → dá para ver no relatório da Shopee qual versão vendeu
+  const link = produto.links_versao?.[roteiro.id] ?? produto.link_afiliado;
+  if (link) partes.push(`🛒 Link: ${link}`);
 
   writeFileSync(arquivo, partes.join('\n\n') + '\n', 'utf8');
 }

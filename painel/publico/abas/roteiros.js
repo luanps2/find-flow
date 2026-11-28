@@ -4,14 +4,15 @@ import { api, esc, avisar, $, $$, url } from '../app.js';
 const TIPOS = ['clipe', 'foto', 'modelo'];
 let alvoAtual = null;
 let selecionado = null; // pasta do produto aberto no editor
-let edicao = null; // { versoes: [...], formatoVersoes, sujo }
+let edicao = null; // { versoes: [...], storyboard: [...] | null, formatoVersoes, sujo }
 let versaoAtiva = 0;
 let logClaude = []; // linhas do Claude (persistem ao trocar de aba)
 let validarTimer = null;
 
 // ------------------------------------------------------------------ log do Claude
 function linhaLog(texto) {
-  const classe = /^✔/.test(texto) ? 'ok' : /^✘|erro/i.test(texto) ? 'ERRO' : /^→/.test(texto) ? 'ferramenta' : '';
+  // vermelho só para linhas de erro (não para um texto do Claude que apenas cita a palavra "erro")
+  const classe = /^✔/.test(texto) ? 'ok' : /^\s*(✘|erro\b)/i.test(texto) ? 'ERRO' : /^→/.test(texto) ? 'ferramenta' : '';
   return `<div class="${classe}">${esc(texto)}</div>`;
 }
 function desenharLogClaude() {
@@ -41,9 +42,14 @@ function paraEdicao(roteiro) {
   const formatoVersoes = Array.isArray(roteiro?.versoes);
   const base = { ...(roteiro ?? {}) };
   delete base.versoes;
+  delete base.storyboard;
   const lista = formatoVersoes ? roteiro.versoes : [roteiro ?? { cenas: [] }];
   return {
     formatoVersoes,
+    // formato storyboard: as 6 imagens do produto (cada cena aponta para uma pelo número)
+    storyboard: Array.isArray(roteiro?.storyboard) ? roteiro.storyboard.map((x) => ({ ...x })) : null,
+    // campos do produto usados nos prompts das imagens (em inglês)
+    raiz: { produto_en: roteiro?.produto_en ?? '', texto_logo: roteiro?.texto_logo ?? '' },
     sujo: false,
     versoes: lista.map((v, i) => ({
       ...v,
@@ -59,6 +65,10 @@ function paraEdicao(roteiro) {
 /** Monta o JSON para salvar: sempre no formato com "versoes" (o montar.js aceita os dois). */
 function paraSalvar() {
   return {
+    ...(edicao.storyboard ? {
+      ...Object.fromEntries(Object.entries(edicao.raiz ?? {}).filter(([, v]) => String(v).trim())),
+      storyboard: edicao.storyboard,
+    } : {}),
     versoes: edicao.versoes.map((v) => {
       const saida = { ...v };
       if (!saida.voz) delete saida.voz;
@@ -66,6 +76,7 @@ function paraSalvar() {
       saida.cenas = v.cenas.map((c) => {
         const cena = { ...c };
         for (const k of ['arquivo', 'inicio', 'duracao']) if (cena[k] === '' || cena[k] == null) delete cena[k];
+        if (cena.imagem != null) cena.imagem = Number(cena.imagem);
         return cena;
       });
       return saida;
@@ -104,7 +115,7 @@ function htmlEditor(produto, vozes) {
         ${v.cenas.map((c, i) => `
           <div class="cena" data-cena="${i}">
             <span class="n">${i + 1}</span>
-            <select data-c="tipo" aria-label="Tipo da cena ${i + 1}">${TIPOS.map((t) => `<option ${t === c.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select>
+            ${seletorCena(c, i)}
             <input class="texto-tela" data-c="texto_tela" value="${esc(c.texto_tela)}" placeholder="Texto na tela (até 4 palavras)" aria-label="Texto na tela ${i + 1}">
             <textarea class="narracao" data-c="narracao" rows="2" placeholder="Narração" aria-label="Narração ${i + 1}">${esc(c.narracao)}</textarea>
             <div class="acoes-cena">
@@ -115,8 +126,41 @@ function htmlEditor(produto, vozes) {
           </div>`).join('')}
       </div>
       <button class="btn fantasma pequeno" id="btn-nova-cena" style="margin-top:10px">+ cena</button>
+      ${htmlStoryboardEditor()}
       <div class="mensagens" id="mensagens"></div>
     </div>`;
+}
+
+/** Cena antiga: tipo (clipe/foto/modelo). Storyboard: número da imagem (1..6). */
+function seletorCena(c, i) {
+  if (edicao.storyboard && !c.tipo) {
+    return `<select data-c="imagem" aria-label="Imagem da cena ${i + 1}">${edicao.storyboard.map((sb, j) =>
+      `<option value="${j + 1}" ${Number(c.imagem) === j + 1 ? 'selected' : ''}>${j + 1} · ${esc(sb.papel || 'imagem')}</option>`).join('')}</select>`;
+  }
+  return `<select data-c="tipo" aria-label="Tipo da cena ${i + 1}">${TIPOS.map((t) => `<option ${t === c.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+}
+
+function htmlStoryboardEditor() {
+  if (!edicao.storyboard) return '';
+  return `
+    <details class="sb-editor">
+      <summary>Storyboard — descrição das ${edicao.storyboard.length} imagens (prompts)</summary>
+      <p class="fraco">Valem para TODAS as versões. Mudou um prompt de imagem já gerada? Use "Refazer" na aba Material.</p>
+      <div class="campos duas">
+        <label><span class="rotulo">Produto (em inglês, curto)</span><input data-raiz="produto_en" value="${esc(edicao.raiz?.produto_en ?? '')}" placeholder="black robot vacuum cleaner"></label>
+        <label><span class="rotulo">Texto do logo (se houver)</span><input data-raiz="texto_logo" value="${esc(edicao.raiz?.texto_logo ?? '')}"></label>
+      </div>
+      ${edicao.storyboard.map((sb, j) => `
+        <div class="sb-item">
+          <span class="n">${j + 1}</span>
+          <div class="campos">
+            <label><span class="rotulo">Imagem ${j + 1}${sb.papel ? ` (${esc(sb.papel)})` : ''}</span>
+              <textarea data-sb="${j}" data-k="prompt_imagem" rows="2">${esc(sb.prompt_imagem ?? '')}</textarea></label>
+            <label><span class="rotulo">Movimento, se virar clipe</span>
+              <input data-sb="${j}" data-k="prompt_movimento" value="${esc(sb.prompt_movimento ?? sb.prompt_video ?? '')}"></label>
+          </div>
+        </div>`).join('')}
+    </details>`;
 }
 
 function mostrarMensagens(r) {
@@ -158,6 +202,14 @@ function ligarEditor(produto, vozes, ctx) {
     v[el.dataset.campo] = el.value;
     marcarSujo();
   }));
+  $$('[data-raiz]', area).forEach((el) => el.addEventListener('input', () => {
+    edicao.raiz[el.dataset.raiz] = el.value;
+    marcarSujo();
+  }));
+  $$('[data-sb]', area).forEach((el) => el.addEventListener('input', () => {
+    edicao.storyboard[Number(el.dataset.sb)][el.dataset.k] = el.value;
+    marcarSujo();
+  }));
   $$('.cena', area).forEach((linha) => {
     const i = Number(linha.dataset.cena);
     $$('[data-c]', linha).forEach((el) => el.addEventListener('input', () => {
@@ -174,7 +226,7 @@ function ligarEditor(produto, vozes, ctx) {
     }));
   });
   $('#btn-nova-cena', area).addEventListener('click', () => {
-    v.cenas.push({ tipo: 'foto', texto_tela: '', narracao: '' });
+    v.cenas.push(edicao.storyboard ? { imagem: 1, texto_tela: '', narracao: '' } : { tipo: 'foto', texto_tela: '', narracao: '' });
     edicao.sujo = true;
     redesenhar();
   });

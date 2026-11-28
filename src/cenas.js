@@ -109,7 +109,8 @@ async function cenaClipe({ arquivo, quadros, duracao, saida, cfg, punch, inicio 
 export async function renderizarCena({ cena, indice, quadros, duracao, saida, cfg }) {
   const punch = indice > 0;
   if (cena.tipo === 'clipe') {
-    await cenaClipe({ arquivo: cena.caminho, quadros, duracao, saida, cfg, punch, inicio: Number(cena.inicio) || 0 });
+    // inicio_clipe = de onde começar o clipe (campo "inicio" do roteiro); NÃO é o início na linha do tempo
+    await cenaClipe({ arquivo: cena.caminho, quadros, duracao, saida, cfg, punch, inicio: Number(cena.inicio_clipe) || 0 });
   } else {
     await cenaImagem({ arquivo: cena.caminho, indice, quadros, saida, cfg, punch, gancho: !!cena.gancho });
   }

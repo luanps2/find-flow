@@ -48,11 +48,14 @@ export function contarMaterial(pastaProduto) {
     fotos: contar(path.join(pastaProduto, 'fotos'), EXT_IMAGEM),
     clipes: contar(path.join(pastaProduto, 'clipes'), EXT_VIDEO),
     modelo: contar(path.join(pastaProduto, 'modelo'), EXT_IMAGEM),
+    storyboard: existsSync(path.join(pastaProduto, 'storyboard'))
+      ? readdirSync(path.join(pastaProduto, 'storyboard')).filter((n) => /^cena\d+\.(png|jpe?g|webp)$/i.test(n)).length
+      : 0,
   };
 }
 
 export function temImagem(material) {
-  return material.fotos + material.modelo > 0;
+  return material.fotos + material.modelo + (material.storyboard ?? 0) > 0;
 }
 
 /**
@@ -82,13 +85,15 @@ export function listarProdutosDoDia(pastaDia) {
     .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
 }
 
-/** Versões já renderizadas: ["v1", "v2", ...] (pelos arquivos final_vN.mp4). */
+/**
+ * Versões já renderizadas: ["v1", "v2", ...] — pelos arquivos final_vN.mp4 no SSD
+ * ou pelos já entregues no HD externo (status.json → finais).
+ */
 export function videosProntos(pastaProduto) {
   if (!existsSync(pastaProduto)) return [];
-  return readdirSync(pastaProduto)
-    .map((n) => n.match(/^final_(v\d+)\.mp4$/i)?.[1])
-    .filter(Boolean)
-    .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+  const locais = readdirSync(pastaProduto).map((n) => n.match(/^final_(v\d+)\.mp4$/i)?.[1]).filter(Boolean);
+  const noHd = Object.keys(lerStatus(pastaProduto)?.finais ?? {});
+  return [...new Set([...locais, ...noHd])].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
 }
 
 /** Marca (ou desmarca) uma versão como postada: status.json → postados { v1: "data ISO" }. */

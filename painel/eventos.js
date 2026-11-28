@@ -2,7 +2,7 @@
 // Guarda as últimas linhas de cada canal para quem abrir/recarregar a página no meio de uma tarefa.
 
 const clientes = new Set();
-const historico = { log: [], claude: [] };
+const historico = { log: [], claude: [], producao: [] };
 const LIMITE = 400;
 
 export function conectarSSE(req, res) {
