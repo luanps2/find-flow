@@ -474,6 +474,7 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 | `npm run teste:producao [-- --dia D]` | teste automático da produção (Modo teste) no navegador — com o painel aberto |
 | `node src/produzir.js [--noite] [--auto] [--teste] [--estimar] [--dia D] [--qtd N] [--sim] [--continuar]` | produção automática do dia (`--noite` = abre o ComfyUI + hibernar/desligar se configurado) |
 | `node src/minerar.js [--listar] [--teste] [--dia D] [--quantidade N]` | só a mineração (`--listar` mostra a pontuação sem criar) |
+| `node src/calibracao.js [--quantidade 20] [--palavras "a,b"]` | amostra de produtos reais espalhados por itemId → `docs/calibracao-fase2.md` (para calibrar a mineração) |
 | `scripts\agendar.ps1 -Hora HH:MM [-Noite] [-Teste]` / `scripts\desagendar.ps1` | agenda / remove a produção diária no Windows |
 | `node src/novo.js [--dia D] [--arquivo X]` | produtos.txt → pastas dos produtos |
 | `node src/validar.js [--dia D \| <pasta>]` | confere roteiros (formato, preço, duração estimada) |
@@ -491,6 +492,7 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 | `clipes.js` | clipes das cenas no ComfyUI (LTX), sem áudio; falha → Ken Burns |
 | `armazenamento.js` | SSD → HD externo: entrega conferida, limpeza, pendentes (HD desconectado), arquivar dias antigos |
 | `disco.js`, `tempos.js` | espaço livre dos discos; tempos de cada job (`dados/tempos.json`) e estimativas |
+| `calibracao.js` | amostra de calibração da mineração (itemId, vendas, nota, tipo de loja, comissões) |
 | `minerar.js` | mineração: busca, pontuação, equilíbrio, histórico de 14 dias, foto e links (`buscarCandidatos`, `criarProdutosMinerados`) |
 | `shopee.js` | cliente da Shopee Affiliate API (assinatura SHA256, `productOfferV2`, `generateShortLink`) + produtos do Modo teste |
 | `configuracoes.js` | campos editáveis pela aba Configurações (validação + gravação no `config.json`) |
@@ -567,6 +569,12 @@ Este README é atualizado a cada etapa nova.
 ---
 
 ## Histórico de mudanças
+
+### 2026-11-28 — v2, Fase 2 (passo 1): calibração da mineração
+- Novo `node src/calibracao.js`: 20 produtos reais da Shopee espalhados por itemId, com vendas, nota, tipo de loja
+  (oficial / indicada / comum), comissão e comissão extra do vendedor → `docs/calibracao-fase2.md`, para conferir na
+  Shopee se o itemId indica anúncio novo. A pontuação "oportunidade" só é construída depois dessa conferência.
+- A API às vezes responde `System Error (10000)`: a calibração espera 1,5 s entre chamadas e pula a página que falhar.
 
 ### 2026-11-28 — v2, Fase 1: só o seu PC (remoções e Modo teste)
 - **Removido:** Google Flow (modo `flow_manual`, organizador de Downloads `src/organizar.js`, prompts para copiar

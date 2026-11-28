@@ -14,6 +14,13 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
   Renomeados: `video_ia.js` → `clipes.js`, `roteiro_simulado.js` → `roteiro_teste.js`, `simulado` → `modo_teste` / `--teste`.
   Estimativa em minutos. Modo teste não grava em `dados/minerados.json`. Testes: produção 21/21, painel (--sem-claude) 24/24.
 - [ ] **2. Mineração de oportunidades** (+ índice dos feeds + verificador opcional)
+  - [x] **2.1 Calibração** (2026-11-28): `src/calibracao.js` (`amostraCalibracao`, `tabelaCalibracao`; CLI `node src/calibracao.js`)
+    gerou `docs/calibracao-fase2.md` — 20 produtos de 345 lidos (6 palavras-chave × 2 páginas, relevância), espalhados
+    por itemId (4,6 bi → 58,2 bi), com vendas, nota, tipo de loja (`shopType`), comissão, comissão extra do vendedor e link.
+    Observações: a API devolve `System Error (10000)` de forma intermitente (5 de 12 páginas; a calibração pula e segue,
+    com 1,5 s entre chamadas); a busca por relevância traz muito anúncio de 0 vendas e títulos-lixo ("Beleza Beleza");
+    nenhuma loja oficial (Mall) caiu na amostra.
+  - [ ] **2.2 Aguardando o usuário conferir a amostra na Shopee** — só depois construir a pontuação "oportunidade".
 - [ ] **3. Storyboard premium**
 - [ ] **4. Vídeo premium + legenda do post**
 - [ ] **5. Interface nova (tela única)**
