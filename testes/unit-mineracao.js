@@ -134,3 +134,9 @@ test('potencial: Claude falhou → ranking sem a nota, com aviso', async () => {
   assert.equal(ranking[0].pontuacao, 80);
   assert.match(aviso, /fora/);
 });
+
+test('finalistas: no máximo N por loja', async () => {
+  const lista = [1, 2, 3, 4].map((i) => prod(i, { loja_id: 'A', preco: 100, comissao_rs: 30 - i })).concat([prod(9, { loja_id: 'B', preco: 100, comissao_rs: 1 })]);
+  const { finalistas } = await ranquear(lista, cfg, { usarClaude: false });
+  assert.deepEqual(finalistas.map((o) => o.item_id), ['1', '2', '9']);
+});

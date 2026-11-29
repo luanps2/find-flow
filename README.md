@@ -364,7 +364,7 @@ Sem `--sem-claude`, o teste do painel usa o Claude de verdade para escrever o ro
 | Busca por lojas (v2) | `mineracao.lojas`: `atualizar_dias` (7), `paginas_lista` (6), `intervalo_ms` (1500). Loja oficial (`shopType [1]`) é **obrigatória** (regra fixa) |
 | Catálogo e NOVOS (v2) | `mineracao.catalogo`: `por_rodada` (120 lojas, rodízio; medido: ~88 s por loja), `minutos` (180 por rodada), `max_paginas` (400), `novo_exige_id_maior` (true), `novo_max_dias` (14) |
 | Filtros de oportunidade (v2) | `mineracao.oportunidade`: `vendas_maximas` (10; 0 permitido), `comissao_minima_total_pct` (12), `nota_minima` (4,5; sem nota passa), `topo_pct` (10), `categorias_preferidas` / `categorias_bloqueadas` (ids `productCatIds`) |
-| Pontuação oportunidade (v2) | `mineracao.pontuacao_oportunidade`: `pesos` (comissão R$ 30 · extra do vendedor 20 · NOVO 15 · topo da loja 5 · vendas 10 · potencial 20), `comissao_rs_cheia` (30), `extra_pct_cheio` (30), `faixa_preco` (30–200, fora ×0,85), `categoria_preferida` (×1,1), `nota_loja` (< 4,5 ×0,9), `potencial` (`ativo`, `quantidade` 50) |
+| Pontuação oportunidade (v2) | `mineracao.pontuacao_oportunidade`: `pesos` (comissão R$ 30 · extra do vendedor 20 · NOVO 15 · topo da loja 5 · vendas 10 · potencial 20), `comissao_rs_cheia` (30), `extra_pct_cheio` (30), `faixa_preco` (30–200, fora ×0,85), `categoria_preferida` (×1,1), `nota_loja` (< 4,5 ×0,9), `potencial` (`ativo`, `quantidade` 50), `max_por_loja` (2 finalistas por loja) |
 | Pesos da pontuação | `mineracao.pontuacao` (`peso_comissao`, `peso_vendas`, `peso_nota`, `vendas_escala`: `"log"` ou `"linear"`) |
 | Não minerar (só os produtos que eu cadastrar) | `produzir.minerar: false` |
 | Versões por produto | `produzir.versoes` (1 a 3) |

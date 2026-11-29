@@ -19,7 +19,7 @@ const num = (v) => String(v).replace('.', ',');
 const cel = (t) => String(t ?? '').replace(/\|/g, '/');
 
 /** Documento em Markdown para o usuário conferir na Shopee. */
-export function tabelaCalibracao({ ranking, coleta, cfg, aviso = null, quantidade = 20, dia = dataLocal() }) {
+export function tabelaCalibracao({ ranking, finalistas = ranking, coleta, cfg, aviso = null, quantidade = 20, dia = dataLocal() }) {
   const c = cfg.mineracao.catalogo;
   const op = cfg.mineracao.oportunidade;
   const p = cfg.mineracao.pontuacao_oportunidade;
@@ -29,7 +29,7 @@ export function tabelaCalibracao({ ranking, coleta, cfg, aviso = null, quantidad
   const paginas = completas.map((l) => l.paginas);
   const media = (xs) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);
   const motivos = Object.entries(coleta.motivos).sort((a, b) => b[1] - a[1]).map(([m, n]) => `${m}: ${n}`).join(' · ') || 'nenhum';
-  const top = ranking.slice(0, quantidade);
+  const top = finalistas.slice(0, quantidade);
   return [
     '# Calibração da mineração (v2, Fase 2) — catálogo completo + pontuação',
     '',
@@ -52,7 +52,7 @@ export function tabelaCalibracao({ ranking, coleta, cfg, aviso = null, quantidad
     `Potencial (Claude, ${p.potencial.quantidade} melhores, média de 0–10): ${CRITERIO_POTENCIAL.join('; ')}.`,
     aviso ? `> ⚠ ${aviso}` : null,
     '',
-    `## Os ${top.length} melhores`,
+    `## Os ${top.length} melhores (no máximo ${p.max_por_loja} por loja)`,
     '',
     '| # | Pontos | Novidade | Produto | Loja | Motivo | Potencial (por quê) | Link | Sua conferência |',
     '|---|---|---|---|---|---|---|---|---|',
@@ -87,13 +87,13 @@ async function main() {
   if (valor('--minutos')) cfg.mineracao.catalogo.minutos = parseFloat(valor('--minutos'));
   const quantidade = parseInt(valor('--quantidade') ?? '20', 10);
   const coleta = await coletarOportunidades({ cfg, forcarLojas: args.includes('--atualizar-lojas'), soComBase: args.includes('--reler'), aoLinha: (t) => log.info(t) });
-  const { ranking, aviso } = await ranquear(coleta.aprovados, cfg, { usarClaude: !args.includes('--sem-claude'), aoLinha: (t) => log.info(t) });
+  const { ranking, finalistas, aviso } = await ranquear(coleta.aprovados, cfg, { usarClaude: !args.includes('--sem-claude'), aoLinha: (t) => log.info(t) });
   const arq = path.join(RAIZ, 'docs', 'calibracao-fase2.md');
-  writeFileSync(arq, tabelaCalibracao({ ranking, coleta, cfg, aviso, quantidade }), 'utf8');
+  writeFileSync(arq, tabelaCalibracao({ ranking, finalistas, coleta, cfg, aviso, quantidade }), 'utf8');
   console.log(`\n${coleta.rodada.lojas.length} lojas · ${coleta.lidos} lidos · ${coleta.rodada.novos} NOVOS · ${coleta.aprovados.length} aprovados · ${coleta.rodada.minutos} min`);
   console.log('Recusados:', JSON.stringify(coleta.motivos));
   console.log(`Ranking → ${path.relative(RAIZ, arq)}`);
-  for (const o of ranking.slice(0, quantidade)) console.log(`${String(o.pontuacao).padStart(3)} · ${o.item_id} · ${o.motivo} · ${o.nome.slice(0, 40)}`);
+  for (const o of finalistas.slice(0, quantidade)) console.log(`${String(o.pontuacao).padStart(3)} · ${o.item_id} · ${o.motivo} · ${o.nome.slice(0, 40)}`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

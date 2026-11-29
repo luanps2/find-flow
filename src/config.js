@@ -107,7 +107,8 @@ const PADRAO = {
       faixa_preco: { min: 30, max: 200, fora: 0.85 }, // fora da faixa: penalidade suave
       categoria_preferida: 1.1,
       nota_loja: { minima: 4.5, fator: 0.9 }, // nota da LOJA (o produto novo costuma não ter nota)
-      potencial: { ativo: true, quantidade: 50 }, // Claude dá 0–10 aos N melhores (1 chamada)
+      potencial: { ativo: true, quantidade: 50 }, // Claude dá 0–10 aos N melhores (1 chamada; até 3× max_por_loja de cada loja)
+      max_por_loja: 2, // finalistas: no máximo N produtos da mesma loja (o ranking não fica dominado por uma loja)
     },
   },
   // onde ficam os arquivos (o C: é um SSD pequeno; o J: é o HD externo grande)

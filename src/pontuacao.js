@@ -100,7 +100,7 @@ export async function ranquear(aprovados, cfg, { usarClaude = cfg.mineracao.pont
   let aviso = null;
   const n = cfg.mineracao.pontuacao_oportunidade.potencial.quantidade;
   if (usarClaude && pre.length) {
-    const topo = pre.slice(0, n);
+    const topo = variarLojas(pre, n, cfg.mineracao.pontuacao_oportunidade.max_por_loja * 3);
     aoLinha(`Pedindo ao Claude a nota de potencial de vídeo dos ${topo.length} melhores…`);
     try {
       const notas = lerRespostaPotencial(await perguntar({ cfg, pedido: pedidoPotencial(topo) }));
@@ -118,5 +118,19 @@ export async function ranquear(aprovados, cfg, { usarClaude = cfg.mineracao.pont
     }
   }
   const ranking = pre.sort((a, b) => b.pontuacao - a.pontuacao).map((o) => ({ ...o, motivo: motivoOportunidade(o) }));
-  return { ranking, aviso };
+  return { ranking, aviso, finalistas: variarLojas(ranking, ranking.length, cfg.mineracao.pontuacao_oportunidade.max_por_loja) };
+}
+
+/** Os `n` primeiros da lista (já ordenada) com no máximo `porLoja` produtos de cada loja. */
+export function variarLojas(lista, n, porLoja) {
+  const usados = {};
+  const out = [];
+  for (const o of lista) {
+    if (out.length >= n) break;
+    const k = o.loja_id ?? o.loja;
+    if ((usados[k] ?? 0) >= porLoja) continue;
+    usados[k] = (usados[k] ?? 0) + 1;
+    out.push(o);
+  }
+  return out;
 }
