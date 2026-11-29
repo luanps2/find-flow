@@ -73,8 +73,16 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
     "Novidades da loja" (abre a loja na Shopee ordenada por mais recentes, no navegador normal), campo "Adicionar por link".
   - [ ] **2.8 Extensão do Chrome** (`extensao/`, modo desenvolvedor, instruções no README): na página de produto da Shopee,
     botão "Adicionar ao FindFlow" envia só a URL clicada para o painel local; não navega sozinha nem lê outras páginas.
-- [ ] **3. Storyboard premium**
-- [ ] **4. Vídeo premium + legenda do post**
+- [ ] **3. Storyboard premium** (branch `v2-fase3-4`)
+  - [x] **3.1** papéis fixos (gancho, problema, detalhe, beneficio, prova, cta), `legenda_cena` (PT; contexto do LTX e
+    legenda da prancha, nunca na imagem), prancha numerada com legendas em até 3 linhas; CLAUDE.md, roteiro de teste e editor.
+  - [x] **3.2** 2 variações por cena + Claude juiz (`src/juiz.js`, 1 chamada por produto, critério escrito,
+    `storyboard/juiz.json`, motivo na aba Material); roteiro inválido → o Claude tenta de novo → "precisa de roteiro".
+  - [ ] **3.3** teste real na GPU (robô aspirador, dia 2030-01-10)
+- [ ] **4. Vídeo premium + legenda do post** (branch `v2-fase3-4`)
+  - [x] **4.1** abertura com texto forte + zoom punch (`cfg.gancho`), transição 0,1 s, 2 versões por produto, CTA "link na descrição".
+  - [x] **4.2** `post_vN.txt` em 2 linhas (`[emoji] Nome do anúncio [emoji] #tags #publi` + link), `src/post.js` com validação;
+    sai o `legenda_post` (decisão do usuário).
 - [ ] **5. Interface nova (tela única)**
 - [ ] **6. Testes finais e entrega**
 

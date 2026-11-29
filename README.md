@@ -113,10 +113,10 @@ depois do vídeo (ex.: o ComfyUI estava fechado e as imagens vieram depois), o v
 | Etapa | O que faz |
 |---|---|
 | **Minerar** | **Só lojas oficiais.** Usa os finalistas da mineração da noite (`dados/finalistas.json`, até 20 h); sem eles, faz uma rodada curta (30 min) antes. Os finalistas vêm do catálogo completo das lojas e do feed da Shopee (produtos **NOVOS**), com filtros (vendas ≤ 10, comissão ≥ 12%, nota ≥ 4,5 ou sem nota, categorias) e a **pontuação oportunidade** (0–100). **Produto já divulgado nunca se repete.** Baixa a foto e cria os produtos do dia; o link de afiliado é curto e tem **um por versão** (subId). **Sem a chave da Shopee**, entram só os produtos que você cadastrar (ou os de exemplo, no Modo teste). |
-| **Roteiros** | O Claude escreve o **storyboard** (6 imagens por produto, prompts em inglês) e 2–3 versões de roteiro que reordenam essas imagens (regras no `CLAUDE.md`: gancho, CTA sem preço, **12–15 s**). |
-| **Imagens** | **Primeiro todas as imagens de todos os produtos** (só o modelo de imagem carregado na GPU). Sempre com a **foto real do produto** como referência (`image_1`; um 2º close de logo/detalhe vai em `image_2`). Pessoas: adultas e genéricas. Salva `storyboard/cena1.png … cena6.png` (+ opções `cena1_v2.png…`) e a prancha `storyboard/prancha.jpg`. |
+| **Roteiros** | O Claude escreve o **storyboard premium** (6 cenas com papéis fixos: gancho, problema, detalhe, benefício, prova, CTA; prompts em inglês + `legenda_cena` em português) e **2 versões** com ganchos diferentes (regras no `CLAUDE.md`: CTA "link na descrição", sem preço, **12–15 s**). Roteiro com erro: o Claude tenta mais uma vez; se continuar, o produto fica "precisa de roteiro" e o lote segue. |
+| **Imagens** | **Primeiro todas as imagens de todos os produtos** (só o modelo de imagem na GPU), **2 variações por cena**, sempre com a **foto real do produto** como referência (`image_1`; um 2º close de logo/detalhe vai em `image_2`). Depois o **Claude é o juiz**: compara as 2 opções de cada cena com a foto real (mesmo formato e cores, logo legível, sem deformação, sem objetos/textos estranhos) e escolhe a melhor — **1 chamada por produto**; escolha e motivo em `storyboard/juiz.json` e na aba Material. Prancha `storyboard/prancha.jpg`: as 6 imagens numeradas com a legenda da cena embaixo. |
 | **Clipes** | **Depois**, todos os clipes (só o modelo de vídeo na GPU): cada cena animada vira `clipes/cenaN.mp4` (sem áudio). Cena sem clipe fica com zoom suave (Ken Burns). |
-| **Montar / Postar** | Narração, legendas, música, versões em paralelo → vídeos copiados para o **HD externo** (conferidos) e `_PARA_POSTAR` do dia. |
+| **Montar / Postar** | Narração, legenda karaokê, música com ducking; **abertura com texto forte e zoom punch**, cortes de 0,1 s, CTA "link na descrição" → vídeos no **HD externo** (conferidos) e `_PARA_POSTAR`. O `post_vN.txt` tem 2 linhas: `🤖 Nome do anúncio 🧹 #hashtag1 #hashtag2 #hashtag3 #publi` e o link de afiliado (validado: emojis, #publi no fim, sem preço). |
 
 **Fallback único:** se o ComfyUI estiver fechado (e não abrir sozinho) ou um job falhar 2 vezes, a cena usa
 a **foto do produto com Ken Burns** — o produto mostra o aviso e o lote **nunca trava**.
@@ -129,7 +129,7 @@ a **foto do produto com Ken Burns** — o produto mostra o aviso e o lote **nunc
   workflow, exporte o novo e atualize só o mapa.
 - Qualidade: imagens 768×1344 (padrão) ou 1024×1792 (alta); clipes 704×1216 (padrão) ou 512×896 (rápida), 25 fps,
   2–3 s cada (vídeos de 12–15 s ficam mais dinâmicos com 6 clipes curtos). **Cenas animadas:** todas ou só o gancho.
-- **Opções de imagem por cena** (1–3): com 2 ou 3, escolha a melhor clicando na miniatura (aba Material).
+- **Opções de imagem por cena** (1–3, padrão 2): o Claude escolhe a melhor sozinho; você pode trocar clicando na miniatura (aba Material).
 - O FindFlow apaga da pasta `output` do ComfyUI tudo o que já baixou, e avisa se o **C:** tiver menos de 30 GB livres.
 - No topo do painel: **"PC pronto · X GB livres"** (memória de vídeo) e o espaço livre do C: e do HD externo.
   Em Configurações → **Desempenho do PC**: tempo médio de cada imagem, clipe e montagem, e quantos produtos cabem numa noite.
@@ -200,10 +200,10 @@ do **PC (ComfyUI)**, do **espaço em disco**, da **montagem** e do **Claude**.
 | 0 | **Hoje → Produzir o dia** | Faz tudo sozinho (veja [Produção automática](#produção-automática-1-clique)). As abas abaixo servem para fazer cada etapa à mão ou revisar. |
 | ★ | **Minerar** | Busque na Shopee (ou nos exemplos do Modo teste): a tabela mostra pontos, vendas, nota e comissão. Os melhores já vêm marcados; ajuste e clique **Criar produtos** (baixa a foto e gera os links). |
 | 1 | **Novos produtos** | Preencha nome, preço (só registro), link e observações — ou cole várias linhas `nome \| preço \| link \| observações`. Clique **Criar produtos**. |
-| 2 | **Roteiros** | Clique **Gerar roteiros do dia**: o Claude escreve o roteiro (storyboard + 2–3 versões) de cada produto sem roteiro; o andamento aparece no log. Depois, clique num produto para **ver e editar** cada versão (cenas, voz, legenda, hashtags) e os prompts das 6 imagens, e **Salvar** — preço é bloqueado e a duração estimada aparece. |
+| 2 | **Roteiros** | Clique **Gerar roteiros do dia**: o Claude escreve o roteiro (storyboard + 2 versões) de cada produto sem roteiro; o andamento aparece no log. Depois, clique num produto para **ver e editar** cada versão (cenas, voz, emojis e hashtags do post) e os prompts e as legendas das 6 imagens, e **Salvar** — preço é bloqueado e a duração estimada aparece. |
 | 3 | **Material** | **Fotos do produto:** arraste para a área do card (ou clique para escolher); passe o mouse numa miniatura e clique ✕ para remover. **Storyboard:** as 6 imagens geradas, a prancha, as opções de cada cena e **Refazer** (gera de novo só aquela imagem). |
 | 4 | **Montagem** | Clique **Montar vídeos do dia**. Cada versão tem sua barra de progresso e o log mostra tudo ao vivo. Versões prontas são puladas. **Refazer** gera de novo um vídeo específico. Só roda uma montagem por vez (nem pelo painel, nem pelo terminal ao mesmo tempo). |
-| 5 | **Postar** | Os vídeos prontos, na ordem. Assista à prévia, **Copiar legenda** (texto + hashtags), **Copiar link**, **Baixar vídeo** e, depois de publicar, **Marcar como postado**. |
+| 5 | **Postar** | Os vídeos prontos, na ordem. Assista à prévia, **Copiar legenda** (emoji + nome + emoji + hashtags + #publi), **Copiar link**, **Baixar vídeo** e, depois de publicar, **Marcar como postado**. |
 | 6 | **Hoje** | Botão **Produzir o dia**, estimativa de tempo, etapas ao vivo, relatório e o resumo do dia: produtos, vídeos prontos, pendentes, com erro e postados, e o que falta em cada produto. |
 | 7 | **Histórico** | Vídeos feitos e postados por dia. Clique num dia para abri-lo. |
 | 8 | **Configurações** | Quantidade de produtos, palavras-chave, faixa de preço, filtros, versões, Modo teste, qualidade das imagens e dos clipes, pastas, modo noite, vozes e música — sem abrir arquivos. Mostra se as chaves da Shopee estão configuradas. |
@@ -400,7 +400,8 @@ em `assets\fontes\` e escreva o nome da família em `"fonte"`.
 | `edge-tts falhou` / `Falha na narração` | verifique a internet; teste `python -m edge_tts --version` |
 | `Não consegui substituir final_v1.mp4: ele está aberto…` | feche o vídeo no player e rode de novo |
 | `Não consegui limpar _PARA_POSTAR/...` | feche os vídeos da pasta `_PARA_POSTAR` e rode de novo |
-| `Roteiro inválido: ... contém valor` | tire o preço do `texto_tela`, da `narracao` e da `legenda_post` |
+| `Roteiro inválido: ... contém valor` | tire o preço do `texto_tela`, da `narracao`, da `legenda_cena` e do `post` |
+| `post: emoji genérico` | troque por 2 emojis ligados ao produto (robô aspirador → 🤖 🧹) na aba Roteiros |
 | `roteiro sem "storyboard" (o formato antigo…)` | roteiros antigos (cenas `clipe`/`foto`/`modelo`) não são mais aceitos: apague o `roteiro.json` e peça "gerar roteiros do dia" |
 | Produto em **aguardando — sem roteiro.json** | peça "gerar roteiros do dia" |
 | Produto em **aguardando — sem imagens** | coloque ao menos uma foto em `fotos\` (ou pela aba Material) |
@@ -455,19 +456,21 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
   "produto_en": "black robot vacuum cleaner with self-emptying base",
   "texto_logo": "idali Life",
   "storyboard": [
-    { "cena": 1, "papel": "gancho", "prompt_imagem": "(EN) the scene", "prompt_movimento": "(EN) one simple motion" },
-    "… 6 itens (o último é o CTA)"
+    { "cena": 1, "papel": "gancho", "prompt_imagem": "(EN) the scene", "prompt_movimento": "(EN) one simple motion",
+      "legenda_cena": "Robô aspirador idali Life saindo da base" },
+    "… 6 itens: gancho, problema, detalhe, beneficio, prova, cta"
   ],
   "versoes": [
     { "id": "v1", "voz": "pt-BR-FranciscaNeural",
       "cenas": [ { "imagem": 1, "texto_tela": "Até 4 palavras", "narracao": "Gancho." }, "… 6 cenas" ],
-      "legenda_post": "...", "hashtags": ["#achadinhos", "#shopee"] }
+      "post": { "emojis": ["🤖", "🧹"], "hashtags": ["#roboaspirador", "#limpeza", "#casa"] } }
   ]
 }
 ```
 - As **6 imagens são do produto** e valem para todas as versões; cada cena aponta para uma com `"imagem": N`.
 - A validação exige 6 imagens com `prompt_imagem`, `"imagem"` em toda cena, confere o preço também nos
-  prompts e avisa se a última cena não for o CTA. O formato antigo (cenas `tipo: clipe/foto/modelo`) é recusado.
+  prompts e na `legenda_cena`, avisa se faltar papel/`legenda_cena` ou se a última cena não tiver "link na descrição",
+  e confere o `post` (2 emojis do produto — nada de 🔥 ✨ genéricos —, 3 a 6 hashtags; o `#publi` entra sozinho). O formato antigo (cenas `tipo: clipe/foto/modelo`) é recusado.
 - Opcionais na cena: `duracao` (cena sem narração). Opcionais na versão: `voz`, `velocidade`, `musica`
   (nome de um arquivo de `assets/musicas`).
 - Vozes pt-BR: `pt-BR-FranciscaNeural`, `pt-BR-AntonioNeural`, `pt-BR-ThalitaMultilingualNeural`.
@@ -491,6 +494,7 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 | `node src/calibracao.js [--quantidade 20] [--lojas 60] [--minutos 180] [--sem-claude] [--reler] [--atualizar-lojas]` | rodada real (catálogo completo em rodízio → NOVOS → filtros → pontuação) e os 20 melhores → `docs/calibracao-fase2.md` |
 | `node src/noite.js [--agora] [--teste]` | agenda noturna: mineração (feed + releitura) e depois a produção, com o PC acordado; relatório em `relatorio_noite.txt` |
 | `node --test testes/unit-mineracao.js` | testes unitários da mineração v2 (catálogo, NOVOS, rodízio, filtros, pontuação) — sem API |
+| `node --test testes/unit-video.js` | testes unitários do storyboard premium, do juiz e do post — sem GPU |
 | `scripts\agendar.ps1 -Hora HH:MM [-Noite] [-Teste]` / `scripts\desagendar.ps1` | agenda / remove a produção diária no Windows |
 | `node src/novo.js [--dia D] [--arquivo X]` | produtos.txt → pastas dos produtos |
 | `node src/validar.js [--dia D \| <pasta>]` | confere roteiros (formato, preço, duração estimada) |
@@ -511,6 +515,8 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 | `calibracao.js` | calibração da mineração: rodada real + ranking (`tabelaCalibracao`) |
 | `lojas.js` | lojas oficiais (`shopOfferV2`, `shopType [1]` fixo, cache semanal em `dados/lojas_oficiais.json`) |
 | `catalogo.js` | catálogo completo por loja (`dados/catalogo/<shopId>.json`): base, NOVOS com data ("NOVO há X dias"), rodízio com limite de lojas/minutos |
+| `juiz.js` | juiz das variações: o Claude compara as opções de cada cena com a foto real e escolhe (`storyboard/juiz.json`) |
+| `post.js` | post em 2 linhas (emojis do produto, nome do anúncio limpo, hashtags, #publi, link) e a validação |
 | `feeds.js` | feeds oficiais (`listItemFeeds`/`getItemFeedData`): nomes das categorias (`dados/categorias.json`) e NOVOS do DELTA (só lojas da lista, itemId acima da base) |
 | `noite.js` | agenda noturna: janelas, PC acordado (`SetThreadExecutionState`), mineração → produção, relatório da noite |
 | `agenda.js` | registra/remove a tarefa no Agendador do Windows e lê o estado (painel) |
@@ -592,6 +598,15 @@ Este README é atualizado a cada etapa nova.
 ---
 
 ## Histórico de mudanças
+
+### 2026-11-29 — v2, Fases 3 e 4: storyboard premium, juiz e post novo
+- Storyboard com **papéis fixos** (gancho, problema, detalhe, benefício, prova, CTA) e `legenda_cena` em português
+  (contexto do clipe e legenda na prancha; nunca desenhada na imagem). Prancha com as 6 imagens numeradas e legendas.
+- **2 variações por cena** e o **Claude como juiz** (1 chamada por produto, critério escrito, escolha e motivo na aba
+  Material). Roteiro com erro: o Claude tenta mais uma vez; senão o produto fica "precisa de roteiro" e o lote segue.
+- Vídeo: abertura com texto forte e **zoom punch**, transição de 0,1 s, **2 versões** por produto, CTA "link na descrição".
+- **Post em 2 linhas**: `[emoji] Nome do anúncio [emoji] #hashtags #publi` + link; validação automática.
+  Sai o `legenda_post`. Editor de roteiro com emojis, hashtags e legenda de cada cena.
 
 ### 2026-11-29 — v2, Fase 2 (passo 2.6): feed da Shopee e agenda noturna
 - **Feed DELTA** como fonte extra de NOVOS: só itens NEW de lojas oficiais da lista e com itemId acima da base
