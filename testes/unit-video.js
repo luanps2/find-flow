@@ -65,7 +65,8 @@ test('prancha: legenda em até 3 linhas; prompt do clipe leva a legenda como con
   assert.equal(l.length, 3);
   assert.ok(l.every((x) => x.length <= 26));
   const p = montarPromptMovimento({ prompt_movimento: 'slow push-in', prompt_imagem: 'robot on floor', legenda_cena: 'Robô "idali" na sala' }, { produto_en: 'robot vacuum' });
-  assert.match(p, /Context \(Portuguese, do not write it on screen\): "Robô 'idali' na sala"/);
+  assert.match(p, /About this shot \(for understanding only, never shown as text\): Robô idali na sala\./);
+  assert.ok(!p.includes('"'), 'a legenda não pode ir entre aspas (o LTX tenta escrever)');
   assert.match(p, /no text/);
 });
 
@@ -111,4 +112,9 @@ test('juiz: lê a resposta, aplica a escolha (vira cenaN.png) e grava o motivo',
   } finally {
     rmSync(pasta, { recursive: true, force: true });
   }
+});
+
+test('post: a marca mantém a grafia do logo', () => {
+  const l = linhaTitulo({ nome: 'ROBÔ ASPIRADOR IDALI LIFE COM BASE', emojis: ['🤖', '🧹'], hashtags: ['#a', '#b', '#c'], marca: 'idali Life' });
+  assert.equal(l, '🤖 Robô Aspirador idali Life com Base 🧹 #a #b #c #publi');
 });

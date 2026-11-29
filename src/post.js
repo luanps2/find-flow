@@ -92,9 +92,13 @@ export function validarPostRoteiro(post, cfg) {
 }
 
 /** Linha 1 do post: "🤖 Nome do anúncio 🧹 #tag1 #tag2 #tag3 #publi". */
-export function linhaTitulo({ nome, emojis = [], hashtags = [] }) {
+export function linhaTitulo({ nome, emojis = [], hashtags = [], marca = '' }) {
   const [e1, e2] = emojis;
-  return [e1, limparTitulo(nome), e2, ...hashtags, '#publi'].filter(Boolean).join(' ');
+  let titulo = limparTitulo(nome);
+  // a marca mantém a grafia do logo ("idali Life", não "Idali Life")
+  const m = String(marca ?? '').trim();
+  if (m) titulo = titulo.replace(new RegExp(m.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), m);
+  return [e1, titulo, e2, ...hashtags, '#publi'].filter(Boolean).join(' ');
 }
 
 /**
@@ -126,7 +130,7 @@ export function validarTextoPost(texto, cfg) {
 export function gerarPost({ produto, roteiro, arquivo }) {
   const post = roteiro.post ?? { emojis: [], hashtags: roteiro.hashtags ?? [] };
   const link = produto.links_versao?.[roteiro.id] ?? produto.link_afiliado ?? '';
-  const texto = `${linhaTitulo({ nome: produto.nome, emojis: post.emojis ?? [], hashtags: hashtagsDoPost(post).slice(0, 6) })}\n${link}\n`;
+  const texto = `${linhaTitulo({ nome: produto.nome, emojis: post.emojis ?? [], hashtags: hashtagsDoPost(post).slice(0, 6), marca: roteiro.texto_logo })}\n${link}\n`;
   writeFileSync(arquivo, texto, 'utf8');
   return texto;
 }

@@ -42,7 +42,8 @@ export function montarPromptMovimento(item, roteiro = {}) {
   return [
     `${movimento.replace(/\.?$/, '.')}`,
     cena ? `Scene: ${cena.replace(/\.?$/, '.')}` : null,
-    contexto ? `Context (Portuguese, do not write it on screen): "${contexto.replace(/"/g, "'")}".` : null,
+    // sem aspas: com a frase entre aspas o LTX tentou ESCREVER a legenda na tela (teste real de 2026-11-29)
+    contexto ? `About this shot (for understanding only, never shown as text): ${contexto.replace(/["“”]/g, '').replace(/\.?$/, '.')}` : null,
     `Realistic smartphone footage of the ${produto}; it keeps exactly the same shape, colors and logo the whole time.`,
     'Natural, smooth, continuous motion. No cuts, no text, no captions, nobody talking to the camera.',
   ].filter(Boolean).join(' ');

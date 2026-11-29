@@ -41,6 +41,7 @@
     "fps": { "no": "320:300", "campo": "value", "_tipo": "PrimitiveInt «Frame Rate»" },
     "seed": [ { "no": "320:277", "campo": "noise_seed", "_tipo": "RandomNoise (1ª passada; a 320:276 é a 2ª, fixa)" } ],
     "melhorar_prompt": { "no": "320:328", "campo": "value", "padrao": false, "_tipo": "PrimitiveBoolean «Enable Prompt Enhance»" },
+    "negativo": { "no": "320:313", "campo": "text", "acrescentar": "text, captions, subtitles, letters, words, writing, typography, watermark", "_tipo": "CLIPTextEncode (prompt negativo) — o FindFlow acrescenta isto ao texto do workflow" },
     "saida": { "no": "75", "_tipo": "SaveVideo — sai com áudio do LTX (o FindFlow remove)" }
   }
 }

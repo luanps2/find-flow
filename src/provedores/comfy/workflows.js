@@ -87,6 +87,13 @@ export function workflowVideo({ imagem, prompt, largura, altura, duracao, fps, s
   definir(wf, def.duracao_seg, Math.max(1, Math.round(duracao)));
   definir(wf, def.fps, fps);
   if (def.melhorar_prompt) definir(wf, def.melhorar_prompt, def.melhorar_prompt.padrao ?? false);
+  // prompt negativo: acrescenta "sem texto" ao que o workflow já tem (o LTX às vezes escreve legendas na tela)
+  if (def.negativo?.no && wf[def.negativo.no]) {
+    const campo = def.negativo.campo ?? 'text';
+    const atual = String(wf[def.negativo.no].inputs?.[campo] ?? '');
+    const extra = def.negativo.acrescentar ?? '';
+    if (extra && !atual.includes(extra)) wf[def.negativo.no].inputs[campo] = atual ? `${atual}, ${extra}` : extra;
+  }
   definir(wf, def.seed, seed);
   return { workflow: wf, seed, no_saida: def.saida?.no };
 }
