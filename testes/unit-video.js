@@ -75,7 +75,7 @@ test('prancha: legenda em até 3 linhas; prompt do clipe leva a legenda como con
 import { mkdtempSync, mkdirSync, writeFileSync as gravar, existsSync, readFileSync, statSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { julgarProduto, lerRespostaJuiz, cenasParaJulgar, jaJulgado } from '../src/juiz.js';
+import { julgarProduto, lerRespostaJuiz, cenasParaJulgar, jaJulgado, esquecerJuiz } from '../src/juiz.js';
 import { desenharCenaTeste, desenharFotoTeste } from '../src/imagens.js';
 
 test('juiz: lê a resposta, aplica a escolha (vira cenaN.png) e grava o motivo', async () => {
@@ -106,8 +106,12 @@ test('juiz: lê a resposta, aplica a escolha (vira cenaN.png) e grava o motivo',
     assert.equal(j.cenas[1].motivo, 'cores iguais à foto');
     assert.ok(jaJulgado(pasta));
     assert.ok(existsSync(path.join(pasta, 'storyboard', 'prancha.jpg')));
-    // juiz falhou → fica a variação 1, com o erro registrado
-    const r2 = await julgarProduto({ pasta, cfg, perguntar: async () => { throw new Error('sem cota'); } });
+    // cenas já resolvidas não são julgadas de novo (ex.: a cena-mestre, julgada antes das outras)
+    const r1 = await julgarProduto({ pasta, cfg, perguntar: async () => { throw new Error('não deveria perguntar'); } });
+    assert.deepEqual(r1, { julgadas: 0, trocadas: 0, erro: null });
+    // imagem refeita → a escolha é esquecida; juiz falhou → fica a variação 1, com o erro registrado
+    esquecerJuiz(pasta, 2);
+    const r2 = await julgarProduto({ pasta, cfg, somente: [2], perguntar: async () => { throw new Error('sem cota'); } });
     assert.equal(r2.erro, 'sem cota');
     assert.equal(r2.trocadas, 0);
   } finally {
