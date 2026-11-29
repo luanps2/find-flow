@@ -23,6 +23,8 @@ import { espacoDisco } from '../src/disco.js';
 import { mediasDeTempo, estimarNoite } from '../src/tempos.js';
 import { lerConfiguracoes, salvarConfiguracoes } from '../src/configuracoes.js';
 import { aplicarAgenda, estadoAgenda } from '../src/agenda.js';
+import { listarBiblioteca, salvarNaBiblioteca, atualizarBiblioteca, removerDaBiblioteca, estilosMusica, musicaDoProduto, nomeSeguro as nomeSeguroMusica } from '../src/musica.js';
+import { referenciaFolha } from '../src/modelos.js';
 import { ultimasNoites } from '../src/noite.js';
 import { emitir, limparHistorico } from './eventos.js';
 
@@ -434,6 +436,7 @@ export function criarApi() {
           legenda,
           link: link || produto.link_afiliado || '',
           postado_em: status.postados?.[item.versao] ?? null,
+          capa: existsSync(path.join(pastaPostar(pastaDia), item.arquivo.replace(/\.mp4$/, '_capa.jpg'))) ? item.arquivo.replace(/\.mp4$/, '_capa.jpg') : null,
         };
       }),
     };
@@ -443,7 +446,7 @@ export function criarApi() {
     const pastaDia = validarDia(req.params.dia);
     const nome = nomeSeguro(req.params.arquivo);
     const arq = path.join(pastaPostar(pastaDia), nome);
-    if (nome !== req.params.arquivo || !nome.endsWith('.mp4') || !existsSync(arq)) throw new ErroHttp(404, 'Vídeo não encontrado');
+    if (nome !== req.params.arquivo || !/(\.mp4|_capa\.jpg)$/.test(nome) || !existsSync(arq)) throw new ErroHttp(404, 'Vídeo não encontrado');
     if (req.query.baixar) res.download(arq, nome);
     else res.sendFile(arq);
   }));
@@ -615,6 +618,66 @@ export function criarApi() {
   }));
 
   // ---------- configurações ----------
+  // ---------------- música de fundo (Etapa R, 5.7) ----------------
+  // biblioteca "Minhas músicas" (assets/musicas + nome e estilo)
+  api.get('/musicas', rota(() => ({ musicas: listarBiblioteca(carregarConfig()), estilos: estilosMusica() })));
+  api.post('/musicas', express.raw({ type: () => true, limit: '200mb' }), rota((req) => {
+    if (!req.body?.length) throw new ErroHttp(400, 'Arquivo vazio');
+    const item = salvarNaBiblioteca(carregarConfig(), {
+      nomeArquivo: String(req.query.arquivo ?? ''), conteudo: req.body,
+      nome: String(req.query.nome ?? ''), estilo: String(req.query.estilo ?? '') || null,
+    });
+    log.info(`Música adicionada: ${item.arquivo} (${item.estilo ?? 'sem estilo'})`);
+    return { ok: true, musica: item };
+  }));
+  api.put('/musicas/:arquivo', rota((req) => {
+    const arquivo = nomeSeguroMusica(req.params.arquivo);
+    if (!listarBiblioteca(carregarConfig()).some((m) => m.arquivo === arquivo)) throw new ErroHttp(404, 'Música não encontrada');
+    const estilo = req.body?.estilo || null;
+    if (estilo && !estilosMusica().some((e) => e.id === estilo)) throw new ErroHttp(400, 'Estilo desconhecido');
+    const nome = String(req.body?.nome ?? '').trim().slice(0, 80);
+    atualizarBiblioteca(carregarConfig(), arquivo, { estilo, ...(nome ? { nome } : {}) });
+    return { ok: true };
+  }));
+  api.delete('/musicas/:arquivo', rota((req) => {
+    removerDaBiblioteca(carregarConfig(), nomeSeguroMusica(req.params.arquivo));
+    return { ok: true };
+  }));
+  api.get('/musicas/:arquivo', rota((req, res) => {
+    const arquivo = nomeSeguroMusica(req.params.arquivo);
+    const arq = path.join(carregarConfig().musica.pasta, arquivo);
+    if (!listarBiblioteca(carregarConfig()).some((m) => m.arquivo === arquivo) || !existsSync(arq)) throw new ErroHttp(404, 'Música não encontrada');
+    res.sendFile(arq);
+  }));
+  // música de um produto (card): { modo: nenhuma|gerar|minhas|padrao, arquivo?, estilo? } em produto.json
+  api.get('/produto/:dia/:pasta/musica', rota((req) => {
+    const p = pastaDoProduto(req.params.dia, req.params.pasta);
+    const produto = lerJsonSeguro(path.join(p, 'produto.json')) ?? {};
+    return { escolha: produto.musica ?? null, efetiva: musicaDoProduto(produto, carregarConfig()) };
+  }));
+  api.put('/produto/:dia/:pasta/musica', rota((req) => {
+    const p = pastaDoProduto(req.params.dia, req.params.pasta);
+    const arq = path.join(p, 'produto.json');
+    const produto = lerJsonSeguro(arq) ?? {};
+    const { modo, arquivo = null, estilo = null } = req.body ?? {};
+    if (modo === 'padrao' || !modo) delete produto.musica;
+    else {
+      if (!['nenhuma', 'gerar', 'minhas'].includes(modo)) throw new ErroHttp(400, 'Opção de música inválida');
+      if (estilo && !estilosMusica().some((e) => e.id === estilo)) throw new ErroHttp(400, 'Estilo desconhecido');
+      produto.musica = { modo, ...(arquivo ? { arquivo: nomeSeguroMusica(arquivo) } : {}), ...(estilo ? { estilo } : {}) };
+    }
+    writeFileSync(arq, `${JSON.stringify(produto, null, 2)}\n`, 'utf8');
+    avisarMudanca(req.params.dia);
+    return { ok: true, efetiva: musicaDoProduto(produto, carregarConfig()) };
+  }));
+  // miniatura da folha de modelo (sem o painel de texto)
+  api.get('/folha/:nome', rota(async (req, res) => {
+    const nome = String(req.params.nome).replace(/[^\w-]/g, '');
+    const arq = await referenciaFolha(carregarConfig(), nome);
+    if (!arq) throw new ErroHttp(404, 'Folha não encontrada');
+    res.sendFile(arq);
+  }));
+
   api.get('/configuracoes', rota(() => lerConfiguracoes()));
 
   api.put('/configuracoes', rota((req) => {

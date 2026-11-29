@@ -8,7 +8,7 @@ import { statusChaves } from './env.js';
 import { validarAgenda } from './agenda.js';
 import { categoriasGuardadas } from './feeds.js';
 
-const VOZES = ['pt-BR-FranciscaNeural', 'pt-BR-AntonioNeural', 'pt-BR-ThalitaMultilingualNeural'];
+import { listarBiblioteca, estilosMusica } from './musica.js';
 
 /** Campos editáveis: caminho no config, tipo, limites e textos da tela. */
 export const CAMPOS = [
@@ -40,8 +40,9 @@ export const CAMPOS = [
   // ---- imagens e vídeo ----
   { grupo: 'Imagens e vídeo', caminho: 'comfy.video.cenas_animadas', inteira: true, tipo: 'opcao', opcoes: ['todas', 'gancho'], rotulo: 'Cenas animadas',
     rotulos: { todas: 'Todas as 6 cenas', gancho: 'Só o gancho (cena 1)' } },
-  { grupo: 'Imagens e vídeo', caminho: 'comfy.imagem.qualidade', tipo: 'opcao', opcoes: ['padrao', 'alta'], rotulo: 'Qualidade das imagens',
-    rotulos: { padrao: 'Padrão (768×1344)', alta: 'Alta (1024×1792, mais lenta)' } },
+  { grupo: 'Imagens e vídeo', caminho: 'comfy.imagem.qualidade', tipo: 'opcao', opcoes: ['padrao', 'rapida'], rotulo: 'Qualidade das imagens',
+    rotulos: { padrao: 'Padrão (1024×1792)', rapida: 'Rápida (768×1344)' } },
+  { grupo: 'Imagens e vídeo', caminho: 'comfy.video.juiz.ativo', tipo: 'bool', rotulo: 'Claude confere os clipes', ajuda: 'Olha 3 quadros de cada clipe. Clipe com defeito é refeito (até 2 vezes); depois a cena usa a imagem.' },
   { grupo: 'Imagens e vídeo', caminho: 'comfy.video.qualidade', tipo: 'opcao', opcoes: ['padrao', 'rapida'], rotulo: 'Qualidade dos clipes',
     rotulos: { padrao: 'Padrão (704×1216)', rapida: 'Rápida (512×896)' } },
   { grupo: 'Imagens e vídeo', caminho: 'comfy.video.duracao_seg', tipo: 'int', min: 2, max: 6, rotulo: 'Duração de cada clipe (s)', ajuda: 'Clipes curtos (2–3 s) deixam o vídeo mais dinâmico.' },
@@ -60,10 +61,15 @@ export const CAMPOS = [
     rotulos: { nada: 'Deixar o PC ligado', hibernar: 'Hibernar o PC', desligar: 'Desligar o PC' } },
   { grupo: 'Modo noite', caminho: 'noite.horas', tipo: 'int', min: 1, max: 14, rotulo: 'Horas disponíveis à noite', ajuda: 'Usado para estimar quantos produtos cabem.' },
   // ---- vozes e música ----
-  { grupo: 'Vozes e música', caminho: 'vozes_variacao', tipo: 'lista', sugestoes: VOZES, rotulo: 'Vozes das versões (v1, v2, v3)', ajuda: 'Separadas por vírgula, na ordem das versões.' },
-  { grupo: 'Vozes e música', caminho: 'voz_padrao', inteira: true, tipo: 'opcao', opcoes: VOZES, rotulo: 'Voz padrão' },
-  { grupo: 'Vozes e música', caminho: 'musica.ativa', tipo: 'bool', rotulo: 'Música de fundo' },
-  { grupo: 'Vozes e música', caminho: 'musica.volume', tipo: 'num', min: 0, max: 1, passo: 0.01, rotulo: 'Volume da música (0 a 1)' },
+  { grupo: 'Vozes e música', caminho: 'voz.motor', inteira: true, tipo: 'opcao', opcoes: ['edge', 'qwen', 'kokoro'], rotulo: 'Voz da narração',
+    rotulos: { edge: 'Microsoft (online)', qwen: 'Qwen3-TTS no PC (voz fixa por modelo)', kokoro: 'Kokoro no PC (rápida)' },
+    ajuda: 'Com pessoa no vídeo, a voz combina com a modelo e é sempre a mesma. Se a voz do PC falhar, usa a Microsoft.' },
+  { grupo: 'Vozes e música', caminho: 'musica.modo', inteira: true, tipo: 'opcao', opcoes: ['nenhuma', 'gerar', 'minhas'], rotulo: 'Música de fundo',
+    rotulos: { nenhuma: 'Sem música (só voz e efeitos)', gerar: 'Gerar trilha no PC (no estilo do produto)', minhas: 'Minhas músicas (sorteia pelo estilo)' },
+    ajuda: 'Vale para todos os produtos; dá para mudar por produto na aba Material.' },
+  { grupo: 'Vozes e música', caminho: 'musica.volume', tipo: 'num', min: 0, max: 1, passo: 0.01, rotulo: 'Volume da música (0 a 1)', ajuda: 'A música sempre abaixa sob a voz.' },
+  { grupo: 'Vozes e música', caminho: 'edicao.efeitos', tipo: 'bool', rotulo: 'Efeitos sonoros', ajuda: 'Whoosh no gancho, pop no benefício e caixa registradora no final.' },
+  { grupo: 'Vozes e música', caminho: 'edicao.revisao.claude', tipo: 'bool', rotulo: 'Claude revisa o vídeo pronto', ajuda: 'Confere títulos, emojis e a área do card; corrige e exporta de novo quando dá.' },
 ];
 
 const pegar = (obj, caminho) => caminho.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
@@ -140,15 +146,12 @@ function listaCategorias() {
 /** Campos com o valor atual (já com os padrões) + status das chaves + músicas. */
 export function lerConfiguracoes() {
   const cfg = carregarConfig();
-  let musicas = [];
-  if (existsSync(cfg.musica.pasta)) {
-    musicas = readdirSync(cfg.musica.pasta).filter((n) => /\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(n)).sort();
-  }
   return {
     campos: CAMPOS.map((c) => ({ ...c, valor: pegar(cfg, c.caminho) })),
     categorias: listaCategorias(),
     chaves: statusChaves(),
-    musicas,
+    musicas: listarBiblioteca(cfg), // "Minhas músicas": [{ arquivo, nome, estilo }]
+    estilos_musica: estilosMusica(),
     pasta_musicas: path.relative(path.dirname(ARQ_CONFIG), cfg.musica.pasta) || cfg.musica.pasta,
   };
 }

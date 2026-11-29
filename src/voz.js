@@ -49,9 +49,13 @@ export function escolherVoz(roteiro, indiceVersao, cfg) {
   const fem = genero !== 'homem';
   const edge = fem ? (cfg.voz?.edge?.feminina ?? 'pt-BR-FranciscaNeural') : (cfg.voz?.edge?.masculina ?? 'pt-BR-AntonioNeural');
   const kokoro = fem ? (cfg.voz?.kokoro?.feminina ?? 'pf_dora') : (cfg.voz?.kokoro?.masculina ?? 'pm_alex');
-  const rotulo = motor === 'qwen' ? `Qwen3-TTS · ${perfil}` : motor === 'kokoro' ? `Kokoro · ${kokoro}` : `edge-tts · ${edge}`;
+  const rotulo = motor === 'qwen' ? `Voz própria · ${perfil}` : motor === 'kokoro' ? `Kokoro · ${nomeKokoro(kokoro)}` : `Microsoft · ${nomeEdge(edge)}`;
   return { motor, perfil, genero, edge, kokoro, folha: folha?.nome ?? null, rotulo };
 }
+
+/** "pt-BR-FranciscaNeural" → "Francisca"; "pf_dora" → "Dora" (nomes curtos para a tela). */
+export const nomeEdge = (v) => String(v).replace(/^pt-BR-/, '').replace(/(Multilingual)?Neural$/, '');
+export const nomeKokoro = (v) => { const n = String(v).split('_').pop(); return n.charAt(0).toUpperCase() + n.slice(1); };
 
 /** Descrição da voz de um perfil (modelos.json → voz_en; perfis padrão no código). */
 function descricaoVoz(cfg, perfil) {
@@ -139,7 +143,7 @@ export async function narrarVersoes({ roteiro, itens, cfg, log }) {
       reserva = e.escolha.motor !== 'edge';
       await narrarEdge({ texto: e.texto || '...', voz: e.escolha.edge, saida: e.saida, cfg });
     }
-    const usada = reserva ? { ...e.escolha, motor: 'edge', rotulo: `edge-tts · ${e.escolha.edge} (reserva)` } : e.escolha;
+    const usada = reserva ? { ...e.escolha, motor: 'edge', rotulo: `Microsoft · ${nomeEdge(e.escolha.edge)} (reserva)` } : e.escolha;
     out[e.versao.id] = { wav: e.saida, escolha: usada, reserva };
   }
   return out;

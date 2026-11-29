@@ -251,7 +251,7 @@ async function main() {
     await nav.clicar('#btn-salvar');
     await nav.esperar('document.querySelector("#mensagens .e")', { nome: 'erro de preço' });
     ok('Editor bloqueia preço no roteiro', (await nav.avaliar('document.querySelector("#mensagens").textContent')).includes('valor'));
-    await nav.preencher('.cena:last-child [data-c=texto_tela]', textoOriginal || 'Link na descrição');
+    await nav.preencher('.cena:last-child [data-c=texto_tela]', textoOriginal || 'PEGA O SEU NO CARRINHO');
     await nav.clicar('#btn-salvar');
     await nav.esperar('[...document.querySelectorAll(".toast")].some(t => t.textContent.includes("Roteiro salvo"))', { nome: 'roteiro salvo' });
     ok('Editor salva o roteiro', true);

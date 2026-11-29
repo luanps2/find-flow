@@ -15,17 +15,20 @@ export async function render(alvo, ctx) {
     <div class="grade videos">
       ${videos.map((v, i) => {
         const src = `/api/postar/${url(ctx.dia, v.arquivo)}`;
+        const capa = v.capa ? `/api/postar/${url(ctx.dia, v.capa)}` : null;
         return `
         <div class="cartao cartao-video ${v.postado_em ? 'postado' : ''}" data-i="${i}">
-          <video src="${src}#t=1" controls preload="metadata" playsinline></video>
+          <video src="${src}${capa ? '' : '#t=1'}" ${capa ? `poster="${capa}"` : ''} controls preload="metadata" playsinline></video>
           <div class="corpo">
             <strong class="mono" style="font-size:.85rem">${esc(v.arquivo)}</strong>
             <span class="fraco" style="font-size:.85rem">${esc(v.nome)}</span>
             <div class="legenda">${esc(v.legenda)}</div>
+            <p class="lembrete-postar" role="note">⚠ Ative o rótulo de conteúdo gerado por IA e marque o produto ao postar</p>
             <div class="grupo-btn">
               <button class="btn secundario pequeno" data-acao="legenda">Copiar legenda</button>
               <button class="btn secundario pequeno" data-acao="link" ${v.link ? '' : 'disabled'}>Copiar link</button>
               <a class="btn secundario pequeno" href="${src}?baixar=1" download="${esc(v.arquivo)}">Baixar vídeo</a>
+              ${capa ? `<a class="btn fantasma pequeno" href="${capa}?baixar=1" download="${esc(v.capa)}">Baixar capa</a>` : ''}
             </div>
             ${v.postado_em
               ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">

@@ -45,8 +45,12 @@ function htmlStoryboard(ctx, p, sb) {
               ? `<img src="/api/arquivo/${url(ctx.dia, p.pasta, 'storyboard', c.imagem)}?v=${versao}" alt="Cena ${c.n}" loading="lazy">`
               : '<div class="sem-imagem">ainda não gerada</div>'}
             ${c.clipe ? '<span class="selo-clipe" title="Esta cena está animada">animada</span>' : ''}
+            ${c.mestre ? '<span class="selo-mestre" title="Define o ambiente: é gerada primeiro e serve de referência para as outras cenas">cena-mestre</span>' : ''}
             <figcaption><b>${c.n}</b> ${esc(c.legenda_cena || c.texto_tela || c.papel)}</figcaption>
             ${c.juiz ? `<details class="juiz"><summary>Escolha do Claude</summary><small>Opção ${c.juiz.variacao}: ${esc(c.juiz.motivo)}</small></details>` : ''}
+            ${c.juiz_video ? `<small class="juiz-video ${c.juiz_video.ok ? '' : 'reprovado'}">${c.juiz_video.ok
+              ? `✔ Clipe aprovado${c.juiz_video.rodada > 1 ? ' (refeito)' : ''}`
+              : c.juiz_video.final === 'imagem' ? `Clipe reprovado 2× (${esc(c.juiz_video.problema)}) — usa a imagem` : `Clipe reprovado: ${esc(c.juiz_video.problema)}`}</small>` : ''}
             ${c.variacoes?.length ? `
               <div class="variacoes" role="group" aria-label="Outras opções da cena ${c.n}">
                 ${c.variacoes.map((v) => `
@@ -60,12 +64,54 @@ function htmlStoryboard(ctx, p, sb) {
     </div>`;
 }
 
-function htmlCartao(ctx, p, m, sb) {
+const FORMATOS = { pessoa: 'Pessoa usando', ugc_pov: 'Primeira pessoa (UGC)', produto: 'Só o produto' };
+const MODOS_MUSICA = { padrao: 'Igual às configurações', nenhuma: 'Sem música', gerar: 'Gerar trilha no PC', minhas: 'Minhas músicas' };
+
+/** Formato do vídeo + motivo, folha de modelo usada, duração e voz (decisão do roteiro). */
+function htmlDecisao(d) {
+  if (!d?.formato) return '';
+  const vozes = [...new Set(d.vozes.map((v) => v.voz).filter(Boolean))];
+  return `
+    <div class="decisao" aria-label="Decisão do vídeo">
+      <span class="chip forte" title="${esc(d.formato_motivo)}">🎬 ${esc(FORMATOS[d.formato] ?? d.formato)}</span>
+      ${d.folha
+        ? `<span class="chip" title="${esc(d.perfil)}"><img class="folha-mini" src="/api/folha/${encodeURIComponent(d.folha)}" alt="Folha da modelo ${esc(d.folha)}" loading="lazy"> ${esc(d.folha)}</span>`
+        : d.formato !== 'produto' ? '<span class="chip" title="Nenhuma folha de modelo combinou com o público">sem folha de modelo</span>' : ''}
+      ${d.duracao_seg ? `<span class="chip" title="${esc(d.duracao_motivo)}">⏱ ${d.duracao_seg} s</span>` : ''}
+      ${vozes.length ? `<span class="chip">🎙 ${esc(vozes.join(' · '))}</span>` : ''}
+    </div>
+    ${d.formato_motivo ? `<p class="fraco" style="margin:0 0 12px;font-size:.85rem">${esc(d.formato_motivo)}</p>` : ''}`;
+}
+
+/** Música de fundo deste produto (sobrepõe a das configurações). */
+function htmlMusica(mu, biblioteca) {
+  if (!mu) return '';
+  const modo = mu.escolha?.modo ?? 'padrao';
+  return `
+    <div class="musica-produto" data-musica>
+      <label>Música de fundo
+        <select data-mus="modo">
+          ${Object.entries(MODOS_MUSICA).map(([k, v]) => `<option value="${k}" ${k === modo ? 'selected' : ''}>${esc(v)}${k === 'padrao' ? ` (${esc(MODOS_MUSICA[mu.efetiva.modo])})` : ''}</option>`).join('')}
+        </select></label>
+      <select data-mus="estilo" aria-label="Estilo da música" ${['gerar', 'minhas'].includes(modo) ? '' : 'hidden'}>
+        <option value="">Estilo do produto</option>
+        ${biblioteca.estilos.map((e) => `<option value="${e.id}" ${mu.escolha?.estilo === e.id ? 'selected' : ''}>${esc(e.nome)}</option>`).join('')}
+      </select>
+      <select data-mus="arquivo" aria-label="Música da biblioteca" ${modo === 'minhas' ? '' : 'hidden'}>
+        <option value="">Sortear pelo estilo</option>
+        ${biblioteca.musicas.map((m) => `<option value="${esc(m.arquivo)}" ${mu.escolha?.arquivo === m.arquivo ? 'selected' : ''}>${esc(m.nome)}</option>`).join('')}
+      </select>
+    </div>`;
+}
+
+function htmlCartao(ctx, p, m, sb, mu = null, biblioteca = { musicas: [], estilos: [] }) {
   return `
     <h3>
       <span class="mono fraco">${esc(p.numero)}</span> ${esc(p.nome)}
       <span class="etapa ${classeEtapa(p.rotulo)}" style="margin-left:auto">${esc(p.rotulo)}</span>
     </h3>
+    ${htmlDecisao(sb?.decisao)}
+    ${htmlMusica(mu, biblioteca)}
     <div class="zonas">
       ${ZONAS.map((z) => `
         <div class="zona" data-zona="${z.sub}">
@@ -101,19 +147,46 @@ async function enviar(ctx, pasta, sub, arquivos, cartao) {
   }
 }
 
+let biblioteca = { musicas: [], estilos: [] }; // "Minhas músicas" (carregada uma vez por renderização)
+
 async function carregarDados(ctx, pasta) {
   return Promise.all([
     api(`produto/${url(ctx.dia, pasta)}/material`),
     api(`produto/${url(ctx.dia, pasta)}/storyboard`).catch(() => null),
+    api(`produto/${url(ctx.dia, pasta)}/musica`).catch(() => null),
   ]);
 }
 
+function montarCartao(ctx, p, [m, sb, mu], cartao) {
+  cartao.innerHTML = htmlCartao(ctx, p, m, sb, mu, biblioteca);
+  ligarCartao(ctx, p, m, cartao);
+  ligarMusica(ctx, p, cartao);
+}
+
 async function atualizarCartao(ctx, pasta, cartao) {
-  const [d, [m, sb]] = await Promise.all([api(`dia/${ctx.dia}`), carregarDados(ctx, pasta)]);
+  const [d, dados] = await Promise.all([api(`dia/${ctx.dia}`), carregarDados(ctx, pasta)]);
   const p = d.produtos.find((x) => x.pasta === pasta);
   if (!p) return;
-  cartao.innerHTML = htmlCartao(ctx, p, m, sb);
-  ligarCartao(ctx, p, m, cartao);
+  montarCartao(ctx, p, dados, cartao);
+}
+
+/** Troca da música do produto: grava na hora (vale para a próxima montagem). */
+function ligarMusica(ctx, p, cartao) {
+  const caixa = $('[data-musica]', cartao);
+  if (!caixa) return;
+  const sel = (k) => $(`[data-mus="${k}"]`, caixa);
+  const gravar = async () => {
+    const modo = sel('modo').value;
+    sel('estilo').hidden = !['gerar', 'minhas'].includes(modo);
+    sel('arquivo').hidden = modo !== 'minhas';
+    try {
+      await api(`produto/${url(ctx.dia, p.pasta)}/musica`, { metodo: 'PUT', corpo: { modo, estilo: sel('estilo').value || null, arquivo: modo === 'minhas' ? sel('arquivo').value || null : null } });
+      avisar('Música do produto salva — vale na próxima montagem', 'ok');
+    } catch (e) {
+      avisar(e.message, 'erro');
+    }
+  };
+  for (const k of ['modo', 'estilo', 'arquivo']) sel(k).addEventListener('change', gravar);
 }
 
 function ligarCartao(ctx, p, m, cartao) {
@@ -180,12 +253,11 @@ export async function render(alvo, ctx) {
       : `<div id="cartoes">${d.produtos.map((p) => `<div class="cartao cartao-material" data-pasta="${esc(p.pasta)}"><span class="fraco">Carregando ${esc(p.nome)}…</span></div>`).join('')}</div>`}
   `;
 
+  biblioteca = await api('musicas').catch(() => ({ musicas: [], estilos: [] }));
   // carrega os cartões em paralelo
   await Promise.all(d.produtos.map(async (p) => {
     const cartao = $(`.cartao-material[data-pasta="${CSS.escape(p.pasta)}"]`, alvo);
-    const [m, sb] = await carregarDados(ctx, p.pasta);
-    cartao.innerHTML = htmlCartao(ctx, p, m, sb);
-    ligarCartao(ctx, p, m, cartao);
+    montarCartao(ctx, p, await carregarDados(ctx, p.pasta), cartao);
   }));
 }
 

@@ -349,8 +349,23 @@ export function estadoStoryboard(pasta) {
   const rotulos = rotulosPorImagem(roteiro);
   const st = lerJson(path.join(pasta, 'status.json')) ?? {};
   const juiz = lerJson(path.join(pasta, PASTA, 'juiz.json'));
+  const juizVideo = lerJson(path.join(pasta, 'clipes', 'juiz_video.json'));
+  const mestre = cenaMestre(roteiro);
   return {
     existe: true,
+    // decisão criativa do roteiro (formato do vídeo, pessoa, folha de modelo, duração, voz usada)
+    decisao: {
+      formato: roteiro.formato ?? null,
+      formato_motivo: roteiro.formato_motivo ?? '',
+      publico: roteiro.publico ?? '',
+      perfil: roteiro.perfil_pt ?? '',
+      folha: roteiro.formato !== 'produto' ? roteiro.folha ?? null : null,
+      duracao_seg: roteiro.duracao_seg ?? null,
+      duracao_motivo: roteiro.duracao_motivo ?? '',
+      nicho: roteiro.nicho ?? null,
+      cena_mestre: mestre,
+      vozes: (roteiro.versoes ?? []).map((v, i) => ({ id: v.id ?? `v${i + 1}`, voz: v.voz_usada ?? null })),
+    },
     // entregue: vídeos já no HD externo e imagens removidas do SSD (fica a prancha)
     entregue: !!st.entregue,
     prancha: existsSync(path.join(pasta, ARQ_PRANCHA)) ? ARQ_PRANCHA : existsSync(path.join(pasta, ARQ_PRANCHA_ANTIGA)) ? ARQ_PRANCHA_ANTIGA : null,
@@ -365,6 +380,8 @@ export function estadoStoryboard(pasta) {
         texto_tela: rotulos[n] ?? '',
         legenda_cena: item.legenda_cena ?? '',
         juiz: juiz?.cenas?.[n] ? { variacao: juiz.cenas[n].variacao, motivo: juiz.cenas[n].motivo } : null,
+        juiz_video: juizVideo?.cenas?.[n] ? { ok: juizVideo.cenas[n].ok, problema: juizVideo.cenas[n].problema, final: juizVideo.cenas[n].final, rodada: juizVideo.cenas[n].rodada } : null,
+        mestre: n === mestre,
         imagem: img ? path.basename(img) : null,
         variacoes: variacoesCena(pasta, n),
         clipe: clipe ? path.basename(clipe) : null,
