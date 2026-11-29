@@ -87,6 +87,29 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
   - [x] **4.1** abertura com texto forte + zoom punch (`cfg.gancho`), transição 0,1 s, 2 versões por produto, CTA "link na descrição".
   - [x] **4.2** `post_vN.txt` em 2 linhas (`[emoji] Nome do anúncio [emoji] #tags #publi` + link), `src/post.js` com validação;
     sai o `legenda_post` (decisão do usuário).
+- [ ] **R. Realismo ultra e edição profissional** (plano aprovado em 2026-11-29, passos numerados 5.0–5.9 na
+  conversa; branch `v2-fase5`, worktree `C:\FindFlow\app-fase5`; não mexe na mineração nem na tarefa agendada).
+  Referências do usuário em `docs/referencias/` (story.md, editor-video-vendas.md, shopee.md).
+  Decisões do usuário: música **desligada por padrão**, com 3 opções no painel (Sem música | Gerar trilha no ComfyUI
+  com ACE-Step 1.5 (MIT) | Minhas músicas, biblioteca com nome e estilo); 2º produto de teste vem do catálogo salvo
+  (loja oficial, moda ou beleza, busca só dele na API); folhas extras descritas por mim e conferidas pelo usuário;
+  juiz de vídeo com até 2 rodadas; **voz realista** (5.8) com teste comparativo edge-tts × Qwen3-TTS × Kokoro antes
+  de trocar o padrão.
+  - [x] **5.0** skills `findflow-storyboard` (adaptação do /story para Qwen + LTX + voz local; texto técnico só na
+    legenda_cena/prancha) e `findflow-edicao` (adaptação do /edit para a montagem automática); CLAUDE.md aponta para elas;
+    CTA para o carrinho (memória atualizada).
+  - [ ] **5.3** roteiro: formato/público/perfil/folha, 12 s ou 15 s exatos, cena-mestre, estado do produto, títulos ≠ falas,
+    emoji do título, narração sem 1ª pessoa, CTA para o carrinho, problema antes da solução nas versões.
+  - [ ] **5.1** folhas de modelo (`C:\FindFlow\modelos` + `modelos.json`), folha como image_2, formato e folha no card.
+  - [ ] **5.2** cena-mestre como referência (image_3), realismo nos prompts, imagens 1024x1792 (rápida 768x1344), juiz de vídeo.
+  - [ ] **5.4** edição findflow-edicao (títulos PNG com emoji, legendas Fredoka, botão de compra, cortes secos, efeitos,
+    cor por nicho, master −14 LUFS, exportação CRF 18 slow, capa).
+  - [ ] **5.5** revisão automática (técnica + folha de contato revisada pelo Claude, 1 chamada por produto).
+  - [ ] **5.6** lembrete "rótulo de IA + marcar o produto" no card de Prontos para postar.
+  - [ ] **5.7** música de fundo (3 opções, por produto e no config).
+  - [ ] **5.8** voz realista (comparativo → escolha do usuário; vozes fixas por folha; narração numa passada;
+    tempos por faster-whisper; edge-tts de reserva).
+  - [ ] **5.9** testes reais: robô aspirador do zero + 1 produto de moda/beleza com pessoa.
 - [ ] **5. Interface nova (tela única)**
 - [ ] **6. Testes finais e entrega**
 
