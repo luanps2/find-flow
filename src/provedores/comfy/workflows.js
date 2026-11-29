@@ -97,3 +97,18 @@ export function workflowVideo({ imagem, prompt, largura, altura, duracao, fps, s
   definir(wf, def.seed, seed);
   return { workflow: wf, seed, no_saida: def.saida?.no };
 }
+
+/** Workflow de MÚSICA (ACE-Step 1.5): trilha instrumental no estilo pedido, na duração do vídeo. */
+export function workflowMusica({ tags, bpm, tom = 'C major', duracao, seed = novaSeed() }) {
+  const mapa = carregarMapa();
+  const def = mapa.musica;
+  if (!def) throw new Error('mapa.json sem o workflow de música');
+  const wf = base(def);
+  definir(wf, def.tags, tags);
+  definir(wf, def.letra, def.letra?.valor ?? '[Instrumental]');
+  definir(wf, def.bpm, bpm);
+  definir(wf, def.tom, tom);
+  definir(wf, def.duracao_seg, Math.round(duracao * 10) / 10);
+  definir(wf, def.seed, seed);
+  return { workflow: wf, seed, no_saida: def.saida?.no };
+}

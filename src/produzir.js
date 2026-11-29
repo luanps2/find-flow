@@ -36,6 +36,7 @@ import { mediasDeTempo } from './tempos.js';
 import { entregarPendentes, arquivarDiasAntigos } from './armazenamento.js';
 import { gerarParaPostar } from './postagem.js';
 import { executarMontagem } from './montagem.js';
+import { atualizarDesconto } from './desconto.js';
 
 const log = criarLog('produzir');
 const trava = criarTrava('producao');
@@ -343,6 +344,14 @@ export async function produzirDia({
 
     // ---------------- 5) montar + 6) postar ----------------
     etapa('montar', 'rodando');
+    // desconto real (texto do botão de compra): só o priceDiscountRate de cada produto, na API (não é mineração)
+    for (const p of ativos.filter((x) => !ehTeste(x))) {
+      try {
+        await atualizarDesconto(p);
+      } catch (e) {
+        log.aviso(`${path.basename(p)}: desconto não consultado (${e.message.split(/\r?\n/)[0]}) — botão "COMPRE AQUI"`);
+      }
+    }
     try {
       const montagem = await executarMontagem({ cfg, pastaDia, origem: 'produção', aoProgresso });
       const vs = montagem.resultados.flatMap((r) => r.versoes);

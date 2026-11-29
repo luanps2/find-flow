@@ -16,9 +16,9 @@
     "audio_bitrate": "192k"
   },
   "transicao": {
-    "tipo": "xfade",
-    "duracao_seg": 0.2,
-    "efeito_xfade": "fade",
+    "tipo": "corte",
+    "duracao_seg": 0,
+    "efeito_xfade": "smoothleft",
     "zoom_punch_intensidade": 0.12
   },
   "zona_segura_inferior_pct": 15,
@@ -81,16 +81,17 @@
     "max_caracteres_bloco": 18
   },
   "musica": {
-    "ativa": true,
+    "ativa": false,
     "pasta": "assets/musicas",
     "volume": 0.15,
-    "fade_saida_seg": 1.5,
+    "fade_saida_seg": 0.8,
     "ducking": {
       "limiar": 0.02,
       "razao": 10,
       "ataque_ms": 20,
       "liberacao_ms": 450
-    }
+    },
+    "modo": "nenhuma"
   },
   "bloqueio_valores": {
     "ativo": true,

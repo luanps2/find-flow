@@ -15,7 +15,25 @@ const PADRAO = {
   duracao_minima_cena_seg: 1.5,
   duracao_cena_sem_narracao_seg: 2.5,
   video: { largura: 1080, altura: 1920, fps: 30, preset: 'veryfast', crf: 20, maxrate: '6M', bufsize: '12M', audio_bitrate: '192k' },
-  transicao: { tipo: 'xfade', duracao_seg: 0.1, efeito_xfade: 'fade', zoom_punch_intensidade: 0.12 }, // 0 = corte seco
+  // (montagem antiga; a edição nova usa "edicao.transicoes": cortes secos e transição só entre blocos)
+  transicao: { tipo: 'corte', duracao_seg: 0, efeito_xfade: 'smoothleft', zoom_punch_intensidade: 0.12 },
+  // edição no padrão da skill findflow-edicao (títulos com emoji, legendas Fredoka, botão de compra, efeitos, master)
+  edicao: {
+    transicoes: { ativo: true, entrada: 'smoothleft', cta: 'fadewhite', duracao_seg: 0.2 }, // só entre blocos; nunca dissolve
+    efeitos: true, // whoosh no gancho, pop no benefício, caixa no CTA
+    exportacao: { preset: 'slow', crf: 18, maxrate: '14M', bufsize: '28M', audio_bitrate: '256k' },
+    revisao: { ativo: true, claude: true, refazer: 1 }, // folha de contato revisada pelo Claude (1 chamada por produto)
+  },
+  // voz da narração (passo 5.8): "edge" (edge-tts) | "qwen" (Qwen3-TTS local, voz fixa por perfil) | "kokoro"
+  voz: {
+    motor: 'edge',
+    python: 'C:/FindFlow/ia-venv/Scripts/python.exe', // ambiente com qwen-tts, kokoro-onnx e faster-whisper
+    modelos: 'C:/FindFlow/ia-modelos',
+    pasta_vozes: 'assets/vozes', // vozes fixas por perfil (criadas uma vez com o VoiceDesign)
+    whisper: true, // tempos das palavras pelo faster-whisper (sem ele: divisão proporcional)
+    edge: { feminina: 'pt-BR-FranciscaNeural', masculina: 'pt-BR-AntonioNeural' },
+    kokoro: { feminina: 'pf_dora', masculina: 'pm_alex', velocidade: 1.0 },
+  },
   // abertura do vídeo (cena 1, com clipe ou foto): texto forte + zoom punch nos 2 primeiros segundos
   gancho: { texto_forte: true, zoom_punch: true, punch_intensidade: 0.15, punch_duracao_seg: 0.7 },
   zona_segura_inferior_pct: 15,
@@ -37,8 +55,9 @@ const PADRAO = {
     sombra: 3, margem_inferior: 420, margem_lateral: 80, palavras_por_bloco: 3, max_caracteres_bloco: 18,
     caixa: true, cor_caixa: '#000000', opacidade_caixa: 0.5, espaco_caixa: 16,
   },
+  // música de fundo: "nenhuma" (padrão) | "gerar" (ACE-Step no ComfyUI) | "minhas" (biblioteca em assets/musicas)
   musica: {
-    ativa: true, pasta: 'assets/musicas', volume: 0.15, fade_saida_seg: 1.5,
+    modo: 'nenhuma', ativa: false, pasta: 'assets/musicas', volume: 0.15, fade_saida_seg: 0.8,
     ducking: { limiar: 0.02, razao: 10, ataque_ms: 20, liberacao_ms: 450 },
   },
   bloqueio_valores: {
@@ -133,6 +152,7 @@ const PADRAO = {
     mover_finais: true, // copia os vídeos prontos para o "final" e limpa o SSD
     arquivar_automatico: true, // ao iniciar uma produção, arquiva os dias antigos
     arquivar_apos_dias: 7,
+    modelos: 'C:/FindFlow/modelos', // folhas de modelo (character sheets) + modelos.json
   },
   // agenda noturna (src/noite.js): mineração e produção em sequência, sem disputar a GPU
   agenda: {
@@ -163,8 +183,8 @@ const PADRAO = {
     limpar_saidas: true, // apaga do ComfyUI (output/ e input/findflow/) o que já foi baixado
     espaco_minimo_gb: 30, // aviso quando o C: tiver menos que isso livre
     imagem: {
-      qualidade: 'padrao', // padrao | alta
-      resolucoes: { padrao: [768, 1344], alta: [1024, 1792] },
+      qualidade: 'padrao', // padrao (1024x1792) | rapida (768x1344)
+      resolucoes: { padrao: [1024, 1792], rapida: [768, 1344], alta: [1024, 1792] },
       variacoes_por_cena: 2, // o juiz (Claude) escolhe a melhor
       max_referencias: 2, // foto principal (image_1) + um close de logo/detalhe (image_2)
     },
@@ -174,6 +194,8 @@ const PADRAO = {
       fps: 25,
       duracao_seg: 3,
       cenas_animadas: 'todas', // todas | gancho
+      // juiz de vídeo: o Claude confere 3 quadros de cada clipe (1 chamada por rodada); reprovado → outro seed
+      juiz: { ativo: true, rodadas: 2, timeout_seg: 600 },
     },
   },
 };

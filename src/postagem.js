@@ -40,6 +40,11 @@ export function gerarParaPostar(pastaDia, cfg = undefined) {
       n++;
       const nome = `${String(n).padStart(2, '0')}_${slug}_${v}.mp4`;
       copyFileSync(origem, path.join(destino, nome));
+      // capa da versão (quadro do gancho + título), ao lado do vídeo — para escolher a capa no app
+      for (const pasta of [path.dirname(origem), pastaProduto]) {
+        const capa = path.join(pasta, `capa_${v}.jpg`);
+        if (existsSync(capa)) { copyFileSync(capa, path.join(destino, nome.replace(/\.mp4$/, '_capa.jpg'))); break; }
+      }
       const arqPost = path.join(pastaProduto, `post_${v}.txt`);
       const post = existsSync(arqPost) ? readFileSync(arqPost, 'utf8').trim() : '(sem post)';
       blocos.push(`========== ${nome} ==========\n${post}`);

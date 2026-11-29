@@ -2,7 +2,7 @@
 // número exato de quadros (para a soma das cenas bater com a narração).
 //  - clipe: corta / congela o último quadro até a duração
 //  - foto (imagem do storyboard ou foto do produto): Ken Burns (zoompan) com fundo desfocado
-import { ffmpeg } from './exec.js';
+import { ffmpeg, duracaoMidia } from './exec.js';
 
 /** Fundo desfocado (cover) + imagem inteira por cima (contain), em LxA. */
 function filtroComposicao(L, A, cfg) {
@@ -75,7 +75,7 @@ function filtroZoomPunch(cfg, aplicar, abertura = false) {
   return `,scale=w='trunc(${L}*${f}/2)*2':h='trunc(${A}*${f}/2)*2':eval=frame,crop=${L}:${A}`;
 }
 
-async function cenaImagem({ arquivo, indice, quadros, saida, cfg, punch, gancho }) {
+async function cenaImagem({ arquivo, indice, quadros, saida, cfg, punch, gancho, look = '' }) {
   const { largura: L, altura: A, fps } = cfg.video;
   // Trabalha em 2x a resolução final para o zoompan não "tremer".
   const L2 = L * 2;
@@ -87,7 +87,7 @@ async function cenaImagem({ arquivo, indice, quadros, saida, cfg, punch, gancho 
     ...comp.slice(0, -1),
     `${comp.at(-1)},format=yuv420p,` +
       `zoompan=z='${m.z}':x='${m.x}':y='${m.y}':d=${quadros}:s=${L}x${A}:fps=${fps}` +
-      `${filtroZoomPunch(cfg, punch)},setsar=1,format=yuv420p[v]`,
+      `${filtroZoomPunch(cfg, punch)}${look ? `,${look}` : ''},setsar=1,format=yuv420p[v]`,
   ].join(';');
 
   await ffmpeg(['-i', arquivo, '-filter_complex', filtro, '-map', '[v]', '-frames:v', String(quadros),
@@ -95,13 +95,19 @@ async function cenaImagem({ arquivo, indice, quadros, saida, cfg, punch, gancho 
 }
 
 /** Clipe em TELA CHEIA: scale + crop para 1080x1920 (sem fundo desfocado). */
-async function cenaClipe({ arquivo, quadros, duracao, saida, cfg, punch, abertura = false }) {
+async function cenaClipe({ arquivo, quadros, duracao, saida, cfg, punch, abertura = false, look = '' }) {
   const { largura: L, altura: A, fps } = cfg.video;
+  // clipe mais curto que a cena: desacelera até 1,3× (nunca quadro congelado, regra do editor); só passa disso congela
+  let lento = 1;
+  try {
+    const d = await duracaoMidia(arquivo);
+    if (d > 0 && d < duracao) lento = Math.min(1.3, duracao / d);
+  } catch { /* sem duração: segue sem desacelerar */ }
   const filtro =
-    `[0:v]fps=${fps},scale=${L}:${A}:force_original_aspect_ratio=increase,crop=${L}:${A},` +
+    `[0:v]${lento > 1.001 ? `setpts=${lento.toFixed(4)}*PTS,` : ''}fps=${fps},scale=${L}:${A}:force_original_aspect_ratio=increase:flags=lanczos,crop=${L}:${A},` +
     // tpad congela o último quadro caso o clipe seja mais curto que a narração
     `tpad=stop_mode=clone:stop_duration=${(duracao + 1).toFixed(3)}` +
-    `${filtroZoomPunch(cfg, punch, abertura)},setsar=1,format=yuv420p[v]`;
+    `${filtroZoomPunch(cfg, punch, abertura)}${look ? `,${look}` : ''},setsar=1,format=yuv420p[v]`;
 
   await ffmpeg(['-i', arquivo, '-filter_complex', filtro, '-map', '[v]', '-frames:v', String(quadros),
     ...argsCodificacaoIntermediaria(cfg), saida]);
@@ -111,11 +117,11 @@ async function cenaClipe({ arquivo, quadros, duracao, saida, cfg, punch, abertur
  * punch: zoom punch no início (todas as cenas menos a primeira, quando a transição é "zoom_punch").
  * A abertura (cena 1) com clipe ganha o punch do gancho (cfg.gancho); com foto, o zoom rápido do gancho.
  */
-export async function renderizarCena({ cena, indice, quadros, duracao, saida, cfg }) {
+export async function renderizarCena({ cena, indice, quadros, duracao, saida, cfg, look = '' }) {
   const punch = indice > 0;
   if (cena.tipo === 'clipe') {
-    await cenaClipe({ arquivo: cena.caminho, quadros, duracao, saida, cfg, punch, abertura: indice === 0 });
+    await cenaClipe({ arquivo: cena.caminho, quadros, duracao, saida, cfg, punch, abertura: indice === 0, look });
   } else {
-    await cenaImagem({ arquivo: cena.caminho, indice, quadros, saida, cfg, punch, gancho: !!cena.gancho });
+    await cenaImagem({ arquivo: cena.caminho, indice, quadros, saida, cfg, punch, gancho: !!cena.gancho, look });
   }
 }
