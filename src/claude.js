@@ -81,6 +81,36 @@ export function descreverEvento(ev) {
 }
 
 /**
+ * Pergunta simples ao Claude (sem ferramentas, fora do projeto — não carrega o CLAUDE.md).
+ * Retorna o texto da resposta. Usado pela mineração (nota de potencial de vídeo).
+ */
+export function perguntarClaude({ cfg, pedido, timeoutMs = 600000 }) {
+  const exe = localizarClaude(cfg);
+  if (!exe) return Promise.reject(new Error('Claude Code não encontrado. Instale a CLI ou defina "claude.caminho" no config.json.'));
+  return new Promise((resolve, reject) => {
+    const proc = spawn(exe, ['-p', pedido, '--output-format', 'json', '--permission-mode', 'default'], {
+      cwd: os.tmpdir(), windowsHide: true, env: process.env, stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let saida = '';
+    let erroTxt = '';
+    const relogio = setTimeout(() => { proc.kill(); reject(new Error('Claude demorou demais (tempo esgotado)')); }, timeoutMs);
+    proc.stdout.on('data', (d) => { saida += d.toString('utf8'); });
+    proc.stderr.on('data', (d) => { erroTxt += d.toString('utf8'); });
+    proc.on('error', (e) => { clearTimeout(relogio); reject(e); });
+    proc.on('close', (codigo) => {
+      clearTimeout(relogio);
+      try {
+        const r = JSON.parse(saida);
+        if (r.is_error) return reject(new Error(`Claude: ${String(r.result ?? 'erro').slice(0, 300)}`));
+        resolve(String(r.result ?? ''));
+      } catch {
+        reject(new Error(`Claude saiu com código ${codigo}: ${(erroTxt || saida).slice(0, 300)}`));
+      }
+    });
+  });
+}
+
+/**
  * Roda `claude -p <pedido>` na raiz do projeto (para carregar o CLAUDE.md).
  * aoLinha(texto) recebe o andamento. Retorna { ok, codigo, resultado }.
  */

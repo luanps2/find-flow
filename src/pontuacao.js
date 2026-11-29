@@ -1,0 +1,122 @@
+// PONTUAÇÃO "OPORTUNIDADE" (v2, Fase 2), de 0 a 100. Pesos em cfg.mineracao.pontuacao_oportunidade.
+//   comissão em R$ (escala log; R$ cheio = nota cheia) · extra do vendedor (proporcional) · NOVO · topo da loja ·
+//   vendas (0 = cheio) · potencial de vídeo (Claude, 0–10).
+//   Multiplicadores: preço fora da faixa, categoria preferida, nota da LOJA baixa. Produto sem nota não perde.
+// A comissão e o preço são só para escolher produtos: NUNCA aparecem no vídeo.
+import { perguntarClaude } from './claude.js';
+import { textoNovo } from './catalogo.js';
+
+const lim = (x) => Math.max(0, Math.min(1, x));
+const reais = (v) => `R$ ${Number(v).toFixed(2).replace('.', ',')}`;
+const pct = (v) => `${String(Math.round(v * 10) / 10).replace('.', ',')}%`;
+
+/** Partes da pontuação (cada uma já multiplicada pelo peso). potencial: 0–10 ou null (ainda não avaliado). */
+export function partesPontuacao(o, cfg, potencial = null) {
+  const p = cfg.mineracao.pontuacao_oportunidade;
+  const op = cfg.mineracao.oportunidade;
+  const partes = {
+    comissao: p.pesos.comissao_rs * lim(Math.log1p(o.comissao_rs || 0) / Math.log1p(p.comissao_rs_cheia)),
+    extra: p.pesos.extra_vendedor * lim((o.comissao_vendedor_pct || 0) / p.extra_pct_cheio),
+    novo: o.novo_dias != null ? p.pesos.novo : 0,
+    topo: o.topo ? p.pesos.topo_loja : 0,
+    vendas: p.pesos.vendas * lim(1 - (o.vendas || 0) / Math.max(1, op.vendas_maximas)),
+    potencial: potencial == null ? 0 : p.pesos.potencial * lim(potencial / 10),
+  };
+  let mult = 1;
+  const [min, max] = [p.faixa_preco.min, p.faixa_preco.max];
+  if (o.preco < min || o.preco > max) mult *= p.faixa_preco.fora;
+  if ((op.categorias_preferidas ?? []).map(String).includes(String(o.categoria))) mult *= p.categoria_preferida;
+  const notaLoja = o.loja_info?.nota ?? 0;
+  if (notaLoja > 0 && notaLoja < p.nota_loja.minima) mult *= p.nota_loja.fator;
+  return { partes, mult };
+}
+
+/** Pontuação 0–100 (arredondada). */
+export function pontuar(o, cfg, potencial = null) {
+  const { partes, mult } = partesPontuacao(o, cfg, potencial);
+  return Math.min(100, Math.round(Object.values(partes).reduce((a, b) => a + b, 0) * mult));
+}
+
+/** Motivo do card: "Loja oficial · NOVO há 2 dias · 0 vendas · R$ 89,90 · 33% = R$ 29,67 (+30% extra) · potencial 8/10". */
+export function motivoOportunidade(o) {
+  return [
+    'Loja oficial',
+    textoNovo(o.novo_dias),
+    o.novo_dias == null && o.topo ? `top ${o.topo_pct}% mais recentes da loja` : null,
+    o.vendas === 0 ? '0 vendas' : `${o.vendas} venda${o.vendas === 1 ? '' : 's'}`,
+    reais(o.preco),
+    `${pct(o.comissao_pct)} = ${reais(o.comissao_rs)}${o.comissao_vendedor_pct ? ` (+${pct(o.comissao_vendedor_pct)} extra)` : ''}`,
+    o.potencial != null ? `potencial ${o.potencial}/10` : null,
+  ].filter(Boolean).join(' · ');
+}
+
+export const CRITERIO_POTENCIAL = [
+  'fácil de demonstrar em vídeo curto (o uso aparece em 3 segundos)',
+  'resolve um problema claro do dia a dia',
+  'compra por impulso (preço/uso que não pede muita pesquisa)',
+  'apelo visual (bonito, curioso ou satisfatório de ver)',
+];
+
+/** Texto do pedido ao Claude (lista numerada; resposta só JSON). */
+export function pedidoPotencial(produtos) {
+  const lista = produtos.map((o, i) => `${i + 1}. [${o.item_id}] ${o.nome.slice(0, 140)} (loja: ${o.loja})`).join('\n');
+  return [
+    'Você avalia produtos para vídeos curtos de afiliado (Shopee Vídeo / TikTok, 12–15 s, vertical).',
+    'Para cada produto, dê uma nota de 0 a 10 em cada critério:',
+    ...CRITERIO_POTENCIAL.map((c, i) => `  ${['d', 'p', 'i', 'v'][i]} = ${c}`),
+    'e um motivo curto em português (até 12 palavras). Use só o nome do produto; não invente características.',
+    'Responda APENAS com JSON, sem texto antes ou depois, neste formato:',
+    '[{"id":"<itemId>","d":8,"p":7,"i":9,"v":6,"motivo":"..."}]',
+    '',
+    'Produtos:',
+    lista,
+  ].join('\n');
+}
+
+/** Lê a resposta do Claude → { itemId: { potencial (média 0–10, 1 casa), notas, motivo } }. */
+export function lerRespostaPotencial(texto) {
+  const ini = texto.indexOf('[');
+  const fim = texto.lastIndexOf(']');
+  if (ini < 0 || fim < ini) throw new Error('resposta do Claude sem JSON');
+  const out = {};
+  for (const r of JSON.parse(texto.slice(ini, fim + 1))) {
+    const notas = ['d', 'p', 'i', 'v'].map((k) => Math.max(0, Math.min(10, Number(r[k]) || 0)));
+    out[String(r.id)] = {
+      potencial: Math.round((notas.reduce((a, b) => a + b, 0) / 4) * 10) / 10,
+      notas: { demonstrar: notas[0], problema: notas[1], impulso: notas[2], visual: notas[3] },
+      motivo: String(r.motivo ?? '').slice(0, 120),
+    };
+  }
+  return out;
+}
+
+/**
+ * Ranking final: pontua sem potencial, pega os `potencial.quantidade` melhores, pede a nota de potencial ao
+ * Claude (1 chamada) e recalcula. Se o Claude falhar, segue sem potencial (avisa em `aviso`).
+ * Retorna { ranking (ordenado, com pontuacao, potencial, potencial_motivo, motivo), aviso }.
+ */
+export async function ranquear(aprovados, cfg, { usarClaude = cfg.mineracao.pontuacao_oportunidade.potencial.ativo, perguntar = perguntarClaude, aoLinha = () => {} } = {}) {
+  const pre = aprovados.map((o) => ({ ...o, pontuacao: pontuar(o, cfg) })).sort((a, b) => b.pontuacao - a.pontuacao);
+  let aviso = null;
+  const n = cfg.mineracao.pontuacao_oportunidade.potencial.quantidade;
+  if (usarClaude && pre.length) {
+    const topo = pre.slice(0, n);
+    aoLinha(`Pedindo ao Claude a nota de potencial de vídeo dos ${topo.length} melhores…`);
+    try {
+      const notas = lerRespostaPotencial(await perguntar({ cfg, pedido: pedidoPotencial(topo) }));
+      for (const o of topo) {
+        const r = notas[o.item_id];
+        if (!r) continue;
+        o.potencial = r.potencial;
+        o.potencial_notas = r.notas;
+        o.potencial_motivo = r.motivo;
+        o.pontuacao = pontuar(o, cfg, r.potencial);
+      }
+    } catch (e) {
+      aviso = `Nota de potencial indisponível (${e.message}) — ranking sem ela.`;
+      aoLinha(aviso);
+    }
+  }
+  const ranking = pre.sort((a, b) => b.pontuacao - a.pontuacao).map((o) => ({ ...o, motivo: motivoOportunidade(o) }));
+  return { ranking, aviso };
+}

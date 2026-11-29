@@ -361,8 +361,10 @@ Sem `--sem-claude`, o teste do painel usa o Claude de verdade para escrever o ro
 | Apagar arquivos temporários | `manter_trabalho: false` |
 | Produtos por dia / palavras-chave | `mineracao.quantidade`, `mineracao.palavras_chave`, `mineracao.categorias` |
 | Filtros da mineração | `mineracao.nota_minima`, `vendas_minimas`, `comissao_minima_pct`, `faixa_preco` (`min`, `max`, `bonus`, `filtrar_fora`), `max_por_categoria`, `dias_sem_repetir` |
-| Busca por lojas (v2) | `mineracao.lojas`: `tipos` (`[1]` = só oficial; `[1,2]` = + indicadas), `atualizar_dias` (7), `paginas_lista`, `por_rodada` (40 lojas), `paginas_por_loja` (4), `intervalo_ms` (1500) |
-| Filtros de oportunidade (v2) | `mineracao.oportunidade`: `vendas_maximas` (30), `comissao_minima_total_pct` (10), `nota_minima` (4,5; sem nota passa), `lancamento_top_pct` (10) |
+| Busca por lojas (v2) | `mineracao.lojas`: `atualizar_dias` (7), `paginas_lista` (6), `intervalo_ms` (1500). Loja oficial (`shopType [1]`) é **obrigatória** (regra fixa) |
+| Catálogo e NOVOS (v2) | `mineracao.catalogo`: `por_rodada` (120 lojas, rodízio; medido: ~88 s por loja), `minutos` (180 por rodada), `max_paginas` (400), `novo_exige_id_maior` (true), `novo_max_dias` (14) |
+| Filtros de oportunidade (v2) | `mineracao.oportunidade`: `vendas_maximas` (10; 0 permitido), `comissao_minima_total_pct` (12), `nota_minima` (4,5; sem nota passa), `topo_pct` (10), `categorias_preferidas` / `categorias_bloqueadas` (ids `productCatIds`) |
+| Pontuação oportunidade (v2) | `mineracao.pontuacao_oportunidade`: `pesos` (comissão R$ 30 · extra do vendedor 20 · NOVO 15 · topo da loja 5 · vendas 10 · potencial 20), `comissao_rs_cheia` (30), `extra_pct_cheio` (30), `faixa_preco` (30–200, fora ×0,85), `categoria_preferida` (×1,1), `nota_loja` (< 4,5 ×0,9), `potencial` (`ativo`, `quantidade` 50) |
 | Pesos da pontuação | `mineracao.pontuacao` (`peso_comissao`, `peso_vendas`, `peso_nota`, `vendas_escala`: `"log"` ou `"linear"`) |
 | Não minerar (só os produtos que eu cadastrar) | `produzir.minerar: false` |
 | Versões por produto | `produzir.versoes` (1 a 3) |
@@ -476,7 +478,8 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 | `npm run teste:producao [-- --dia D]` | teste automático da produção (Modo teste) no navegador — com o painel aberto |
 | `node src/produzir.js [--noite] [--auto] [--teste] [--estimar] [--dia D] [--qtd N] [--sim] [--continuar]` | produção automática do dia (`--noite` = abre o ComfyUI + hibernar/desligar se configurado) |
 | `node src/minerar.js [--listar] [--teste] [--dia D] [--quantidade N]` | só a mineração (`--listar` mostra a pontuação sem criar) |
-| `node src/calibracao.js [--quantidade 20] [--lojas 40] [--atualizar-lojas]` | amostra de oportunidades das lojas oficiais (posição do itemId na loja, filtros) → `docs/calibracao-fase2.md` |
+| `node src/calibracao.js [--quantidade 20] [--lojas 60] [--minutos 180] [--sem-claude] [--reler] [--atualizar-lojas]` | rodada real (catálogo completo em rodízio → NOVOS → filtros → pontuação) e os 20 melhores → `docs/calibracao-fase2.md` |
+| `node --test testes/unit-mineracao.js` | testes unitários da mineração v2 (catálogo, NOVOS, rodízio, filtros, pontuação) — sem API |
 | `scripts\agendar.ps1 -Hora HH:MM [-Noite] [-Teste]` / `scripts\desagendar.ps1` | agenda / remove a produção diária no Windows |
 | `node src/novo.js [--dia D] [--arquivo X]` | produtos.txt → pastas dos produtos |
 | `node src/validar.js [--dia D \| <pasta>]` | confere roteiros (formato, preço, duração estimada) |
@@ -494,9 +497,11 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 | `clipes.js` | clipes das cenas no ComfyUI (LTX), sem áudio; falha → Ken Burns |
 | `armazenamento.js` | SSD → HD externo: entrega conferida, limpeza, pendentes (HD desconectado), arquivar dias antigos |
 | `disco.js`, `tempos.js` | espaço livre dos discos; tempos de cada job (`dados/tempos.json`) e estimativas |
-| `calibracao.js` | amostra de calibração da mineração (`escolherAmostra`, `tabelaCalibracao`) |
-| `lojas.js` | lojas oficiais (`shopOfferV2`, cache semanal em `dados/lojas_oficiais.json`) e produtos por loja (`productOfferV2` com `shopId`, `isAMSOffer`) |
-| `oportunidades.js` | posição do itemId dentro da loja ("lançamento"), filtros (vendas, comissão, nota, título lixo, histórico) e a rodada completa (`coletarOportunidades`) |
+| `calibracao.js` | calibração da mineração: rodada real + ranking (`tabelaCalibracao`) |
+| `lojas.js` | lojas oficiais (`shopOfferV2`, `shopType [1]` fixo, cache semanal em `dados/lojas_oficiais.json`) |
+| `catalogo.js` | catálogo completo por loja (`dados/catalogo/<shopId>.json`): base, NOVOS com data ("NOVO há X dias"), rodízio com limite de lojas/minutos |
+| `pontuacao.js` | pontuação "oportunidade" 0–100, motivo do card e nota de potencial de vídeo (Claude, 1 chamada) |
+| `oportunidades.js` | posição do itemId no catálogo inteiro da loja, filtros (loja oficial, vendas, comissão, nota, categoria, título quebrado, histórico, ignorados) e a rodada completa (`coletarOportunidades`) |
 | `minerar.js` | mineração: busca, pontuação, equilíbrio, histórico de 14 dias, foto e links (`buscarCandidatos`, `criarProdutosMinerados`) |
 | `shopee.js` | cliente da Shopee Affiliate API (assinatura SHA256, `productOfferV2`, `generateShortLink`) + produtos do Modo teste |
 | `configuracoes.js` | campos editáveis pela aba Configurações (validação + gravação no `config.json`) |
@@ -573,6 +578,17 @@ Este README é atualizado a cada etapa nova.
 ---
 
 ## Histórico de mudanças
+
+### 2026-11-28 — v2, Fase 2 (passo 4): catálogo completo e produtos NOVOS
+- Cada loja oficial é lida **inteira** (todas as páginas) e os itemIds ficam em `dados/catalogo/<shopId>.json`.
+  A 1ª leitura é a base (pode levar várias noites: a loja interrompida continua de onde parou); nas seguintes,
+  todo itemId que não estava na base e é maior que o maior da base vira **NOVO** (com a data: "NOVO há X dias").
+- Rodízio: 120 lojas por rodada (medido: ~18 páginas e ~88 s por loja), as lidas há mais tempo primeiro, até 180 min (`mineracao.catalogo`).
+- Loja oficial obrigatória (regra fixa). Vendas até 10, comissão total ≥ 12%. O filtro de título agora só recusa
+  título quebrado (a mesma palavra repetida / vazio): SEO repetido e nome curto de marca passam.
+  Categorias preferidas/bloqueadas no config. Produtos ignorados no painel (`dados/ignorados.json`) não voltam.
+- Pontuação "oportunidade" 0–100 (`src/pontuacao.js`) com motivo no card e nota de potencial de vídeo dada pelo
+  Claude aos 50 melhores. `node src/calibracao.js` mostra os 20 melhores. Testes: `node --test testes/unit-mineracao.js`.
 
 ### 2026-11-28 — v2, Fase 2 (passo 2): busca por lojas oficiais
 - A calibração agora parte das **lojas oficiais** (`shopOfferV2`, `shopType: [1]`, `sortType: 2` = maior comissão —
