@@ -131,7 +131,8 @@ export function montarPrompt(item, roteiro = {}, refs = {}) {
     `Place the ${produto} from image 1 into a new vertical photorealistic smartphone photo: ${cena}`,
     estado ? `The product in this shot: ${estado.replace(/\.?$/, '.')}` : null,
     ...pessoa,
-    r.mestre ? `Same room, same furniture, same lighting${r.folha && formato !== 'produto' ? ' and the same person' : ''} as image ${r.mestre}; keep the same environment.` : null,
+    // a cena-mestre vale só para o AMBIENTE: no teste real ela "puxou" o enquadramento e a ação (cenas quase iguais)
+    r.mestre ? `Use image ${r.mestre} ONLY as reference for the room, furniture, decoration and lighting${r.folha && formato !== 'produto' ? ' (and the same person)' : ''}. Do NOT copy its camera angle, framing, hands, objects in hand or action: this shot must look clearly different from image ${r.mestre}, following the description above.` : null,
     `Keep the product exactly identical to image 1: same shape, colors, ${logo ? `logo "${logo}", ` : 'logo, '}textures, details and proportions. Do not add, remove or redesign any part of the product.`,
     r.detalhe ? `Image ${r.detalhe} is a close-up of the same product: use it only as reference for the logo and fine details.` : null,
     'Natural light, real lived-in place, subtle natural imperfections; realistic scale and physics: nothing floating, no duplicated parts, plausible hand contact, coherent shadows and reflections.',

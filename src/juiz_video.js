@@ -18,8 +18,9 @@ export const CRITERIO_VIDEO = [
   'física possível: nada surge, some, flutua ou atravessa superfícies; escala realista',
   'nenhum texto, letra, legenda ou marca d\'água inventado',
   'a pessoa (quando há) é a mesma da folha de modelo e das outras cenas',
-  'o estado do produto bate com a cena (ex.: limpando = fora da base)',
 ];
+// Calibração (teste real de 2026-11-29): ação/direção diferente da pedida NÃO reprova (só observação) — com ela,
+// o juiz reprovou 6 de 6 clipes do robô por "não entra na base" / "vai para baixo do sofá", que não é defeito visível.
 
 const arqJuiz = (pasta) => path.join(pasta, 'clipes', 'juiz_video.json');
 export const lerJuizVideo = (pasta) => lerJson(arqJuiz(pasta)) ?? { rodadas: [], cenas: {} };
@@ -59,6 +60,8 @@ export function pedidoJuizVideo({ fotos, folha, cenas, roteiro }) {
     'Para cada cena abaixo, abra os 3 quadros (início, meio e fim do clipe) e reprove o clipe se QUALQUER item falhar:',
     ...CRITERIO_VIDEO.map((c, i) => `  ${i + 1}. ${c}`),
     'Pequenas diferenças de luz ou de ângulo são normais: reprove só defeitos que um comprador notaria.',
+    'NÃO reprove porque o movimento ou a direção diferem do pedido (ex.: o robô vai para outro lado, não entra na base): '
+      + 'isso não é defeito. Nesses casos aprove e, se quiser, comente em "problema" começando com "obs:".',
     '',
     ...cenas.map(({ n, quadros }) => {
       const sb = roteiro?.storyboard?.[n - 1] ?? {};

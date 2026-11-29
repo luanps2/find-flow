@@ -65,7 +65,7 @@ export async function montarEditado(o) {
   const janelas = janelasDoBotao(plano, iBenef);
   const itens = cenas.map((c, i) => (String(c.texto_tela ?? '').trim()
     ? { tipo: 'titulo', prefixo: path.join(trabalho, `titulo_${i + 1}`), texto: c.texto_tela, emoji: c.emoji || null,
-      tamanho: i === 0 ? 84 : i === n - 1 ? 64 : 70, destaque: nicho.cor, y: c.titulo_y ?? (i === n - 1 ? 900 : 260) }
+      tamanho: i === 0 ? 84 : i === n - 1 ? 64 : 70, destaque: nicho.cor, y: c.titulo_y ?? 260 } // CTA também no topo: no meio ele cobria o produto e a legenda (teste real)
     : null));
   const pedidos = itens.filter(Boolean);
   const { l1, l2 } = textoBotao(o.produto);

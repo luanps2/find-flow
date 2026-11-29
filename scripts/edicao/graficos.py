@@ -31,7 +31,8 @@ def emoji_simples(e):
     e = str(e or "").strip()
     if "\u200d" in e:
         e = e.split("\u200d")[0]
-    return e
+    # seletor de variação (U+FE0F/FE0E) sem o raqm vira quadrado vazio ao lado do emoji (visto no teste real)
+    return e.replace("️", "").replace("︎", "")
 
 def emoji_img(e, alvo):
     """Emoji colorido (Segoe UI Emoji) recortado pela parte visível e escalado para 'alvo' px de altura."""

@@ -19,6 +19,7 @@ export const CRITERIO_JUIZ = [
   'produto sem deformação (partes faltando, derretidas, duplicadas ou tortas)',
   'sem objetos estranhos e sem textos, letras ou marcas d\'água inventados',
   'cena coerente com a descrição pedida',
+  'cena visualmente diferente das outras do storyboard (ângulo, enquadramento e ação próprios; não uma cópia da cena-mestre)',
 ];
 
 /** Cenas com mais de uma opção: [{ n, opcoes: [arquivo absoluto] }] (a 1ª é a principal, cenaN.png). */
