@@ -61,12 +61,15 @@ function argsCodificacaoIntermediaria(cfg) {
  * e volta rapidamente ao normal (efeito de corte seco usado no TikTok).
  * Retorna '' quando não se aplica.
  */
-function filtroZoomPunch(cfg, aplicar) {
+function filtroZoomPunch(cfg, aplicar, abertura = false) {
   const t = cfg.transicao;
-  if (!aplicar || t.tipo !== 'zoom_punch') return '';
+  const g = cfg.gancho ?? {};
+  // abertura do vídeo: punch próprio do gancho (vale com qualquer tipo de transição)
+  const doGancho = abertura && g.zoom_punch;
+  if (!doGancho && (!aplicar || t.tipo !== 'zoom_punch')) return '';
   const { largura: L, altura: A } = cfg.video;
-  const d = t.duracao_seg;
-  const z = t.zoom_punch_intensidade;
+  const d = doGancho ? g.punch_duracao_seg : t.duracao_seg;
+  const z = doGancho ? g.punch_intensidade : t.zoom_punch_intensidade;
   // fator: (1+z) no início → 1 em "d" segundos, com desaceleração
   const f = `(1+${z}*pow(max(0,1-t/${d}),2))`; // vírgulas ok: a expressão vai entre aspas simples
   return `,scale=w='trunc(${L}*${f}/2)*2':h='trunc(${A}*${f}/2)*2':eval=frame,crop=${L}:${A}`;
@@ -92,23 +95,26 @@ async function cenaImagem({ arquivo, indice, quadros, saida, cfg, punch, gancho 
 }
 
 /** Clipe em TELA CHEIA: scale + crop para 1080x1920 (sem fundo desfocado). */
-async function cenaClipe({ arquivo, quadros, duracao, saida, cfg, punch }) {
+async function cenaClipe({ arquivo, quadros, duracao, saida, cfg, punch, abertura = false }) {
   const { largura: L, altura: A, fps } = cfg.video;
   const filtro =
     `[0:v]fps=${fps},scale=${L}:${A}:force_original_aspect_ratio=increase,crop=${L}:${A},` +
     // tpad congela o último quadro caso o clipe seja mais curto que a narração
     `tpad=stop_mode=clone:stop_duration=${(duracao + 1).toFixed(3)}` +
-    `${filtroZoomPunch(cfg, punch)},setsar=1,format=yuv420p[v]`;
+    `${filtroZoomPunch(cfg, punch, abertura)},setsar=1,format=yuv420p[v]`;
 
   await ffmpeg(['-i', arquivo, '-filter_complex', filtro, '-map', '[v]', '-frames:v', String(quadros),
     ...argsCodificacaoIntermediaria(cfg), saida]);
 }
 
-/** @param punch aplicar zoom punch no início (todas as cenas menos a primeira) */
+/**
+ * punch: zoom punch no início (todas as cenas menos a primeira, quando a transição é "zoom_punch").
+ * A abertura (cena 1) com clipe ganha o punch do gancho (cfg.gancho); com foto, o zoom rápido do gancho.
+ */
 export async function renderizarCena({ cena, indice, quadros, duracao, saida, cfg }) {
   const punch = indice > 0;
   if (cena.tipo === 'clipe') {
-    await cenaClipe({ arquivo: cena.caminho, quadros, duracao, saida, cfg, punch });
+    await cenaClipe({ arquivo: cena.caminho, quadros, duracao, saida, cfg, punch, abertura: indice === 0 });
   } else {
     await cenaImagem({ arquivo: cena.caminho, indice, quadros, saida, cfg, punch, gancho: !!cena.gancho });
   }

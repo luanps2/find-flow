@@ -102,6 +102,7 @@ function resolverCenas(pasta, cenasRoteiro, material, log) {
     resultado.push({ ...cena, tipo, caminho, numero: n });
   });
 
+  if (resultado.length) resultado[0].abertura = true; // texto forte + zoom punch (cfg.gancho)
   if (resultado.length && resultado[0].tipo !== 'clipe') resultado[0].gancho = true;
   for (const a of avisos) log.aviso(a);
   return { cenas: resultado, avisos };

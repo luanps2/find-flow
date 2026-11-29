@@ -136,10 +136,10 @@ export function gerarAss(cenas, cfg) {
       let t = escaparAss(String(cena.texto_tela).trim());
       if (tt.maiusculas) t = t.toLocaleUpperCase('pt-BR');
       t = t.replace(/\r?\n/g, '\\N');
-      // gancho sem clipe: texto maior, colorido e com contorno mais grosso
+      // abertura (gancho, com clipe ou foto): texto maior, colorido e com contorno mais grosso
       const g = cfg.gancho_sem_clipe;
-      const forte = cena.gancho
-        ? `\\fs${Math.round(tt.tamanho * g.escala_texto)}\\c${corAss(g.cor_texto)}\\bord${tt.espessura_contorno + 2}`
+      const forte = cena.gancho || (cena.abertura && cfg.gancho?.texto_forte)
+        ?`\\fs${Math.round(tt.tamanho * g.escala_texto)}\\c${corAss(g.cor_texto)}\\bord${tt.espessura_contorno + 2}`
         : '';
       evento(2, cena.inicio, cena.fim, 'Topo',
         `{\\fad(120,100)${forte}\\fscx80\\fscy80\\t(0,180,\\fscx100\\fscy100)}${t}`);

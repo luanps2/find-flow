@@ -15,7 +15,9 @@ const PADRAO = {
   duracao_minima_cena_seg: 1.5,
   duracao_cena_sem_narracao_seg: 2.5,
   video: { largura: 1080, altura: 1920, fps: 30, preset: 'veryfast', crf: 20, maxrate: '6M', bufsize: '12M', audio_bitrate: '192k' },
-  transicao: { tipo: 'xfade', duracao_seg: 0.2, efeito_xfade: 'fade', zoom_punch_intensidade: 0.12 },
+  transicao: { tipo: 'xfade', duracao_seg: 0.1, efeito_xfade: 'fade', zoom_punch_intensidade: 0.12 }, // 0 = corte seco
+  // abertura do vídeo (cena 1, com clipe ou foto): texto forte + zoom punch nos 2 primeiros segundos
+  gancho: { texto_forte: true, zoom_punch: true, punch_intensidade: 0.15, punch_duracao_seg: 0.7 },
   zona_segura_inferior_pct: 15,
   workers: 2,
   vozes_variacao: ['pt-BR-FranciscaNeural', 'pt-BR-AntonioNeural', 'pt-BR-ThalitaMultilingualNeural'],
@@ -144,7 +146,7 @@ const PADRAO = {
   },
   produzir: {
     minerar: true, // false = usa só os produtos que você cadastrou no dia
-    versoes: 3,
+    versoes: 2, // versões por produto (ganchos diferentes)
     pausar_no_storyboard: false,
   },
   storyboard: { cenas: 6 },

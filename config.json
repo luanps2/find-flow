@@ -142,7 +142,7 @@
   },
   "produzir": {
     "minerar": true,
-    "versoes": 3,
+    "versoes": 2,
     "pausar_no_storyboard": false
   },
   "storyboard": {
