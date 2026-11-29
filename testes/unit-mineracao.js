@@ -1,0 +1,136 @@
+// Testes unitários da mineração v2 (sem API): node --test testes/unit-mineracao.js
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { carregarConfig } from '../src/config.js';
+import { catalogoVazio, registrarLeitura, diasDeNovo, textoNovo, ordemRodizio } from '../src/catalogo.js';
+import { motivoTituloQuebrado, marcarPosicoes, filtrarOportunidades } from '../src/oportunidades.js';
+
+const cfg = carregarConfig();
+const prod = (id, extra = {}) => ({
+  item_id: String(id), nome: 'Organizador de Gaveta Ajustável', vendas: 0, nota: 0, comissao_pct: 20,
+  comissao_vendedor_pct: 10, loja_tipo: 'oficial', categoria: '100636', ...extra,
+});
+
+test('base: a 1ª leitura não marca nada como NOVO', () => {
+  const cat = catalogoVazio('123');
+  const r = registrarLeitura(cat, [prod(10), prod(20)], { dia: '2026-11-28' });
+  assert.equal(r.novos.length, 0);
+  assert.deepEqual(Object.keys(cat.itens).sort(), ['10', '20']);
+});
+
+test('depois da base completa: itemId desconhecido e maior = NOVO com data', () => {
+  const cat = catalogoVazio('123');
+  registrarLeitura(cat, [prod(10), prod(20)], { dia: '2026-11-28' });
+  cat.base_completa = true;
+  cat.maior_id_base = '20';
+  const r = registrarLeitura(cat, [prod(10), prod(20), prod(30), prod(15)], { dia: '2026-11-30' });
+  assert.deepEqual(r.novos.map((o) => o.item_id), ['30']);
+  assert.equal(r.faltavam, 1); // o 15 é antigo: faltou na base, não é NOVO
+  assert.equal(diasDeNovo(cat, '30', '2026-12-03'), 3);
+  assert.equal(diasDeNovo(cat, '15', '2026-12-03'), null);
+  assert.equal(textoNovo(0), 'NOVO hoje');
+  assert.equal(textoNovo(3), 'NOVO há 3 dias');
+});
+
+test('proteção desligada: todo desconhecido vira NOVO', () => {
+  const cat = catalogoVazio('1');
+  registrarLeitura(cat, [prod(20)]);
+  cat.base_completa = true;
+  cat.maior_id_base = '20';
+  const r = registrarLeitura(cat, [prod(15)], { exigirIdMaior: false });
+  assert.equal(r.novos.length, 1);
+});
+
+test('rodízio: nunca lidas → em andamento → lidas há mais tempo', () => {
+  const lojas = [{ loja_id: 'a' }, { loja_id: 'b' }, { loja_id: 'c' }, { loja_id: 'd' }];
+  const resumo = {
+    a: { base_completa: true, ultima_leitura: '2026-11-27T00:00:00Z', retomar_pagina: 1 },
+    b: { base_completa: true, ultima_leitura: '2026-11-20T00:00:00Z', retomar_pagina: 1 },
+    c: { base_completa: false, ultima_leitura: '2026-11-28T00:00:00Z', retomar_pagina: 40 },
+  };
+  assert.deepEqual(ordemRodizio(lojas, resumo).map((l) => l.loja_id), ['d', 'c', 'b', 'a']);
+});
+
+test('título: só recusa título quebrado (SEO e nome curto de marca passam)', () => {
+  assert.equal(motivoTituloQuebrado('Quadro Minimalista Quadro Decorativo Quadro Abstrato Sala'), null);
+  assert.equal(motivoTituloQuebrado('Total Reset'), null);
+  assert.equal(motivoTituloQuebrado('Ômega 3 - 30 Cápsulas'), null);
+  assert.equal(motivoTituloQuebrado('Beleza Beleza Beleza'), 'título quebrado');
+  assert.equal(motivoTituloQuebrado('   '), 'título quebrado');
+});
+
+test('posição no catálogo inteiro da loja', () => {
+  const ids = Array.from({ length: 100 }, (_, i) => String(1000 + i));
+  const [a, b] = marcarPosicoes([prod(1099), prod(1000)], ids, cfg);
+  assert.equal(a.posicao_loja, 1);
+  assert.equal(a.topo_pct, 1);
+  assert.equal(a.topo, true);
+  assert.equal(b.topo_pct, 100);
+  assert.equal(b.topo, false);
+});
+
+test('filtros: loja oficial obrigatória, vendas, comissão, nota, categoria, histórico, ignorados', () => {
+  const c = structuredClone(cfg);
+  c.mineracao.oportunidade.categorias_bloqueadas = ['999'];
+  const lista = [
+    prod(1),
+    prod(2, { loja_tipo: 'indicada' }),
+    prod(3, { vendas: 11 }),
+    prod(4, { comissao_pct: 11.9 }),
+    prod(5, { nota: 4.2 }),
+    prod(6, { categoria: '999' }),
+    prod(7),
+    prod(8),
+    prod(9, { vendas: 10, nota: 4.8 }),
+  ];
+  const r = filtrarOportunidades(lista, c, { jaDivulgados: new Set(['7']), ignorar: new Set(['8']) });
+  assert.deepEqual(r.aprovados.map((o) => o.item_id), ['1', '9']);
+  assert.equal(r.motivos['não é loja oficial'], 1);
+  assert.equal(r.motivos['mais de 10 vendas'], 1);
+  assert.equal(r.motivos['comissão abaixo de 12%'], 1);
+  assert.equal(r.motivos['nota abaixo de 4.5'], 1);
+  assert.equal(r.motivos['categoria bloqueada'], 1);
+  assert.equal(r.motivos['já divulgado'], 1);
+  assert.equal(r.motivos['ignorado no painel'], 1);
+});
+
+// ---------------- pontuação ----------------
+import { pontuar, motivoOportunidade, lerRespostaPotencial, ranquear } from '../src/pontuacao.js';
+
+const cheio = prod(1, { preco: 100, comissao_rs: 30, comissao_vendedor_pct: 30, novo_dias: 0, topo: true, topo_pct: 1, loja: 'Loja X', loja_info: { nota: 4.9 } });
+
+test('pontuação: produto ideal = 80 sem potencial e 100 com potencial 10', () => {
+  assert.equal(pontuar(cheio, cfg), 80);
+  assert.equal(pontuar(cheio, cfg, 10), 100);
+});
+
+test('pontuação: preço fora da faixa e loja com nota baixa reduzem; sem nota não perde', () => {
+  assert.equal(pontuar({ ...cheio, preco: 250 }, cfg), Math.round(80 * 0.85));
+  assert.equal(pontuar({ ...cheio, loja_info: { nota: 4.3 } }, cfg), Math.round(80 * 0.9));
+  assert.equal(pontuar({ ...cheio, nota: 0 }, cfg), 80);
+  assert.ok(pontuar({ ...cheio, vendas: 10 }, cfg) < 80);
+  assert.ok(pontuar({ ...cheio, novo_dias: null }, cfg) < 80);
+});
+
+test('motivo do card', () => {
+  const m = motivoOportunidade({ ...cheio, preco: 89.9, comissao_pct: 33, comissao_rs: 29.67, novo_dias: 2, potencial: 8 });
+  assert.equal(m, 'Loja oficial · NOVO há 2 dias · 0 vendas · R$ 89,90 · 33% = R$ 29,67 (+30% extra) · potencial 8/10');
+});
+
+test('potencial: lê o JSON do Claude e usa no ranking', async () => {
+  const r = lerRespostaPotencial('Aqui: [{"id":"1","d":8,"p":6,"i":10,"v":8,"motivo":"mostra fácil"}] fim');
+  assert.equal(r['1'].potencial, 8);
+  const { ranking, aviso } = await ranquear([cheio, prod(2, { preco: 50, comissao_rs: 5 })], cfg, {
+    usarClaude: true, perguntar: async () => '[{"id":"1","d":10,"p":10,"i":10,"v":10,"motivo":"ok"}]',
+  });
+  assert.equal(aviso, null);
+  assert.equal(ranking[0].item_id, '1');
+  assert.equal(ranking[0].pontuacao, 100);
+  assert.match(ranking[0].motivo, /potencial 10\/10/);
+});
+
+test('potencial: Claude falhou → ranking sem a nota, com aviso', async () => {
+  const { ranking, aviso } = await ranquear([cheio], cfg, { usarClaude: true, perguntar: async () => { throw new Error('fora'); } });
+  assert.equal(ranking[0].pontuacao, 80);
+  assert.match(aviso, /fora/);
+});

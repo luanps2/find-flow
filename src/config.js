@@ -75,19 +75,39 @@ const PADRAO = {
     pontuacao: { peso_comissao: 1, peso_vendas: 1, peso_nota: 2, vendas_escala: 'log' },
     link_por_versao: true,
     // v2: busca por LOJAS (shopOfferV2 → productOfferV2 por shopId), não por palavra-chave
+    // Loja oficial (shopType [1]) é OBRIGATÓRIA — regra fixa, sem opção.
     lojas: {
-      tipos: [1], // shopType aceitos: 1 = loja oficial (Mall), 2 = indicada. [1] = só oficial
       atualizar_dias: 7, // a lista em dados/lojas_oficiais.json é refeita 1x por semana
       paginas_lista: 6, // páginas de 50 lojas, ordenadas por comissão (sortType 2)
-      por_rodada: 40, // lojas lidas por rodada (as de maior comissão)
-      paginas_por_loja: 4, // páginas de 50 produtos por loja
       intervalo_ms: 1500, // pausa entre chamadas (a API devolve "System Error" se apertar)
     },
+    // catálogo completo por loja (dados/catalogo/<shopId>.json) → detecção de NOVOS
+    catalogo: {
+      // medido em 2026-11-28: ~18 páginas e ~88 s por loja (≈ 5 s por página) → ~120 lojas em 3 h
+      por_rodada: 120, // lojas por rodada (rodízio: as lidas há mais tempo primeiro)
+      minutos: 180, // tempo máximo de leitura por rodada; a loja interrompida continua na próxima
+      intervalo_ms: 1500,
+      max_paginas: 400, // segurança: páginas de 50 por loja
+      novo_exige_id_maior: true, // NOVO só se o itemId for maior que o maior da base (evita falso NOVO)
+      novo_max_dias: 14, // depois disso o produto deixa de ser "NOVO"
+    },
     oportunidade: {
-      vendas_maximas: 30, // 0 vendas é permitido
-      comissao_minima_total_pct: 10, // commissionRate (Shopee + extra do vendedor)
+      vendas_maximas: 10, // 0 vendas é permitido (e tem a maior prioridade)
+      comissao_minima_total_pct: 12, // commissionRate (Shopee + extra do vendedor)
       nota_minima: 4.5, // produto sem nota também passa
-      lancamento_top_pct: 10, // itemId no topo X% da própria loja (+ poucas vendas) = "lançamento"
+      topo_pct: 10, // itemId no topo X% da própria loja = sinal secundário de recência
+      categorias_preferidas: [], // ids de categoria (productCatIds) com bônus
+      categorias_bloqueadas: [], // ids de categoria que nunca entram
+    },
+    // pontuação "oportunidade" 0–100 (src/pontuacao.js); os pesos somam 100
+    pontuacao_oportunidade: {
+      pesos: { comissao_rs: 30, extra_vendedor: 20, novo: 15, topo_loja: 5, vendas: 10, potencial: 20 },
+      comissao_rs_cheia: 30, // R$ de comissão que vale a nota cheia (escala log)
+      extra_pct_cheio: 30, // % de comissão extra do vendedor que vale a nota cheia
+      faixa_preco: { min: 30, max: 200, fora: 0.85 }, // fora da faixa: penalidade suave
+      categoria_preferida: 1.1,
+      nota_loja: { minima: 4.5, fator: 0.9 }, // nota da LOJA (o produto novo costuma não ter nota)
+      potencial: { ativo: true, quantidade: 50 }, // Claude dá 0–10 aos N melhores (1 chamada)
     },
   },
   // onde ficam os arquivos (o C: é um SSD pequeno; o J: é o HD externo grande)

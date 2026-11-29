@@ -33,7 +33,18 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
     curtos de marca ("Total Reset"); a rodada de 40 lojas leva ~25 min.
   - [x] **2.3 Amostra conferida** (2026-11-28): "melhor, mas ainda pouco pertinente". Plano refinado aprovado com mudanças:
     **verificador de vídeos e penalidade por concorrência saíram do plano**; detecção de NOVOS por catálogo completo.
-  - [ ] **2.4 Regras fixas + catálogo completo por loja** — loja oficial (`shopType [1]`) OBRIGATÓRIA (fixo, também na busca
+  - [x] **2.4 feito (código)** — `src/catalogo.js`, `src/lojas.js` (shopType [1] fixo), `src/oportunidades.js`,
+    config `mineracao.catalogo`, testes `testes/unit-mineracao.js`. **Medição (6 lojas, 2026-11-28):** 2 a 39 páginas,
+    média ~18 páginas e ~88 s por loja (≈ 5 s/página com a pausa de 1,5 s), sem falhas → rodízio ajustado para
+    **120 lojas / 180 min** (base das 300 ≈ 7 h = ~2,5 noites). As páginas por relevância se sobrepõem (33 páginas →
+    1363 itens, não 1650): por isso o NOVO exige itemId maior que o da base (`novo_exige_id_maior`).
+    **Feeds oficiais:** existem FULL e DELTA ("Shopee Brasil - 2022", 10 mil; "Shopee Oficial BR - 2022", 100 mil;
+    delta de hoje com 174 mil linhas NEW/UPDATE/DELETE). Colunas: itemid, title, description, price/sale_price,
+    item_rating, shop_name, shop_rating, product_link (com o shopId), global_category1-3 **com nome** (em inglês) e
+    id, image_link e image_link_3 (sem image_link_2/4 em 10 mil linhas). **Não trazem** tipo de loja, vendas nem
+    comissão. O **NEW do delta não é lançamento**: de 4830 NEW, só 1041 têm itemId ≥ 50 bi (o resto é antigo) —
+    significa "entrou na seleção do feed". Não implementado: aguardando decisão do usuário.
+  - Pedido original do 2.4: **Regras fixas + catálogo completo por loja** — loja oficial (`shopType [1]`) OBRIGATÓRIA (fixo, também na busca
     manual); ler TODAS as páginas de cada loja e guardar os itemIds conhecidos em `dados/catalogo/<shopId>.json` (a 1ª leitura
     completa é a base, distribuída em várias noites); nas leituras seguintes (rodízio, ~60 lojas/noite, ajustado para caber
     em ~3 h) todo itemId fora da base = **NOVO** com data da detecção ("NOVO há X dias"); vendas 0–10 (configurável);
