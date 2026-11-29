@@ -8,9 +8,13 @@ import { perguntarClaude } from './claude.js';
 import { acharImagemCena, variacoesCena, escolherVariacao, fotosDoProduto, lerRoteiro, atualizarPrancha } from './storyboard.js';
 import { lerJson } from './dados.js';
 import { criarLog } from './log.js';
+import { referenciaFolha } from './modelos.js';
 
 export const CRITERIO_JUIZ = [
   'mesmo formato e mesmas cores do produto da foto real',
+  'realismo: foto de celular em ambiente real (nada de fundo de estúdio fora do formato "só produto"), escala e física plausíveis',
+  'estado do produto coerente com a cena pedida (ex.: limpando = fora da base; base encostada na parede)',
+  'pessoa igual à da folha de modelo, quando houver (rosto, cabelo, corpo, mãos)',
   'logo/marca legível e igual ao da foto (quando houver)',
   'produto sem deformação (partes faltando, derretidas, duplicadas ou tortas)',
   'sem objetos estranhos e sem textos, letras ou marcas d\'água inventados',
@@ -30,16 +34,17 @@ export function cenasParaJulgar(pasta, roteiro = lerRoteiro(pasta)) {
 }
 
 /** Texto do pedido ao Claude: foto real + opções de cada cena, resposta só em JSON. */
-export function pedidoJuiz({ fotos, cenas, roteiro }) {
+export function pedidoJuiz({ fotos, cenas, roteiro, folha = null }) {
   return [
     'Você é o juiz de qualidade de imagens geradas por IA para um vídeo de produto.',
     `Abra com a ferramenta Read a(s) foto(s) REAL(is) do produto: ${fotos.map((f) => `"${f}"`).join(', ')}.`,
+    ...(folha ? [`Abra também a folha da modelo (a pessoa das cenas tem de ser ESTA): "${folha}".`] : []),
     'Depois, para cada cena abaixo, abra TODAS as opções e escolha a que melhor respeita o critério, nesta ordem de importância:',
     ...CRITERIO_JUIZ.map((c, i) => `  ${i + 1}. ${c}`),
     '',
     ...cenas.map(({ n, opcoes }) => {
       const sb = roteiro?.storyboard?.[n - 1] ?? {};
-      return `Cena ${n} (${sb.papel ?? ''}) — pedido: ${String(sb.prompt_imagem ?? '').slice(0, 220)}\n${opcoes.map((o) => `  - "${o}"`).join('\n')}`;
+      return `Cena ${n} (${sb.papel ?? ''}) — pedido: ${String(sb.prompt_imagem ?? '').slice(0, 220)}${sb.estado_produto ? ` | estado do produto: ${sb.estado_produto}` : ''}\n${opcoes.map((o) => `  - "${o}"`).join('\n')}`;
     }),
     '',
     'Responda APENAS com JSON, sem texto antes ou depois:',
@@ -65,15 +70,18 @@ export function lerRespostaJuiz(texto) {
  * teste = true: não chama o Claude (fica a variação 1, motivo "Modo teste").
  * Retorna { julgadas, trocadas, erro }.
  */
-export async function julgarProduto({ pasta, cfg, teste = false, perguntar = perguntarClaude, aoLinha = () => {} }) {
+export async function julgarProduto({ pasta, cfg, teste = false, perguntar = perguntarClaude, aoLinha = () => {}, somente = null }) {
   const nome = path.basename(pasta);
   const log = criarLog(nome);
   const roteiro = lerRoteiro(pasta);
-  const cenas = cenasParaJulgar(pasta, roteiro);
+  const arq = path.join(pasta, 'storyboard', 'juiz.json');
+  const anterior = lerJson(arq);
+  // cenas já julgadas (ex.: a cena-mestre, julgada antes das outras) não são julgadas de novo
+  const cenas = cenasParaJulgar(pasta, roteiro).filter(({ n, opcoes }) => (!somente || somente.includes(n))
+    && !anterior?.cenas?.[n]?.aplicada);
   const out = { julgadas: 0, trocadas: 0, erro: null };
   if (!cenas.length) return out;
-  const arq = path.join(pasta, 'storyboard', 'juiz.json');
-  const registro = { quando: new Date().toISOString(), criterio: CRITERIO_JUIZ, cenas: {} };
+  const registro = { quando: new Date().toISOString(), criterio: CRITERIO_JUIZ, cenas: { ...(anterior?.cenas ?? {}) } };
   let respostas = {};
   if (teste) {
     for (const c of cenas) respostas[c.n] = { escolha: path.basename(c.opcoes[0]), motivo: 'Modo teste: fica a variação 1' };
@@ -81,8 +89,10 @@ export async function julgarProduto({ pasta, cfg, teste = false, perguntar = per
     aoLinha(`${nome}: Claude escolhendo a melhor variação de ${cenas.length} cena(s)…`);
     try {
       const fotos = fotosDoProduto(pasta).slice(0, 2);
+      const comPessoa = roteiro?.formato === 'pessoa' || roteiro?.formato === 'ugc_pov';
+      const folha = comPessoa && roteiro?.folha ? await referenciaFolha(cfg, roteiro.folha) : null;
       respostas = lerRespostaJuiz(await perguntar({
-        cfg, pedido: pedidoJuiz({ fotos, cenas, roteiro }), ferramentas: ['Read'], pastas: [pasta],
+        cfg, pedido: pedidoJuiz({ fotos, cenas, roteiro, folha }), ferramentas: ['Read'], pastas: [pasta, ...(folha ? [path.dirname(folha)] : [])],
         timeoutMs: (cfg.storyboard.juiz?.timeout_seg ?? 600) * 1000,
       }));
     } catch (e) {
@@ -96,7 +106,7 @@ export async function julgarProduto({ pasta, cfg, teste = false, perguntar = per
     const r = respostas[n];
     const valida = r && nomes.includes(r.escolha);
     const escolha = valida ? r.escolha : nomes[0];
-    registro.cenas[n] = { opcoes: nomes, escolha, variacao: nomes.indexOf(escolha) + 1, motivo: valida ? r.motivo : (r ? 'resposta inválida — fica a variação 1' : 'sem resposta — fica a variação 1') };
+    registro.cenas[n] = { opcoes: nomes, escolha, variacao: nomes.indexOf(escolha) + 1, motivo: valida ? r.motivo : (r ? 'resposta inválida — fica a variação 1' : 'sem resposta — fica a variação 1'), aplicada: true };
     if (valida) out.julgadas++;
     if (escolha !== nomes[0]) {
       escolherVariacao(pasta, n, escolha); // a escolhida vira cenaN.png (a antiga vira a variação)
@@ -117,3 +127,13 @@ export function jaJulgado(pasta) {
 }
 
 export const existeJuiz = (pasta) => existsSync(path.join(pasta, 'storyboard', 'juiz.json'));
+
+/** Esquece a escolha do juiz para uma cena (a imagem foi gerada de novo). */
+export function esquecerJuiz(pasta, n) {
+  const arq = path.join(pasta, 'storyboard', 'juiz.json');
+  const j = lerJson(arq);
+  if (j?.cenas?.[n]) {
+    delete j.cenas[n];
+    writeFileSync(arq, `${JSON.stringify(j, null, 2)}\n`, 'utf8');
+  }
+}

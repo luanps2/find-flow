@@ -7,6 +7,8 @@ import { narrarVersoes, temposDaFala } from './voz.js';
 import { planejarVersao } from './edicao/tempo.js';
 import { montarEditado } from './edicao/montar.js';
 import { escolherMusica } from './musica.js';
+import { revisarProduto, aplicarCorrecoes } from './revisao.js';
+import { localizarClaude } from './claude.js';
 import { gerarPost, validarTextoPost } from './post.js';
 import { validarRoteiro, PAPEIS } from './roteiro.js';
 import { atualizarStatus, atualizarMaterial, contarMaterial, temImagem, videosProntos, lerStatus, EXT_IMAGEM } from './status.js';
@@ -306,6 +308,34 @@ export async function montarProduto(pastaProduto, cfg, { refazer = false, versoe
       prog(1, 'erro', e.message.split('\n')[0]);
     }
     atualizarStatus(pasta, { versoes: { ...statusVersoes } });
+  }
+
+  // ---- revisão automática (técnica + folha de contato pelo Claude, 1 chamada) e correção de erro conhecido ----
+  const feitas = resultados.filter((r) => r.ok && !r.pulada);
+  if (feitas.length && cfg.edicao?.revisao?.ativo !== false) {
+    const ehTesteProd = !!(produto.teste || produto.simulado || cfg.modo_teste);
+    const dados = () => feitas.map((r) => {
+      const v = versoes.find((x) => x.id === r.id);
+      return { id: r.id, cenas: v.cenas, final: path.join(pasta, `final_${r.id}.mp4`), folha: path.join(pasta, `folha_${r.id}.jpg`), duracao: [12, 15].includes(Number(v.duracao_seg)) ? Number(v.duracao_seg) : null };
+    });
+    try {
+      aoProgresso({ produto: nomePasta, versao: feitas[0].id, etapa: 'render', progresso: 0.95, mensagem: 'revisando os vídeos' });
+      const rev = await revisarProduto({ pasta, roteiro, versoes: dados(), cfg, log, foto: material.melhorFoto,
+        comClaude: cfg.edicao?.revisao?.claude !== false && !ehTesteProd && !!localizarClaude(cfg) });
+      for (const r of feitas) {
+        const corr = rev[r.id]?.correcoes ?? [];
+        if (!corr.length || !(cfg.edicao?.revisao?.refazer ?? 1)) continue;
+        const n = aplicarCorrecoes(pasta, r.id, corr);
+        if (!n) continue;
+        log.info(`[${r.id}] revisão: ${n} correção(ões) no título/emoji — exportando de novo`);
+        roteiro = lerJson(path.join(pasta, 'roteiro.json'));
+        const versao = validarRoteiro(roteiro, cfg).versoes.find((x) => x.id === r.id);
+        r.duracao = await montarVersao({ pasta, produto, roteiro, versao, narracao: vozes[r.id], musica: await escolherMusica({ pasta, roteiro, produto, versao, indice: versoes.findIndex((x) => x.id === r.id), cfg, log }), material, cfg, log, aoMudarEtapa: () => {} });
+        r.revisado = true;
+      }
+    } catch (e) {
+      log.aviso(`Revisão: ${e.message.split(/\r?\n/)[0]}`);
+    }
   }
 
   resultados.sort((a, b) => a.id.localeCompare(b.id, 'pt-BR', { numeric: true }));

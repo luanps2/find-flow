@@ -37,6 +37,8 @@ import { entregarPendentes, arquivarDiasAntigos } from './armazenamento.js';
 import { gerarParaPostar } from './postagem.js';
 import { executarMontagem } from './montagem.js';
 import { atualizarDesconto } from './desconto.js';
+import { julgarClipes } from './juiz_video.js';
+import { gerarTrilhasProduto, trilhasFaltando } from './musica.js';
 
 const log = criarLog('produzir');
 const trava = criarTrava('producao');
@@ -291,7 +293,11 @@ export async function produzirDia({
       const alvos = precisam.filter(podeGerar);
       for (const [i, p] of alvos.entries()) {
         aoEvento({ tipo: 'etapa', etapa: 'imagens', estado: 'rodando', mensagem: `produto ${i + 1}/${alvos.length}` });
-        const r = await gerarImagensProduto({ pasta: p, cfg, teste: ehTeste(p), aoLinha: linha });
+        // a cena-mestre é julgada antes das outras (ela vira a referência do ambiente)
+        const julgarMestre = cfg.storyboard.juiz?.ativo && !ehTeste(p) && localizarClaude(cfg)
+          ? (n) => julgarProduto({ pasta: p, cfg, somente: [n], aoLinha: linha })
+          : null;
+        const r = await gerarImagensProduto({ pasta: p, cfg, teste: ehTeste(p), aoLinha: linha, julgarMestre });
         geradas += r.geradas;
         estado.contagem.imagens += r.geradas;
         for (const f of r.falhas) falha(`${path.basename(p)}: imagem ${f}`);
@@ -340,6 +346,31 @@ export async function produzirDia({
         for (const f of r.falhas) falha(`${path.basename(p)}: clipe ${f}`);
       }
       etapa('clipes', 'ok', `${gerados} clipe(s) gerado(s)`);
+    }
+
+    // juiz de vídeo: 3 quadros de cada clipe contra a foto real (1 chamada por produto por rodada);
+    // reprovado → outro seed; reprovado de novo → a cena usa a imagem (Ken Burns)
+    if (cfg.comfy.video.juiz?.ativo && localizarClaude(cfg)) {
+      const maxRodadas = Math.max(1, Number(cfg.comfy.video.juiz.rodadas) || 2);
+      for (const p of ativos.filter((x) => !ehTeste(x))) {
+        for (let rodada = 1; rodada <= maxRodadas; rodada++) {
+          aoEvento({ tipo: 'etapa', etapa: 'clipes', estado: 'rodando', mensagem: `conferindo os clipes (rodada ${rodada})` });
+          const j = await julgarClipes({ pasta: p, cfg, rodada, aoLinha: linha });
+          if (j.erro) { falha(`${path.basename(p)}: juiz de vídeo — ${j.erro}`); break; }
+          if (j.trocadosPorImagem.length) linha(`${path.basename(p)}: cena(s) ${j.trocadosPorImagem.join(', ')} com a imagem (clipe reprovado 2 vezes)`);
+          if (!j.reprovados.length) break;
+          linha(`${path.basename(p)}: refazendo ${j.reprovados.length} clipe(s) reprovado(s) com outro seed`);
+          const r = await gerarClipesProduto({ pasta: p, cfg, aoLinha: linha });
+          estado.contagem.clipes += r.gerados;
+        }
+      }
+    }
+
+    // trilha gerada (música "Gerar trilha"): ACE-Step no ComfyUI, depois dos clipes (o LTX já saiu da GPU)
+    for (const p of ativos.filter((x) => !ehTeste(x) && trilhasFaltando(x, cfg).length)) {
+      aoEvento({ tipo: 'etapa', etapa: 'clipes', estado: 'rodando', mensagem: 'gerando a trilha' });
+      const r = await gerarTrilhasProduto({ pasta: p, cfg, aoLinha: linha });
+      for (const f of r.falhas) falha(`${path.basename(p)}: ${f}`);
     }
 
     // ---------------- 5) montar + 6) postar ----------------

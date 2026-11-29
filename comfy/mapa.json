@@ -74,6 +74,12 @@
     "saida": {
       "no": "461",
       "_tipo": "SaveImageAdvanced"
+    },
+    "negativo": {
+      "no": "459:474",
+      "campo": "negative_prompt",
+      "acrescentar": "white studio backdrop, seamless background, duplicated product, extra parts, floating objects, deformed hands, extra fingers, wrong scale, product in the middle of the room, letters, captions",
+      "_tipo": "TextEncodeQwenImage21 — o FindFlow acrescenta isto ao negativo do workflow (realismo, Etapa R)"
     }
   },
   "video": {

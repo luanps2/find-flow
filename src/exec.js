@@ -46,7 +46,7 @@ export async function duracaoMidia(arquivo) {
 export async function infoVideo(arquivo) {
   const { stdout } = await executar('ffprobe', [
     '-v', 'error', '-show_entries',
-    'stream=codec_type,codec_name,width,height,r_frame_rate:format=duration',
+    'stream=codec_type,codec_name,profile,width,height,r_frame_rate,color_primaries,duration:format=duration',
     '-of', 'json', arquivo,
   ]);
   return JSON.parse(stdout);
