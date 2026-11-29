@@ -15,12 +15,12 @@ export function roteiroTeste(produto, versoes = 3) {
   const n = nomeCurto(produto.nome);
   const vendeu = /vendid/i.test(produto.observacoes ?? '');
   const storyboard = [
-    { cena: 1, papel: 'gancho', prompt_imagem: 'dramatic close-up of the product on a bright kitchen counter, soft window light', prompt_movimento: 'slow push-in towards the product' },
-    { cena: 2, papel: 'beneficio', prompt_imagem: "an adult person's hands using the product in a cozy home, medium shot", prompt_movimento: 'hands use the product calmly; static camera' },
-    { cena: 3, papel: 'beneficio', prompt_imagem: 'detail shot of the product finish with a blurred background', prompt_movimento: 'slow orbit around the product' },
-    { cena: 4, papel: 'modelo', prompt_imagem: 'a smiling adult woman holding the product in a modern living room', prompt_movimento: 'the woman lifts the product towards the camera' },
-    { cena: 5, papel: 'prova', prompt_imagem: 'the product on a wooden table next to its box, warm cozy light', prompt_movimento: 'gentle handheld camera drift' },
-    { cena: 6, papel: 'cta', prompt_imagem: 'the product centered on a clean light background, soft studio light', prompt_movimento: 'slow pull-back revealing the product' },
+    { cena: 1, papel: 'gancho', prompt_imagem: 'dramatic close-up of the product on a bright kitchen counter, soft window light', prompt_movimento: 'slow push-in towards the product', legenda_cena: `O ${n} em destaque na bancada` },
+    { cena: 2, papel: 'problema', prompt_imagem: "an adult person's hands using the product in a cozy home, medium shot", prompt_movimento: 'hands use the product calmly; static camera', legenda_cena: `Mãos usando o ${n} em casa` },
+    { cena: 3, papel: 'detalhe', prompt_imagem: 'detail shot of the product finish with a blurred background', prompt_movimento: 'slow orbit around the product', legenda_cena: `Detalhe do acabamento do ${n}` },
+    { cena: 4, papel: 'beneficio', prompt_imagem: 'a smiling adult woman holding the product in a modern living room', prompt_movimento: 'the woman lifts the product towards the camera', legenda_cena: `Mulher mostrando o ${n} na sala` },
+    { cena: 5, papel: 'prova', prompt_imagem: 'the product on a wooden table next to its box, warm cozy light', prompt_movimento: 'gentle handheld camera drift', legenda_cena: `O ${n} ao lado da caixa` },
+    { cena: 6, papel: 'cta', prompt_imagem: 'the product centered on a clean light background, soft studio light', prompt_movimento: 'slow pull-back revealing the product', legenda_cena: `O ${n} em destaque, fundo claro` },
   ];
   const modelos = [
     {

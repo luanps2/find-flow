@@ -97,20 +97,42 @@ export async function desenharClipeTeste(saida, { imagem, segundos = 4, fps = 24
  * Prancha: as N imagens lado a lado (miniaturas 9:16), com número e o texto
  * da tela embaixo de cada uma → storyboard.jpg para revisar de uma vez.
  */
-export async function gerarPrancha(saida, imagens, rotulos = []) {
+/** Quebra o texto em até `max` linhas de `largura` caracteres (corta com "…" se sobrar). */
+export function quebrarLinhas(textoLivre, largura = 26, max = 3) {
+  const linhas = [];
+  let atual = '';
+  for (const p of String(textoLivre ?? '').split(/\s+/).filter(Boolean)) {
+    if (atual && `${atual} ${p}`.length > largura) {
+      linhas.push(atual);
+      atual = p;
+    } else atual = atual ? `${atual} ${p}` : p;
+  }
+  if (atual) linhas.push(atual);
+  if (linhas.length > max) {
+    linhas.length = max;
+    linhas[max - 1] = `${linhas[max - 1].slice(0, largura - 1)}…`;
+  }
+  return linhas;
+}
+
+/**
+ * Prancha do storyboard: as imagens lado a lado, cada uma com o número da cena e a legenda (até 3 linhas)
+ * numa faixa embaixo. A legenda NUNCA vai dentro da imagem.
+ */
+export async function gerarPrancha(saida, imagens, rotulos = [], numeros = null) {
   saida = path.resolve(saida); // o ffmpeg roda numa pasta temporária: caminhos absolutos
   imagens = imagens.map((i) => path.resolve(i));
   const { tmp, temFonte, limpar } = pastaTemporaria();
   try {
     const L = 360;
     const A = 640;
-    const faixa = 120;
+    const faixa = 150;
     const entradas = imagens.flatMap((img) => ['-i', img]);
     const partes = imagens.map((_, i) =>
       `[${i}:v]scale=${L}:${A}:force_original_aspect_ratio=increase,crop=${L}:${A},` +
       `pad=${L}:${A + faixa}:0:0:color=0x161A22,format=rgb24` +
-      texto(tmp, temFonte, `n${i}`, `${i + 1}`, { tamanho: 40, y: A + 10, cor: '0xFF5A36' }) +
-      texto(tmp, temFonte, `r${i}`, String(rotulos[i] ?? '').slice(0, 22).toUpperCase(), { tamanho: 24, y: A + 64, cor: 'white' }) +
+      texto(tmp, temFonte, `n${i}`, `${numeros?.[i] ?? i + 1}`, { tamanho: 36, y: A + 8, cor: '0xFF5A36' }) +
+      quebrarLinhas(rotulos[i]).map((l, k) => texto(tmp, temFonte, `r${i}_${k}`, l, { tamanho: 22, y: A + 54 + k * 30, cor: 'white' })).join('') +
       `,pad=${L + 8}:${A + faixa}:4:0:color=0x0E1117[p${i}]`);
     const pilha = imagens.length > 1
       ? `${imagens.map((_, i) => `[p${i}]`).join('')}hstack=inputs=${imagens.length}[v]`

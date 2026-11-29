@@ -2,10 +2,15 @@
 // 6 imagens por produto, compartilhadas pelas versões; cada cena da versão aponta
 // para uma imagem ("imagem": 1..6):
 //   { "produto_en": "black robot vacuum", "texto_logo": "idali Life",
-//     "storyboard": [ { "cena": 1, "papel": "gancho", "prompt_imagem": "...", "prompt_movimento": "..." }, ... ],
+//     "storyboard": [ { "cena": 1, "papel": "gancho", "prompt_imagem": "...", "prompt_movimento": "...",
+//                       "legenda_cena": "O robô aspirador idali Life limpando sozinho" }, ... ],
 //     "versoes": [ { "id": "v1", "voz": "...", "cenas": [ { "imagem": 1, "texto_tela": "...", "narracao": "..." }, ... ],
 //                    "legenda_post": "...", "hashtags": [...] } ] }
 import { verificarValores, encontrarValores } from './validacao.js';
+
+/** Papéis fixos das 6 cenas do storyboard premium (v2, Fase 3). */
+export const PAPEIS = ['gancho', 'problema', 'detalhe', 'beneficio', 'prova', 'cta'];
+export const MAX_LEGENDA_CENA = 70; // caracteres (cabe em 3 linhas na prancha)
 
 export const PALAVRAS_POR_SEGUNDO = 3.3; // medido com edge-tts pt-BR a +8% (só a fala, 2026-11-28)
 const PAUSA_FALA_SEG = 0.26; // silêncio inicial da voz (~0,14 s) + cauda mantida (0,12 s)
@@ -63,8 +68,12 @@ export function validarRoteiro(roteiro, cfg) {
     const n = i + 1;
     if (Number(img.cena ?? n) !== n) avisos.push(`storyboard item ${n}: "cena" deveria ser ${n}`);
     if (!String(img.prompt_imagem ?? '').trim()) erros.push(`storyboard cena ${n}: sem prompt_imagem`);
+    if (esperadas === PAPEIS.length && img.papel !== PAPEIS[i]) avisos.push(`storyboard cena ${n}: papel "${img.papel ?? ''}" (deveria ser "${PAPEIS[i]}")`);
+    const legenda = String(img.legenda_cena ?? '').trim();
+    if (!legenda) avisos.push(`storyboard cena ${n}: sem legenda_cena`);
+    else if (legenda.length > MAX_LEGENDA_CENA) avisos.push(`storyboard cena ${n}: legenda_cena com ${legenda.length} caracteres (máx. ${MAX_LEGENDA_CENA})`);
     if (cfg.bloqueio_valores.ativo) {
-      for (const campo of ['prompt_imagem', 'prompt_movimento', 'prompt_video']) {
+      for (const campo of ['prompt_imagem', 'prompt_movimento', 'prompt_video', 'legenda_cena']) {
         const v = encontrarValores(img[campo], cfg.bloqueio_valores.padroes);
         if (v.length) (cfg.bloqueio_valores.acao === 'aviso' ? avisos : erros).push(`storyboard cena ${n} ${campo} contém valor: ${v.map((x) => `"${x}"`).join(', ')}`);
       }

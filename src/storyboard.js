@@ -128,14 +128,20 @@ function rotulosPorImagem(roteiro) {
   return rotulos;
 }
 
+/** Legenda de cada imagem na prancha: a legenda_cena (roteiro antigo: o texto da tela da v1). */
+function legendasPrancha(roteiro) {
+  const rotulos = rotulosPorImagem(roteiro);
+  return Object.fromEntries(roteiro.storyboard.map((item, i) => [i + 1, String(item.legenda_cena ?? '').trim() || rotulos[i + 1] || '']));
+}
+
 /** Recria a prancha storyboard/prancha.jpg com as imagens existentes. */
 export async function atualizarPrancha(pastaProduto, roteiro = lerRoteiro(pastaProduto)) {
   if (!ehStoryboard(roteiro)) return null;
-  const rotulos = rotulosPorImagem(roteiro);
+  const rotulos = legendasPrancha(roteiro);
   const nums = roteiro.storyboard.map((_, i) => i + 1).filter((n) => acharImagemCena(pastaProduto, n));
   if (!nums.length) return null;
   const saida = path.join(pastaProduto, ARQ_PRANCHA);
-  await gerarPrancha(saida, nums.map((n) => acharImagemCena(pastaProduto, n)), nums.map((n) => rotulos[n] ?? ''));
+  await gerarPrancha(saida, nums.map((n) => acharImagemCena(pastaProduto, n)), nums.map((n) => rotulos[n] ?? ''), nums);
   const antiga = path.join(pastaProduto, ARQ_PRANCHA_ANTIGA);
   if (existsSync(antiga)) unlinkSync(antiga);
   return saida;
@@ -285,6 +291,7 @@ export function estadoStoryboard(pasta) {
         papel: item.papel ?? '',
         prompt: item.prompt_imagem ?? '',
         texto_tela: rotulos[n] ?? '',
+        legenda_cena: item.legenda_cena ?? '',
         imagem: img ? path.basename(img) : null,
         variacoes: variacoesCena(pasta, n),
         clipe: clipe ? path.basename(clipe) : null,

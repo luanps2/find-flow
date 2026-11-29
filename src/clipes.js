@@ -38,9 +38,11 @@ export function montarPromptMovimento(item, roteiro = {}) {
   const movimento = String(item.prompt_movimento ?? item.prompt_video ?? '').trim() || 'slow subtle push-in';
   const produto = String(roteiro.produto_en ?? '').trim() || 'the product';
   const cena = String(item.prompt_imagem ?? '').trim();
+  const contexto = String(item.legenda_cena ?? '').trim(); // português: só contexto, nunca texto na tela
   return [
     `${movimento.replace(/\.?$/, '.')}`,
     cena ? `Scene: ${cena.replace(/\.?$/, '.')}` : null,
+    contexto ? `Context (Portuguese, do not write it on screen): "${contexto.replace(/"/g, "'")}".` : null,
     `Realistic smartphone footage of the ${produto}; it keeps exactly the same shape, colors and logo the whole time.`,
     'Natural, smooth, continuous motion. No cuts, no text, no captions, nobody talking to the camera.',
   ].filter(Boolean).join(' ');
