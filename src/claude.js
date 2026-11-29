@@ -5,6 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import os from 'node:os';
 import { RAIZ, pastaSaida } from './config.js';
+import { textoFolhas } from './modelos.js';
 
 export const FERRAMENTAS_PERMITIDAS = [
   'Read',
@@ -23,7 +24,8 @@ export const FERRAMENTAS_PERMITIDAS = [
 /** Texto do pedido "gerar roteiros do dia" com a pasta dos produtos (pode estar no SSD, fora do projeto). */
 export function pedidoRoteiros(cfg, dia, versoes = null) {
   const pasta = path.join(pastaSaida(cfg), dia);
-  return `gerar roteiros do dia ${dia} (${versoes ?? cfg.produzir?.versoes ?? 3} versões por produto, formato storyboard; pasta dos produtos: ${pasta})`;
+  return `gerar roteiros do dia ${dia} (${versoes ?? cfg.produzir?.versoes ?? 2} versões por produto, formato storyboard; pasta dos produtos: ${pasta}). ` +
+    `Siga a skill .claude/skills/findflow-storyboard/SKILL.md. Folhas de modelo disponíveis: ${textoFolhas(cfg)}.`;
 }
 
 export function regraPastaExterna(pasta) {
