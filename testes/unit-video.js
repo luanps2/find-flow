@@ -68,3 +68,47 @@ test('prancha: legenda em até 3 linhas; prompt do clipe leva a legenda como con
   assert.match(p, /Context \(Portuguese, do not write it on screen\): "Robô 'idali' na sala"/);
   assert.match(p, /no text/);
 });
+
+// ---------------- juiz das variações ----------------
+import { mkdtempSync, mkdirSync, writeFileSync as gravar, existsSync, readFileSync, statSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { julgarProduto, lerRespostaJuiz, cenasParaJulgar, jaJulgado } from '../src/juiz.js';
+import { desenharCenaTeste, desenharFotoTeste } from '../src/imagens.js';
+
+test('juiz: lê a resposta, aplica a escolha (vira cenaN.png) e grava o motivo', async () => {
+  assert.deepEqual(lerRespostaJuiz('ok: [{"cena":1,"escolha":"C:/x/cena1_v2.png","motivo":"logo legível"}]'), { 1: { escolha: 'cena1_v2.png', motivo: 'logo legível' } });
+  const pasta = mkdtempSync(path.join(os.tmpdir(), 'juiz-'));
+  try {
+    mkdirSync(path.join(pasta, 'storyboard'), { recursive: true });
+    mkdirSync(path.join(pasta, 'fotos'), { recursive: true });
+    await desenharFotoTeste(path.join(pasta, 'fotos', 'foto1.jpg'), { rotulo: 'teste', indice: 1 });
+    gravar(path.join(pasta, 'roteiro.json'), JSON.stringify(roteiroTeste({ nome: 'Fone Bluetooth' }, 2)));
+    for (const n of [1, 2]) {
+      await desenharCenaTeste(path.join(pasta, 'storyboard', `cena${n}.png`), { foto: path.join(pasta, 'fotos', 'foto1.jpg'), numero: n });
+      await desenharCenaTeste(path.join(pasta, 'storyboard', `cena${n}_v2.png`), { foto: path.join(pasta, 'fotos', 'foto1.jpg'), numero: n + 10 });
+    }
+    const tamanhoV2 = statSync(path.join(pasta, 'storyboard', 'cena1_v2.png')).size;
+    assert.equal(cenasParaJulgar(pasta).length, 2);
+    let pedido = null;
+    const r = await julgarProduto({
+      pasta, cfg,
+      perguntar: async (o) => { pedido = o; return '[{"cena":1,"escolha":"cena1_v2.png","motivo":"cores iguais à foto"},{"cena":2,"escolha":"cena2.png","motivo":"sem deformação"}]'; },
+    });
+    assert.deepEqual(r, { julgadas: 2, trocadas: 1, erro: null });
+    assert.deepEqual(pedido.ferramentas, ['Read']);
+    assert.match(pedido.pedido, /foto1\.jpg/);
+    assert.equal(statSync(path.join(pasta, 'storyboard', 'cena1.png')).size, tamanhoV2); // a v2 virou a principal
+    const j = JSON.parse(readFileSync(path.join(pasta, 'storyboard', 'juiz.json'), 'utf8'));
+    assert.equal(j.cenas[1].variacao, 2);
+    assert.equal(j.cenas[1].motivo, 'cores iguais à foto');
+    assert.ok(jaJulgado(pasta));
+    assert.ok(existsSync(path.join(pasta, 'storyboard', 'prancha.jpg')));
+    // juiz falhou → fica a variação 1, com o erro registrado
+    const r2 = await julgarProduto({ pasta, cfg, perguntar: async () => { throw new Error('sem cota'); } });
+    assert.equal(r2.erro, 'sem cota');
+    assert.equal(r2.trocadas, 0);
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+});

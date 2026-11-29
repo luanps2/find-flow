@@ -45,7 +45,8 @@ function htmlStoryboard(ctx, p, sb) {
               ? `<img src="/api/arquivo/${url(ctx.dia, p.pasta, 'storyboard', c.imagem)}?v=${versao}" alt="Cena ${c.n}" loading="lazy">`
               : '<div class="sem-imagem">ainda não gerada</div>'}
             ${c.clipe ? '<span class="selo-clipe" title="Esta cena está animada">animada</span>' : ''}
-            <figcaption><b>${c.n}</b> ${esc(c.texto_tela || c.papel)}</figcaption>
+            <figcaption><b>${c.n}</b> ${esc(c.legenda_cena || c.texto_tela || c.papel)}</figcaption>
+            ${c.juiz ? `<details class="juiz"><summary>Escolha do Claude</summary><small>Opção ${c.juiz.variacao}: ${esc(c.juiz.motivo)}</small></details>` : ''}
             ${c.variacoes?.length ? `
               <div class="variacoes" role="group" aria-label="Outras opções da cena ${c.n}">
                 ${c.variacoes.map((v) => `

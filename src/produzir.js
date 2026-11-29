@@ -12,7 +12,7 @@
 //   opções: --dia AAAA-MM-DD  --quantidade N (ou --qtd N)  --sim (não perguntar)  --continuar
 //
 // Retomada: cada etapa pula o que já está pronto. Se cair no meio, rode de novo.
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync, renameSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import readline from 'node:readline/promises';
@@ -22,13 +22,14 @@ import { dataLocal, criarLog } from './log.js';
 import { temShopee, carregarEnv } from './env.js';
 import { lerJson, gravarJson } from './dados.js';
 import { criarTrava } from './trava.js';
-import { listarProdutosDoDia, atualizarMaterial, atualizarResumoDia, videosProntos, lerStatus } from './status.js';
+import { listarProdutosDoDia, atualizarMaterial, atualizarResumoDia, videosProntos, lerStatus, atualizarStatus } from './status.js';
 import { minerarDia } from './minerar.js';
 import { executarClaude, localizarClaude, pedidoRoteiros } from './claude.js';
 import { escreverRoteiroTeste } from './roteiro_teste.js';
 import { validarRoteiro, ehStoryboard } from './roteiro.js';
 import { imagensFaltando, gerarImagensProduto, lerRoteiro, produtoDeTeste } from './storyboard.js';
 import { gerarClipesProduto, clipesFaltando, cenasAnimadas } from './clipes.js';
+import { julgarProduto, cenasParaJulgar, jaJulgado } from './juiz.js';
 import { garantirComfy } from './provedores/comfy/cliente.js';
 import { espacoDisco } from './disco.js';
 import { mediasDeTempo } from './tempos.js';
@@ -94,7 +95,9 @@ export function estimarProducao({ cfg, dia, quantidade = null, teste = null }) {
   }
   const medias = mediasDeTempo();
   const versoes = cfg.produzir.versoes;
-  const segGpu = sim ? 0 : imagens * (medias.imagem?.media_seg ?? 20) + clipes * (medias.video?.media_seg ?? 70);
+  // cada imagem do storyboard sai em N variações (o juiz escolhe a melhor)
+  const variacoes = Math.max(1, Math.min(3, Number(cfg.comfy.imagem.variacoes_por_cena) || 1));
+  const segGpu = sim ? 0 : imagens * variacoes * (medias.imagem?.media_seg ?? 20) + clipes * (medias.video?.media_seg ?? 70);
   const segMontagem = montagens * versoes * (medias.montagem?.media_seg ?? 20);
   const avisos = [];
   if (!sim) {
@@ -235,14 +238,29 @@ export async function produzirDia({
       etapa('roteiros', r.ok && !aindaSem.length ? 'ok' : 'erro',
         `${semRoteiro.length - aindaSem.length} de ${semRoteiro.length} roteiro(s)${r.ok ? '' : ` — Claude terminou com erro (código ${r.codigo})`}`);
     }
-    // roteiros inválidos não seguem (o montar.js também recusaria)
+    // roteiro inválido: o Claude tenta mais uma vez (o inválido fica como roteiro.invalido.json)
+    const invalidos = (lista) => lista.filter((p) => {
+      const r = lerRoteiro(p);
+      return r && validarRoteiro(r, cfg).erros.length;
+    });
+    const ruins = invalidos(produtos);
+    if (ruins.length && !sim && localizarClaude(cfg)) {
+      for (const p of ruins) renameSync(path.join(p, 'roteiro.json'), path.join(p, 'roteiro.invalido.json'));
+      linha(`Claude: refazendo ${ruins.length} roteiro(s) com erro…`);
+      await executarClaude({ cfg, pedido: pedidoRoteiros(cfg, dia), aoLinha: (t) => aoEvento({ tipo: 'linha', texto: t }) });
+      // não refez: volta o roteiro antigo (com o erro), para você corrigir na aba Roteiros
+      for (const p of ruins) if (!existsSync(path.join(p, 'roteiro.json'))) renameSync(path.join(p, 'roteiro.invalido.json'), path.join(p, 'roteiro.json'));
+    }
+    // roteiros inválidos não seguem (o montar.js também recusaria); o resto do lote continua
     const validos = [];
     for (const p of produtos) {
       const roteiro = lerRoteiro(p);
       if (!roteiro) continue;
       const v = validarRoteiro(roteiro, cfg);
-      if (v.erros.length) falha(`${path.basename(p)}: roteiro com erro — ${v.erros[0]}`);
-      else validos.push(p);
+      if (v.erros.length) {
+        falha(`${path.basename(p)}: precisa de roteiro — ${v.erros[0]}`);
+        atualizarStatus(p, { roteiro: { estado: 'precisa de roteiro', erro: v.erros[0] } });
+      } else validos.push(p);
       atualizarMaterial(p);
     }
 
@@ -278,6 +296,17 @@ export async function produzirDia({
         for (const f of r.falhas) falha(`${path.basename(p)}: imagem ${f}`);
       }
       etapa('imagens', 'ok', `${geradas} imagem(ns) gerada(s)${alvos.length < precisam.length ? ` · ${precisam.length - alvos.length} produto(s) com as fotos (ComfyUI indisponível)` : ''}`);
+    }
+    // juiz: com 2+ variações por cena, o Claude escolhe a melhor (1 chamada por produto)
+    if (cfg.storyboard.juiz?.ativo) {
+      const paraJulgar = ativos.filter((p) => cenasParaJulgar(p).length && !jaJulgado(p));
+      for (const [i, p] of paraJulgar.entries()) {
+        aoEvento({ tipo: 'etapa', etapa: 'imagens', estado: 'rodando', mensagem: `escolhendo as melhores imagens ${i + 1}/${paraJulgar.length}` });
+        const j = await julgarProduto({ pasta: p, cfg, teste: ehTeste(p) || !localizarClaude(cfg), aoLinha: linha });
+        if (j.erro) falha(`${path.basename(p)}: juiz das imagens — ${j.erro} (fica a variação 1)`);
+        else if (j.julgadas) linha(`${path.basename(p)}: juiz escolheu ${j.julgadas} cena(s), ${j.trocadas} trocada(s)`);
+        estado.contagem.julgados = (estado.contagem.julgados ?? 0) + 1;
+      }
     }
 
     // pausa opcional para revisar a prancha antes dos clipes (que demoram mais)

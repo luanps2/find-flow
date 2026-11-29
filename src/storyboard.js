@@ -173,9 +173,11 @@ export async function gerarImagensProduto({ pasta, cfg, teste = false, somente =
 
   if (teste) {
     aoLinha(`${nome}: desenhando ${faltam.length} imagem(ns) de teste`);
+    const variacoes = Math.max(1, Math.min(3, Number(cfg.comfy.imagem.variacoes_por_cena) || 1));
     for (const n of faltam) {
       try {
         await desenharCenaTeste(path.join(pasta, PASTA, `cena${n}.png`), { foto: refs[0], numero: n });
+        for (let v = 2; v <= variacoes; v++) await desenharCenaTeste(path.join(pasta, PASTA, `cena${n}_v${v}.png`), { foto: refs[0], numero: n });
         out.geradas++;
       } catch (e) {
         out.falhas.push(`cena${n}: ${e.message}`);
@@ -277,6 +279,7 @@ export function estadoStoryboard(pasta) {
   if (!ehStoryboard(roteiro)) return { existe: false, cenas: [] };
   const rotulos = rotulosPorImagem(roteiro);
   const st = lerJson(path.join(pasta, 'status.json')) ?? {};
+  const juiz = lerJson(path.join(pasta, PASTA, 'juiz.json'));
   return {
     existe: true,
     // entregue: vídeos já no HD externo e imagens removidas do SSD (fica a prancha)
@@ -292,6 +295,7 @@ export function estadoStoryboard(pasta) {
         prompt: item.prompt_imagem ?? '',
         texto_tela: rotulos[n] ?? '',
         legenda_cena: item.legenda_cena ?? '',
+        juiz: juiz?.cenas?.[n] ? { variacao: juiz.cenas[n].variacao, motivo: juiz.cenas[n].motivo } : null,
         imagem: img ? path.basename(img) : null,
         variacoes: variacoesCena(pasta, n),
         clipe: clipe ? path.basename(clipe) : null,

@@ -145,10 +145,12 @@ async function main() {
     await nav.clicar('a[data-aba="material"]');
     await nav.esperar('document.querySelectorAll(".cena-sb img").length >= 12', { nome: 'storyboard', ms: 20000 });
     await nav.avaliar(preparar);
-    const imgs = await nav.avaliar('document.querySelectorAll(".cena-sb img").length');
+    const imgs = await nav.avaliar('document.querySelectorAll(".cena-sb > img").length');
+    const opcoes = await nav.avaliar('document.querySelectorAll(".cena-sb .variacao").length');
+    const juiz = await nav.avaliar('document.querySelectorAll(".cena-sb .juiz").length');
     const clipes = await nav.avaliar('document.querySelectorAll(".selo-clipe").length');
     const pranchas = await nav.avaliar('document.querySelectorAll(\'a[href*="/api/prancha/"]\').length');
-    ok('Material: 6 imagens por produto, clipe no gancho e prancha', imgs === 12 && clipes === 2 && pranchas === 2, `${imgs} imagens, ${clipes} clipes, ${pranchas} pranchas`);
+    ok('Material: 6 imagens por produto (+ a 2ª opção de cada), escolha do juiz, clipe no gancho e prancha', imgs === 12 && opcoes === 12 && juiz === 12 && clipes === 2 && pranchas === 2, `${imgs} imagens, ${opcoes} opções, ${juiz} escolhas, ${clipes} clipes, ${pranchas} pranchas`);
     const prancha = await fetch(`${BASE}${await nav.avaliar('document.querySelector(\'a[href*="/api/prancha/"]\').getAttribute("href")')}`);
     ok('Prancha storyboard.jpg abre', prancha.ok && prancha.headers.get('content-type')?.includes('image'));
     await nav.capturar('p05-material-storyboard');

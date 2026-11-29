@@ -84,11 +84,16 @@ export function descreverEvento(ev) {
  * Pergunta simples ao Claude (sem ferramentas, fora do projeto — não carrega o CLAUDE.md).
  * Retorna o texto da resposta. Usado pela mineração (nota de potencial de vídeo).
  */
-export function perguntarClaude({ cfg, pedido, timeoutMs = 600000 }) {
+export function perguntarClaude({ cfg, pedido, timeoutMs = 600000, ferramentas = [], pastas = [] }) {
   const exe = localizarClaude(cfg);
   if (!exe) return Promise.reject(new Error('Claude Code não encontrado. Instale a CLI ou defina "claude.caminho" no config.json.'));
+  // ferramentas: ex. ['Read'] para o juiz ver as imagens; pastas: liberadas com --add-dir (só leitura com Read)
+  const extras = [
+    ...pastas.flatMap((p) => ['--add-dir', p]),
+    ...(ferramentas.length ? ['--allowedTools', ...ferramentas] : []),
+  ];
   return new Promise((resolve, reject) => {
-    const proc = spawn(exe, ['-p', pedido, '--output-format', 'json', '--permission-mode', 'default'], {
+    const proc = spawn(exe, ['-p', pedido, '--output-format', 'json', '--permission-mode', 'default', ...extras], {
       cwd: os.tmpdir(), windowsHide: true, env: process.env, stdio: ['ignore', 'pipe', 'pipe'],
     });
     let saida = '';

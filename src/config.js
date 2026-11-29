@@ -149,7 +149,7 @@ const PADRAO = {
     versoes: 2, // versões por produto (ganchos diferentes)
     pausar_no_storyboard: false,
   },
-  storyboard: { cenas: 6 },
+  storyboard: { cenas: 6, juiz: { ativo: true, timeout_seg: 600 } }, // juiz: o Claude escolhe a melhor variação de cada cena
   // ComfyUI local (GPU): imagens com Qwen Image 2.1 e clipes com LTX-2.3.
   // Fallback único: se o ComfyUI falhar, o vídeo sai com as fotos do produto (Ken Burns).
   comfy: {
@@ -165,7 +165,7 @@ const PADRAO = {
     imagem: {
       qualidade: 'padrao', // padrao | alta
       resolucoes: { padrao: [768, 1344], alta: [1024, 1792] },
-      variacoes_por_cena: 1,
+      variacoes_por_cena: 2, // o juiz (Claude) escolhe a melhor
       max_referencias: 2, // foto principal (image_1) + um close de logo/detalhe (image_2)
     },
     video: {
