@@ -5,8 +5,9 @@
 //     "storyboard": [ { "cena": 1, "papel": "gancho", "prompt_imagem": "...", "prompt_movimento": "...",
 //                       "legenda_cena": "O robô aspirador idali Life limpando sozinho" }, ... ],
 //     "versoes": [ { "id": "v1", "voz": "...", "cenas": [ { "imagem": 1, "texto_tela": "...", "narracao": "..." }, ... ],
-//                    "legenda_post": "...", "hashtags": [...] } ] }
+//                    "post": { "emojis": ["🤖", "🧹"], "hashtags": ["#roboaspirador", "#limpeza", "#casa"] } } ] }
 import { verificarValores, encontrarValores } from './validacao.js';
+import { validarPostRoteiro } from './post.js';
 
 /** Papéis fixos das 6 cenas do storyboard premium (v2, Fase 3). */
 export const PAPEIS = ['gancho', 'problema', 'detalhe', 'beneficio', 'prova', 'cta'];
@@ -102,14 +103,20 @@ export function validarRoteiro(roteiro, cfg) {
       if (palavrasTela > 4) avisos.push(`${p} cena ${n}: texto_tela com ${palavrasTela} palavras (máx. 4)`);
     });
     const ultima = v.cenas.at(-1) ?? {};
-    if (!/link|descri|confer|corre|garant/i.test(`${ultima.narracao ?? ''} ${ultima.texto_tela ?? ''}`)) {
-      avisos.push(`${p}: a última cena deveria ser o CTA ("o link está na descrição")`);
+    const fimTxt = `${ultima.narracao ?? ''} ${ultima.texto_tela ?? ''}`;
+    if (!/link/i.test(fimTxt) || !/descri/i.test(fimTxt)) {
+      avisos.push(`${p}: a última cena deveria ser o CTA com "link na descrição"`);
     }
     const dur = estimarDuracao(v, cfg);
     const alvo = cfg.duracao_alvo ?? { min: 12, max: 15 };
     if (dur < alvo.min || dur > alvo.max) avisos.push(`${p}: duração estimada ${dur.toFixed(1)}s (alvo ${alvo.min}–${alvo.max}s)`);
-    if (!v.legenda_post) avisos.push(`${p}: sem legenda_post`);
-    if (!v.hashtags || (Array.isArray(v.hashtags) && v.hashtags.length === 0)) avisos.push(`${p}: sem hashtags`);
+    // post (emojis + hashtags): roteiro antigo, sem "post", só avisa (o post sai sem emojis)
+    if (!v.post) avisos.push(`${p}: sem "post" (2 emojis do produto e 3 a 6 hashtags)`);
+    else {
+      const r = validarPostRoteiro(v.post, cfg);
+      erros.push(...r.erros.map((e) => `${p}: ${e}`));
+      avisos.push(...r.avisos.map((e) => `${p}: ${e}`));
+    }
 
     const cenasNumeradas = v.cenas.map((c, i) => ({ ...c, numero: i + 1 }));
     for (const prob of verificarValores(v, cenasNumeradas, cfg)) {

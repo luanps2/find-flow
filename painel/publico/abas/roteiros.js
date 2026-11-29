@@ -54,8 +54,9 @@ function paraEdicao(roteiro) {
       ...v,
       id: v.id ?? `v${i + 1}`,
       voz: v.voz ?? (formatoVersoes ? '' : base.voz ?? ''),
-      legenda_post: v.legenda_post ?? base.legenda_post ?? '',
-      hashtags: Array.isArray(v.hashtags ?? base.hashtags) ? (v.hashtags ?? base.hashtags).join(' ') : (v.hashtags ?? base.hashtags ?? ''),
+      // post: 2 emojis do produto + 3 a 6 hashtags (o nome vem do anúncio e o #publi vai no fim sozinho)
+      emojis: (v.post?.emojis ?? []).join(' '),
+      hashtags: (() => { const h = v.post?.hashtags ?? v.hashtags ?? base.hashtags ?? []; return Array.isArray(h) ? h.join(' ') : String(h); })(),
       cenas: (v.cenas ?? []).map((c) => ({ ...c })),
     })),
   };
@@ -71,7 +72,13 @@ function paraSalvar() {
     versoes: edicao.versoes.map((v) => {
       const saida = { ...v };
       if (!saida.voz) delete saida.voz;
-      saida.hashtags = String(v.hashtags ?? '').split(/[\s,]+/).filter(Boolean);
+      saida.post = {
+        emojis: String(v.emojis ?? '').split(/[\s,]+/).filter(Boolean),
+        hashtags: String(v.hashtags ?? '').split(/[\s,]+/).filter(Boolean),
+      };
+      delete saida.emojis;
+      delete saida.hashtags;
+      delete saida.legenda_post;
       saida.cenas = v.cenas.map((c) => {
         const cena = { ...c };
         for (const k of ['arquivo', 'inicio', 'duracao']) if (cena[k] === '' || cena[k] == null) delete cena[k];
@@ -106,8 +113,8 @@ function htmlEditor(produto, vozes) {
             ${vozes.map((z) => `<option ${z === v.voz ? 'selected' : ''}>${esc(z)}</option>`).join('')}
             ${v.voz && !vozes.includes(v.voz) ? `<option selected>${esc(v.voz)}</option>` : ''}
           </select></label>
-        <label><span class="rotulo">Hashtags (separadas por espaço)</span><input data-campo="hashtags" value="${esc(v.hashtags)}"></label>
-        <label class="inteira"><span class="rotulo">Legenda do post</span><textarea data-campo="legenda_post" rows="2">${esc(v.legenda_post)}</textarea></label>
+        <label><span class="rotulo">Emojis do post (2, ligados ao produto)</span><input data-campo="emojis" value="${esc(v.emojis)}" placeholder="🤖 🧹"></label>
+        <label class="inteira"><span class="rotulo">Hashtags do post (3 a 6, separadas por espaço; o #publi entra sozinho no fim)</span><input data-campo="hashtags" value="${esc(v.hashtags)}" placeholder="#roboaspirador #limpeza #casa"></label>
       </div>
       <h3>Cenas</h3>
       <div id="cenas">
@@ -154,6 +161,8 @@ function htmlStoryboardEditor() {
               <textarea data-sb="${j}" data-k="prompt_imagem" rows="2">${esc(sb.prompt_imagem ?? '')}</textarea></label>
             <label><span class="rotulo">Movimento, se virar clipe</span>
               <input data-sb="${j}" data-k="prompt_movimento" value="${esc(sb.prompt_movimento ?? sb.prompt_video ?? '')}"></label>
+            <label><span class="rotulo">Legenda da cena (português, aparece na prancha)</span>
+              <input data-sb="${j}" data-k="legenda_cena" maxlength="70" value="${esc(sb.legenda_cena ?? '')}"></label>
           </div>
         </div>`).join('')}
     </details>`;
@@ -272,14 +281,14 @@ async function abrirProduto(pasta, ctx) {
     area.innerHTML = `<div class="cartao vazio"><strong>Este produto ainda não tem roteiro</strong>
       Use "Gerar roteiros do dia" ou <button class="btn secundario pequeno" id="btn-criar-roteiro">criar do zero</button></div>`;
     $('#btn-criar-roteiro').addEventListener('click', () => {
-      const papeis = ['gancho', 'beneficio', 'beneficio', 'modelo', 'prova', 'cta'];
+      const papeis = ['gancho', 'problema', 'detalhe', 'beneficio', 'prova', 'cta'];
       edicao = paraEdicao({
         produto_en: '',
-        storyboard: papeis.map((papel, i) => ({ cena: i + 1, papel, prompt_imagem: '', prompt_movimento: '' })),
+        storyboard: papeis.map((papel, i) => ({ cena: i + 1, papel, prompt_imagem: '', prompt_movimento: '', legenda_cena: '' })),
         versoes: [{
           id: 'v1',
           cenas: papeis.map((_, i) => (i === 5 ? { imagem: 6, texto_tela: 'Link na descrição', narracao: 'O link está na descrição!' } : { imagem: i + 1, texto_tela: '', narracao: '' })),
-          legenda_post: '', hashtags: ['#achadinhos', '#shopee'],
+          post: { emojis: [], hashtags: ['#achadinhos', '#shopee'] },
         }],
       });
       edicao.sujo = true;

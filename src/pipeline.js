@@ -6,7 +6,7 @@ import { gerarNarracao } from './tts.js';
 import { renderizarCena } from './cenas.js';
 import { gerarAss } from './legendas.js';
 import { montarNarracao, mixarAudio, renderizarFinal, validarFinal, listarMusicas, usaXfade } from './render.js';
-import { gerarPost } from './post.js';
+import { gerarPost, validarTextoPost } from './post.js';
 import { validarRoteiro } from './roteiro.js';
 import { atualizarStatus, atualizarMaterial, contarMaterial, temImagem, videosProntos, lerStatus, EXT_IMAGEM } from './status.js';
 import { duracaoMidia, infoVideo } from './exec.js';
@@ -212,7 +212,10 @@ async function montarVersao({ pasta, produto, versao, voz, musica, material, cfg
   }
 
   // ---------- 6) Post ----------
-  gerarPost({ produto, roteiro: versao, arquivo: path.join(pasta, `post_${id}.txt`) });
+  const textoPost = gerarPost({ produto, roteiro: versao, arquivo: path.join(pasta, `post_${id}.txt`) });
+  // validação automática do post (formato, emojis, #publi no fim, link, sem preço)
+  const probPost = validarTextoPost(textoPost, cfg);
+  if (probPost.length) log.aviso(`[${id}] Post fora do padrão: ${probPost.join('; ')}`);
   if (!cfg.manter_trabalho) rmSync(trabalho, { recursive: true, force: true });
   return Math.round((await duracaoMidia(final)) * 100) / 100;
 }
