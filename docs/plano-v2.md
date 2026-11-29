@@ -13,7 +13,7 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
   pasta `modelo/`, upload de modelo/clipe, prompts para copiar, formato antigo de roteiro (`tipo`/`arquivo`/`inicio`).
   Renomeados: `video_ia.js` → `clipes.js`, `roteiro_simulado.js` → `roteiro_teste.js`, `simulado` → `modo_teste` / `--teste`.
   Estimativa em minutos. Modo teste não grava em `dados/minerados.json`. Testes: produção 21/21, painel (--sem-claude) 24/24.
-- [ ] **2. Mineração de oportunidades** (+ índice dos feeds + verificador opcional)
+- [ ] **2. Mineração de oportunidades** (+ Explorar produtos manual + extensão do Chrome)
   - [x] **2.1 Calibração** (2026-11-28): `src/calibracao.js` (`amostraCalibracao`, `tabelaCalibracao`; CLI `node src/calibracao.js`)
     gerou `docs/calibracao-fase2.md` — 20 produtos de 345 lidos (6 palavras-chave × 2 páginas, relevância), espalhados
     por itemId (4,6 bi → 58,2 bi), com vendas, nota, tipo de loja (`shopType`), comissão, comissão extra do vendedor e link.
@@ -31,7 +31,31 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
     5089 produtos, 3569 aprovados, 327 lançamentos, 5 páginas com falha, ~25 min. Amostra de 20 em `docs/calibracao-fase2.md`.
     Pontos para o usuário decidir: filtro de título derruba títulos SEO de loja oficial ("Quadro … Quadro … Quadro") e nomes
     curtos de marca ("Total Reset"); a rodada de 40 lojas leva ~25 min.
-  - [ ] **2.3 Aguardando o usuário conferir a nova amostra** — só depois construir a pontuação e o verificador de vídeos.
+  - [x] **2.3 Amostra conferida** (2026-11-28): "melhor, mas ainda pouco pertinente". Plano refinado aprovado com mudanças:
+    **verificador de vídeos e penalidade por concorrência saíram do plano**; detecção de NOVOS por catálogo completo.
+  - [ ] **2.4 Regras fixas + catálogo completo por loja** — loja oficial (`shopType [1]`) OBRIGATÓRIA (fixo, também na busca
+    manual); ler TODAS as páginas de cada loja e guardar os itemIds conhecidos em `dados/catalogo/<shopId>.json` (a 1ª leitura
+    completa é a base, distribuída em várias noites); nas leituras seguintes (rodízio, ~60 lojas/noite, ajustado para caber
+    em ~3 h) todo itemId fora da base = **NOVO** com data da detecção ("NOVO há X dias"); vendas 0–10 (configurável);
+    comissão total ≥ 12%; filtro de título só para títulos quebrados (não recusa SEO nem nome curto de marca);
+    categorias preferidas/bloqueadas no config; histórico (nunca repetir). Medir tempo da leitura completa e páginas por loja.
+    Feeds oficiais (`listItemFeeds`/`getItemFeedData`): investigar delta, tipo de loja, categorias e imagens e **informar o
+    usuário antes de usar**.
+  - [ ] **2.5 Pontuação "oportunidade" 0–100** (pesos aprovados, no config): comissão R$ 30 (log, R$ 30 = cheio) · extra do
+    vendedor 20 (proporcional, 30% = cheio) · NOVO 15 · top 10% da loja 5 · vendas 10 (0 = cheio, 10 = zero) · potencial
+    de vídeo 20 (Claude, 1 chamada para os 50 melhores: demonstrar / problema / impulso / apelo visual, 0–10 + motivo).
+    Multiplicadores: preço fora de R$ 30–200 ×0,85; categoria preferida ×1,1; nota da loja < 4,5 ×0,9. Sem nota não perde.
+    Motivo no card ("Loja oficial · NOVO há 2 dias · 0 vendas · R$ 89,90 · 33% = R$ 29,67 (+30% extra) · potencial 8/10").
+    **Calibração: rodada real → 20 melhores com "NOVO há X dias", motivo e link → PARAR para o usuário conferir.**
+  - [ ] **2.6 Explorar produtos — servidor**: busca com filtros (palavra-chave, loja oficial por nome, preço, comissão mínima,
+    só com extra, vendas máx., só NOVOS, ocultar divulgados); ordenação (pontuação, mais novos, comissão R$, vendas);
+    Adicionar (vai para a esteira, mesmo storyboard/vídeo) / Ignorar (`dados/ignorados.json`); "Adicionar por link"
+    (inclusive `s.shopee`, resolve o itemId pela API e mostra o card para confirmar); "System Error" → aviso + tentar de novo.
+  - [ ] **2.7 Explorar produtos — tela** (skill findflow-ui): grade de cards (imagem, nome, loja, preço, comissão % e R$ Shopee
+    + extra, vendas, nota da loja, selo "NOVO há X dias", pontuação, Adicionar/Ignorar), filtros, lista de lojas com
+    "Novidades da loja" (abre a loja na Shopee ordenada por mais recentes, no navegador normal), campo "Adicionar por link".
+  - [ ] **2.8 Extensão do Chrome** (`extensao/`, modo desenvolvedor, instruções no README): na página de produto da Shopee,
+    botão "Adicionar ao FindFlow" envia só a URL clicada para o painel local; não navega sozinha nem lê outras páginas.
 - [ ] **3. Storyboard premium**
 - [ ] **4. Vídeo premium + legenda do post**
 - [ ] **5. Interface nova (tela única)**
@@ -42,7 +66,8 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
    **Calibrar:** pegar ~20 produtos, mostrar itemId, vendas e nota; o usuário confere alguns na Shopee. Incluir "novo" no motivo do card.
 2. **Imagens extras:** usar os **feeds oficiais** (`listItemFeeds` / `getItemFeedData`) — `image_link`, `image_link_2`, `image_link_3`…
    Índice local atualizado **1x por dia**. Produtos fora do feed → verificador (item 3).
-3. **Verificador de finalistas** (opcional, **desligado por padrão**, liga/desliga no painel): Playwright com perfil de Chrome
+3. ~~Verificador de finalistas~~ — **retirado do plano pelo usuário em 2026-11-28** (junto com a penalidade por concorrência).
+   Texto original: (opcional, **desligado por padrão**, liga/desliga no painel): Playwright com perfil de Chrome
    **separado e sem login**, só finalistas do dia (máx. 30 páginas/dia, configurável), pausas aleatórias de 5–15 s.
    Por produto: baixar todas as imagens do anúncio, registrar sinais de novidade (sem avaliações, poucas vendas) e se a
    página mostra vídeos do produto. **Captcha, login obrigatório ou bloqueio → parar imediatamente**, marcar
