@@ -113,10 +113,10 @@ depois do vídeo (ex.: o ComfyUI estava fechado e as imagens vieram depois), o v
 | Etapa | O que faz |
 |---|---|
 | **Minerar** | **Só lojas oficiais.** Usa os finalistas da mineração da noite (`dados/finalistas.json`, até 20 h); sem eles, faz uma rodada curta (30 min) antes. Os finalistas vêm do catálogo completo das lojas e do feed da Shopee (produtos **NOVOS**), com filtros (vendas ≤ 10, comissão ≥ 12%, nota ≥ 4,5 ou sem nota, categorias) e a **pontuação oportunidade** (0–100). **Produto já divulgado nunca se repete.** Baixa a foto e cria os produtos do dia; o link de afiliado é curto e tem **um por versão** (subId). **Sem a chave da Shopee**, entram só os produtos que você cadastrar (ou os de exemplo, no Modo teste). |
-| **Roteiros** | O Claude escreve o **storyboard premium** (6 cenas com papéis fixos: gancho, problema, detalhe, benefício, prova, CTA; prompts em inglês + `legenda_cena` em português) e **2 versões** com ganchos diferentes (regras no `CLAUDE.md`: CTA "link na descrição", sem preço, **12–15 s**). Roteiro com erro: o Claude tenta mais uma vez; se continuar, o produto fica "precisa de roteiro" e o lote segue. |
-| **Imagens** | **Primeiro todas as imagens de todos os produtos** (só o modelo de imagem na GPU), **2 variações por cena**, sempre com a **foto real do produto** como referência (`image_1`; um 2º close de logo/detalhe vai em `image_2`). Depois o **Claude é o juiz**: compara as 2 opções de cada cena com a foto real (mesmo formato e cores, logo legível, sem deformação, sem objetos/textos estranhos) e escolhe a melhor — **1 chamada por produto**; escolha e motivo em `storyboard/juiz.json` e na aba Material. Prancha `storyboard/prancha.jpg`: as 6 imagens numeradas com a legenda da cena embaixo. |
-| **Clipes** | **Depois**, todos os clipes (só o modelo de vídeo na GPU): cada cena animada vira `clipes/cenaN.mp4` (sem áudio). Cena sem clipe fica com zoom suave (Ken Burns). |
-| **Montar / Postar** | Narração, legenda karaokê, música com ducking; **abertura com texto forte e zoom punch**, cortes de 0,1 s, CTA "link na descrição" → vídeos no **HD externo** (conferidos) e `_PARA_POSTAR`. O `post_vN.txt` tem 2 linhas: `🤖 Nome do anúncio 🧹 #hashtag1 #hashtag2 #hashtag3 #publi` e o link de afiliado (validado: emojis, #publi no fim, sem preço). |
+| **Roteiros** | O Claude segue a skill **findflow-storyboard**: decide o **formato** de cada produto (pessoa usando, primeira pessoa/UGC ou só o produto) com o motivo, o público e o perfil da pessoa, escolhe a **folha de modelo** que combina, define **12 s** (produto simples) ou **15 s** (complexo), a **cena-mestre** (o ambiente) e o **estado do produto** em cada cena. 6 cenas (gancho, problema, detalhe, benefício, prova, CTA) e **2 versões** — o problema vem **sempre antes** da solução. Narração honesta (nada de "eu comprei"), CTA para o **carrinho** ("Toca no carrinho aqui embaixo"), título na tela diferente da fala, 1 emoji do produto por título, sem preço. Roteiro com erro: o Claude tenta mais uma vez; se continuar, o produto fica "precisa de roteiro". |
+| **Imagens** | **Primeiro todas as imagens** (só o modelo de imagem na GPU), em **1024×1792**, 2 variações por cena. **A cena-mestre sai primeiro** (o Claude escolhe a melhor) e vira referência das outras: mesmo cômodo, mesma luz, mesma pessoa. Referências enviadas: foto real do produto (`image_1`), **folha da modelo** quando há pessoa (`image_2`), cena-mestre (`image_3`). Prompts com realismo (foto de celular, casa real) e física (nada flutua, nada duplica, escala real). Depois o **Claude é o juiz** das variações (1 chamada por produto). Prancha `storyboard/prancha.jpg` com as 6 imagens numeradas e legendadas. |
+| **Clipes** | **Depois**, todos os clipes (só o modelo de vídeo na GPU): `clipes/cenaN.mp4` (sem áudio), com o estado do produto e as restrições de física no prompt. **Juiz de vídeo:** o Claude olha 3 quadros (início, meio, fim) de cada clipe contra a foto real e a folha da modelo — clipe com defeito é **refeito com outro seed**; reprovado de novo, a cena usa a imagem com zoom suave. Com **"Gerar trilha"**, a música é gerada aqui também (ACE-Step), antes da voz. |
+| **Montar / Postar** | Segue a skill **findflow-edicao**: voz da versão **numa passada só** (tempos das palavras pelo faster-whisper), duração **exata** de 12 ou 15 s, **títulos com emoji** (fonte arredondada, pop em cascata, linha-chave na cor do nicho), legenda karaokê de 1–3 palavras, **botão de compra** laranja (com "DESCONTO EXCLUSIVO" só se a Shopee mostrar desconto real), **cortes secos** com transição só entre blocos (nunca dissolve), efeitos (whoosh, pop, caixa), cor suave por nicho, master −14 LUFS, H.264 CRF 18. Gera **capa** (`capa_vN.jpg`) e **folha de contato** (`folha_vN.jpg`), que o **Claude revisa** (títulos, emoji, área do card) — erro conhecido é corrigido e exportado de novo. Vídeos no **HD externo** e `_PARA_POSTAR` (com a capa ao lado). O `post_vN.txt`: `🤖 Nome do anúncio 🧹 #hashtags #publi` + link. |
 
 **Fallback único:** se o ComfyUI estiver fechado (e não abrir sozinho) ou um job falhar 2 vezes, a cena usa
 a **foto do produto com Ken Burns** — o produto mostra o aviso e o lote **nunca trava**.
@@ -127,8 +127,25 @@ a **foto do produto com Ken Burns** — o produto mostra o aviso e o lote **nunc
 - Os workflows são os seus, exportados em formato API: `comfy/qwen_storyboard_api.json` e `comfy/ltx_i2v_api.json`.
   **Qual nó recebe o quê** (prompt, imagem, tamanho, seed, duração) está em `comfy/mapa.json` — para trocar de
   workflow, exporte o novo e atualize só o mapa.
-- Qualidade: imagens 768×1344 (padrão) ou 1024×1792 (alta); clipes 704×1216 (padrão) ou 512×896 (rápida), 25 fps,
+- Qualidade: imagens 1024×1792 (padrão) ou 768×1344 (rápida); clipes 704×1216 (padrão) ou 512×896 (rápida), 25 fps,
   2–3 s cada (vídeos de 12–15 s ficam mais dinâmicos com 6 clipes curtos). **Cenas animadas:** todas ou só o gancho.
+- Música gerada (opção "Gerar trilha"): workflow `comfy/ace_musica_api.json` com o **ACE-Step 1.5** (licença MIT,
+  modelo `ace_step_1.5_turbo_aio.safetensors` em `models/checkpoints`); ~10 s por trilha.
+
+### Voz, música e folhas de modelo
+- **Voz da narração** (Configurações → Vozes e música): **Microsoft** (online, padrão por enquanto), **Qwen3-TTS no
+  PC** ou **Kokoro no PC**. A narração de cada versão é gerada **inteira de uma vez** (soa mais natural) e os tempos de
+  cada palavra vêm do **faster-whisper** (legenda karaokê e cortes no ponto certo). Com o Qwen3-TTS, cada folha de modelo
+  ganha uma **voz fixa**, criada uma vez (`assets/vozes/<modelo>.wav`) e reaproveitada — a pessoa do vídeo tem sempre a
+  mesma voz. Sem pessoa: uma voz feminina (v1) e uma masculina (v2). A voz usada fica no roteiro (`voz_usada`) e no card.
+  Se a voz do PC falhar, a Microsoft entra no lugar. Ambiente: `C:\FindFlow\ia-venv` + modelos em `C:\FindFlow\ia-modelos`.
+- **Música de fundo** (padrão: **sem música**, só voz e efeitos): "Gerar trilha" (no estilo do nicho, na duração exata)
+  ou **"Minhas músicas"** (Configurações → Minhas músicas: envie mp3/wav com nome e estilo; cada versão sorteia uma do
+  estilo do produto). Dá para mudar **por produto** na aba Material. A música sempre abaixa sob a voz.
+- **Folhas de modelo** (`C:\FindFlow\modelos`): uma imagem por modelo (rosto, corpo, mãos) + `modelos.json` com o perfil
+  (idade, estilo, nichos, voz). Para acrescentar uma, coloque o PNG na pasta e um item com o mesmo nome no `modelos.json`.
+  O painel de texto da folha é cortado antes de ir para a IA (nenhum texto vaza para a imagem).
+- Ao postar: **ative o rótulo de conteúdo gerado por IA e marque o produto** (o lembrete está em cada card da aba Postar).
 - **Opções de imagem por cena** (1–3, padrão 2): o Claude escolhe a melhor sozinho; você pode trocar clicando na miniatura (aba Material).
 - O FindFlow apaga da pasta `output` do ComfyUI tudo o que já baixou, e avisa se o **C:** tiver menos de 30 GB livres.
 - No topo do painel: **"PC pronto · X GB livres"** (memória de vídeo) e o espaço livre do C: e do HD externo.
@@ -425,6 +442,15 @@ em `assets\fontes\` e escreva o nome da família em `"fonte"`.
 | Topo do painel: **"HD externo desconectado"** | conecte o HD: os vídeos que ficaram no SSD vão sozinhos em até 1 minuto |
 | Produto com **"ComfyUI indisponível: usando as fotos"** | rode a produção de novo com o ComfyUI aberto: as imagens são geradas e o vídeo é remontado |
 | Tarefa agendada não rodou | o PC estava desligado ou sem usuário logado; veja o Agendador de Tarefas → *Histórico* |
+| `redireciona para fora ("link na descrição")` | o CTA agora é o carrinho: "Toca no carrinho aqui embaixo" / "PEGA O SEU NO CARRINHO" |
+| `depoimento em 1ª pessoa` | troque "eu comprei/testei" por uma frase para o espectador ("Olha o que ele faz") |
+| `o título repete a fala` | o título resume a ideia com outras palavras; a fala vai na legenda |
+| `"duracao_seg" deve ser 12 ou 15` / `N palavras na narração` | 12 s ≈ 28–34 palavras; 15 s ≈ 36–42 palavras |
+| `a fala não coube em 15 s mesmo acelerada` | encurte a narração (a voz acelera até 1,15×) |
+| `Voz local falhou … usando o edge-tts` | confira se `C:\FindFlow\ia-venv` existe; o vídeo sai com a voz da Microsoft |
+| `Tempos da fala (faster-whisper) … divisão proporcional` | a legenda fica um pouco menos sincronizada; confira o `ia-venv` |
+| Clipe "reprovado 2× — usa a imagem" no Material | o juiz achou defeito duas vezes; use "Refazer" na cena ou deixe com a imagem |
+| `Minhas músicas: a biblioteca está vazia` | envie músicas em Configurações → Minhas músicas, ou troque para "Sem música" |
 
 ---
 
@@ -432,7 +458,9 @@ em `assets\fontes\` e escreva o nome da família em `"fonte"`.
 
 ### O preço NUNCA aparece no vídeo
 Preços e descontos variam de anúncio para anúncio. Por isso o preço **não aparece** no texto da tela,
-na legenda, na narração, no post, nem nos prompts das imagens. O CTA é sempre do tipo **"link na descrição"**.
+na legenda, na narração, no post, nem nos prompts das imagens. O CTA chama para o **carrinho** ("Toca no carrinho
+aqui embaixo"), nunca para fora (nada de "link na descrição", "link na bio", @ ou WhatsApp). O botão de compra só diz
+"DESCONTO EXCLUSIVO" quando a Shopee mostra desconto real no produto — sem valor e sem %.
 - A esteira **bloqueia** roteiros com valores (R$, "49,90", "reais", "30% off"…) e indica a cena.
   Ajuste em `config.json → bloqueio_valores`.
 - Limitação: número por extenso sem a palavra "reais" ("quarenta e nove e noventa") não é detectado.
@@ -469,10 +497,14 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 ```
 - As **6 imagens são do produto** e valem para todas as versões; cada cena aponta para uma com `"imagem": N`.
 - A validação exige 6 imagens com `prompt_imagem`, `"imagem"` em toda cena, confere o preço também nos
-  prompts e na `legenda_cena`, avisa se faltar papel/`legenda_cena` ou se a última cena não tiver "link na descrição",
+  prompts e na `legenda_cena`, avisa se faltar papel/`legenda_cena` ou se a última cena não chamar para o carrinho,
   e confere o `post` (2 emojis do produto — nada de 🔥 ✨ genéricos —, 3 a 6 hashtags; o `#publi` entra sozinho). O formato antigo (cenas `tipo: clipe/foto/modelo`) é recusado.
-- Opcionais na cena: `duracao` (cena sem narração). Opcionais na versão: `voz`, `velocidade`, `musica`
-  (nome de um arquivo de `assets/musicas`).
+- **Etapa R (obrigatórios):** `formato` (pessoa | ugc_pov | produto), `duracao_seg` (12 | 15), `perfil_en` quando há
+  pessoa; recomendados: `formato_motivo`, `publico`, `perfil_pt`, `folha`, `complexidade`, `nicho`, `cena_mestre`,
+  `objecao`, `estado_produto` em cada imagem e `emoji` em cada cena. Erros: 1ª pessoa, link para fora, título igual à
+  fala, problema depois da solução, fundo de estúdio fora do formato "produto", palavras demais para a duração.
+  Formato completo na skill `.claude/skills/findflow-storyboard/SKILL.md`.
+- A esteira grava `voz_usada` em cada versão. A música por produto fica no `produto.json` (`"musica": { "modo" }`).
 - Vozes pt-BR: `pt-BR-FranciscaNeural`, `pt-BR-AntonioNeural`, `pt-BR-ThalitaMultilingualNeural`.
 
 ### Saídas e status
@@ -598,6 +630,20 @@ Este README é atualizado a cada etapa nova.
 ---
 
 ## Histórico de mudanças
+
+### 2026-11-29 — Etapa R: realismo e edição profissional
+- Skills do projeto: **findflow-storyboard** (adaptação do /story) e **findflow-edicao** (adaptação do /edit).
+- Roteiro decide o **formato** por produto (pessoa, primeira pessoa ou só produto) com motivo, público e perfil; usa a
+  **folha de modelo** que combina; **12 ou 15 s exatos**; cena-mestre; estado do produto; narração sem 1ª pessoa;
+  CTA para o carrinho; título ≠ fala; emoji do produto no título; problema antes da solução nas 2 versões.
+- Imagens 1024×1792 com a cena-mestre como referência do ambiente e a folha da modelo; **juiz de vídeo** (3 quadros
+  por clipe, até 2 rodadas, depois a imagem).
+- Edição nova: títulos PNG com emoji, legendas Fredoka, botão de compra (desconto real da API), cortes secos e
+  transição só entre blocos, efeitos, cor por nicho, −14 LUFS, CRF 18, **capa** e **folha de contato** revisada pelo
+  Claude com correção automática.
+- Voz numa passada + faster-whisper; motores Microsoft, Qwen3-TTS (voz fixa por modelo) e Kokoro.
+- Música: sem música (padrão), gerar trilha (ACE-Step) ou Minhas músicas (biblioteca no painel), também por produto.
+- Aba Postar: capa no player e lembrete "Ative o rótulo de conteúdo gerado por IA e marque o produto ao postar".
 
 ### 2026-11-29 — v2, Fases 3 e 4: storyboard premium, juiz e post novo
 - Storyboard com **papéis fixos** (gancho, problema, detalhe, benefício, prova, CTA) e `legenda_cena` em português
