@@ -6,9 +6,11 @@
 //     título QUEBRADO (só a mesma palavra repetida / vazio — SEO repetido e nome curto de marca passam),
 //     produtos já divulgados (histórico) e ignorados no painel.
 import { listarLojasOficiais } from './lojas.js';
-import { rodadaCatalogo, lerCatalogo, resumoCatalogos } from './catalogo.js';
+import { rodadaCatalogo, lerCatalogo, resumoCatalogos, novosGuardados } from './catalogo.js';
+import { lerDeltaDoDia } from './feeds.js';
 import { itensRecentes } from './minerar.js';
-import { lerDados } from './dados.js';
+import { lerDados, gravarDados } from './dados.js';
+import { ranquear } from './pontuacao.js';
 import { dataLocal } from './log.js';
 
 const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -55,7 +57,7 @@ export function filtrarOportunidades(produtos, cfg, { jaDivulgados = new Set(), 
     else if (o.vendas > op.vendas_maximas) motivo = `mais de ${op.vendas_maximas} vendas`;
     else if (o.comissao_pct < op.comissao_minima_total_pct) motivo = `comissão abaixo de ${op.comissao_minima_total_pct}%`;
     else if (o.nota > 0 && o.nota < op.nota_minima) motivo = `nota abaixo de ${op.nota_minima}`;
-    else if (bloqueadas.has(String(o.categoria))) motivo = 'categoria bloqueada';
+    else if ([o.categoria, ...(o.categorias ?? [])].some((c) => bloqueadas.has(String(c)))) motivo = 'categoria bloqueada';
     else motivo = motivoTituloQuebrado(o.nome);
     if (motivo) {
       motivos[motivo] = (motivos[motivo] ?? 0) + 1;
@@ -69,13 +71,34 @@ export function filtrarOportunidades(produtos, cfg, { jaDivulgados = new Set(), 
  * Rodada completa: lista de lojas → rodada do catálogo (rodízio, leitura completa) → posição na loja → filtros.
  * Retorna { lista, rodada, lidos, aprovados, motivos, exemplos, falhas }.
  */
-export async function coletarOportunidades({ cfg, dia = dataLocal(), forcarLojas = false, soComBase = false, aoLinha = () => {} }) {
+export async function coletarOportunidades({ cfg, dia = dataLocal(), forcarLojas = false, soComBase = false, prazo = null, aoLinha = () => {} }) {
   const lista = await listarLojasOficiais({ cfg, forcar: forcarLojas, aoLinha });
+  // 1) feed DELTA (fonte extra de NOVOS) — antes da releitura, com parte do tempo
+  let feed = null;
+  if (cfg.mineracao.feeds.ativo) {
+    const limiteFeed = Date.now() + cfg.mineracao.feeds.minutos * 60000;
+    feed = await lerDeltaDoDia({ cfg, lojas: lista.lojas, dia, prazo: prazo ? Math.min(prazo, limiteFeed) : limiteFeed, aoLinha });
+    aoLinha(`Feed: ${feed.linhas} linhas lidas, ${feed.novos.length} NOVO(S) · feed`);
+  }
+  // 2) releitura em rodízio, no tempo que sobrar (deixa ~5 min para a pontuação)
+  if (prazo) {
+    cfg = structuredClone(cfg);
+    cfg.mineracao.catalogo.minutos = Math.max(1, Math.min(cfg.mineracao.catalogo.minutos, (prazo - Date.now()) / 60000 - 5));
+  }
   // soComBase: relê só as lojas que já têm base completa (para detectar NOVOS logo, sem esperar o rodízio)
   const resumo = soComBase ? resumoCatalogos() : null;
   const lojasRodada = soComBase ? lista.lojas.filter((l) => resumo[l.loja_id]?.base_completa) : lista.lojas;
   const rodada = await rodadaCatalogo({ cfg, lojas: lojasRodada, dia, aoLinha });
   const maxDias = cfg.mineracao.catalogo.novo_max_dias;
+  // NOVOS já detectados (feed de hoje e noites anteriores) cujas lojas não foram lidas agora: entram com o
+  // retrato do dia da detecção
+  const lidosAgora = new Set(rodada.produtos.map((o) => o.item_id));
+  const lojaPorId = new Map(lista.lojas.map((l) => [l.loja_id, l]));
+  for (const o of novosGuardados(dia, maxDias)) {
+    if (lidosAgora.has(o.item_id) || !lojaPorId.has(o.loja_id)) continue;
+    lidosAgora.add(o.item_id);
+    rodada.produtos.push({ ...o, loja_info: lojaPorId.get(o.loja_id), novo_em: o.novo_em });
+  }
   // posição de cada produto no catálogo inteiro da própria loja
   const porLoja = {};
   for (const o of rodada.produtos) (porLoja[o.loja_info.loja_id] ??= []).push(o);
@@ -93,7 +116,27 @@ export async function coletarOportunidades({ cfg, dia = dataLocal(), forcarLojas
   return {
     lista: { atualizado_em: lista.atualizado_em, total: lista.lojas.length, do_cache: lista.do_cache },
     rodada: { lojas: rodada.lojas, minutos: rodada.minutos, novos: rodada.novos.length },
+    feed: feed && { linhas: feed.linhas, novos: feed.novos.length, candidatos: feed.candidatos, categorias_novas: feed.categorias, feeds: feed.feeds },
     lidos: rodada.produtos.length, aprovados, motivos, exemplos,
-    falhas: [...lista.falhas, ...rodada.falhas],
+    falhas: [...lista.falhas, ...(feed?.falhas ?? []), ...rodada.falhas],
   };
+}
+
+export const ARQ_FINALISTAS = 'finalistas.json';
+
+/**
+ * Mineração completa da noite: feed DELTA + releitura em rodízio (até `prazo`) → filtros → pontuação
+ * (+ potencial do Claude) → dados/finalistas.json { dia, gerado_em, itens, resumo }. A produção usa essa lista.
+ */
+export async function minerarFinalistas({ cfg, dia = dataLocal(), prazo = null, aoLinha = () => {} }) {
+  const coleta = await coletarOportunidades({ cfg, dia, prazo, aoLinha });
+  const { finalistas, aviso } = await ranquear(coleta.aprovados, cfg, { aoLinha });
+  const resumo = {
+    lojas: coleta.rodada.lojas.length, lojas_completas: coleta.rodada.lojas.filter((l) => l.completa).length,
+    lidos: coleta.lidos, aprovados: coleta.aprovados.length, novos_releitura: coleta.rodada.novos,
+    novos_feed: coleta.feed?.novos ?? 0, linhas_feed: coleta.feed?.linhas ?? 0, falhas: coleta.falhas.length,
+    minutos: coleta.rodada.minutos, aviso,
+  };
+  gravarDados(ARQ_FINALISTAS, { dia, gerado_em: new Date().toISOString(), resumo, itens: finalistas.slice(0, 200) });
+  return { coleta, finalistas, aviso, resumo };
 }

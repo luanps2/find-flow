@@ -2,7 +2,7 @@
 // permitidos em src/configuracoes.js). Chaves de API: só o status (ficam no .env).
 import { api, esc, avisar, $, $$ } from '../app.js';
 
-function campoHtml(c) {
+function campoHtml(c, categorias = []) {
   const id = `cfg-${c.caminho.replace(/\./g, '-')}`;
   const ajuda = c.ajuda ? `<small class="ajuda">${esc(c.ajuda)}</small>` : '';
   const attrs = `id="${id}" data-caminho="${esc(c.caminho)}" data-tipo="${c.tipo}"`;
@@ -15,13 +15,45 @@ function campoHtml(c) {
   } else if (c.tipo === 'int' || c.tipo === 'num') {
     const passo = c.passo ?? (c.tipo === 'int' ? 1 : 'any');
     entrada = `<input type="number" ${attrs} value="${esc(c.valor)}" step="${passo}" ${c.min != null ? `min="${c.min}"` : ''} ${c.max != null ? `max="${c.max}"` : ''}>`;
+  } else if (c.tipo === 'hora') {
+    entrada = `<input type="time" ${attrs} value="${esc(c.valor ?? '')}" step="300">`;
+  } else if (c.tipo === 'categorias') {
+    const marcadas = new Set((c.valor ?? []).map(String));
+    if (!categorias.length) {
+      entrada = `<input ${attrs} value="${esc([...marcadas].join(', '))}" disabled>
+        <small class="ajuda">Os nomes das categorias aparecem depois da primeira mineração com o feed da Shopee.</small>`;
+    } else {
+      const grupos = [...new Set(categorias.map((x) => x.grupo))];
+      entrada = `<select multiple size="7" ${attrs}>${grupos.map((g) => `<optgroup label="${esc(g)}">${categorias.filter((x) => x.grupo === g)
+        .map((x) => `<option value="${esc(x.id)}" ${marcadas.has(String(x.id)) ? 'selected' : ''}>${x.nivel === 1 ? `Tudo em ${esc(x.nome)}` : esc(x.nome)}</option>`).join('')}</optgroup>`).join('')}</select>
+        <small class="ajuda">Segure Ctrl para escolher várias.</small>`;
+    }
   } else if (c.tipo === 'lista' || c.tipo === 'lista_int') {
     entrada = `<input ${attrs} value="${esc((c.valor ?? []).join(', '))}" ${c.sugestoes ? `placeholder="${esc(c.sugestoes.join(', '))}"` : ''}>`;
   } else {
     entrada = `<input ${attrs} value="${esc(c.valor ?? '')}">`;
   }
-  const larga = c.tipo === 'lista' || c.tipo === 'lista_int' || c.inteira ? ' inteira' : '';
+  const larga = c.tipo === 'lista' || c.tipo === 'lista_int' || c.tipo === 'categorias' || c.inteira ? ' inteira' : '';
   return `<label class="campo-cfg${larga}" for="${id}"><span class="rotulo">${esc(c.rotulo)}</span>${entrada}${ajuda}</label>`;
+}
+
+const quando = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
+
+/** Estado da tarefa no Windows + últimas noites (o que rodou). */
+function htmlAgenda(a) {
+  if (!a) return '';
+  const t = a.tarefa ?? {};
+  const estado = t.existe
+    ? `<p class="ok-texto">Agendada · próxima: <b>${esc(quando(t.proxima))}</b></p>`
+    : '<p class="fraco">Não agendada. Ligue "Rodar sozinho toda noite" e clique em Salvar.</p>';
+  const noites = (a.noites ?? []).map((n) => {
+    const m = n.mineracao ?? {};
+    const p = n.producao ?? {};
+    const min = m.pulada ? 'mineração não rodou' : m.erro ? 'mineração com erro' : `${(m.resumo?.novos_feed ?? 0) + (m.resumo?.novos_releitura ?? 0)} novos · ${m.finalistas ?? 0} finalistas`;
+    const prod = p.pulada ? 'produção não rodou' : p.erro ? 'produção com erro' : `${p.relatorio?.videos_gerados ?? 0} vídeo(s)`;
+    return `<li><span>${esc(quando(n.inicio))}${n.teste ? ' · teste' : ''}</span><small class="fraco">${esc(min)} · ${esc(prod)}</small></li>`;
+  }).join('');
+  return `<div class="agenda-estado">${estado}${noites ? `<h3>Últimas noites</h3><ul class="lista-tempos">${noites}</ul>` : ''}</div>`;
 }
 
 const seg = (s) => (s == null ? '—' : s >= 60 ? `${Math.floor(s / 60)} min ${Math.round(s % 60)} s` : `${Math.round(s)} s`);
@@ -43,7 +75,7 @@ function htmlDesempenho(d) {
 }
 
 export async function render(alvo) {
-  const [conf, desempenho] = await Promise.all([api('configuracoes'), api('desempenho').catch(() => null)]);
+  const [conf, desempenho, agenda] = await Promise.all([api('configuracoes'), api('desempenho').catch(() => null), api('agenda').catch(() => null)]);
   const grupos = [...new Set(conf.campos.map((c) => c.grupo))];
 
   alvo.innerHTML = `
@@ -55,7 +87,8 @@ export async function render(alvo) {
       ${grupos.map((g) => `
         <div class="cartao">
           <h2>${esc(g)}</h2>
-          <div class="campos duas">${conf.campos.filter((c) => c.grupo === g).map(campoHtml).join('')}</div>
+          <div class="campos duas">${conf.campos.filter((c) => c.grupo === g).map((c) => campoHtml(c, conf.categorias)).join('')}</div>
+          ${g === 'Agenda noturna' ? htmlAgenda(agenda) : ''}
         </div>`).join('')}
       ${desempenho ? htmlDesempenho(desempenho) : ''}
       <div class="cartao">
@@ -74,25 +107,23 @@ export async function render(alvo) {
         ${conf.musicas.length ? `<ul class="lista-musicas">${conf.musicas.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>`
           : '<p class="aviso-texto">Nenhuma música na pasta: os vídeos saem só com a narração.</p>'}
       </div>
-      <div class="cartao">
-        <h2>Agendamento (vídeos prontos de manhã)</h2>
-        <p class="fraco">No PowerShell, na pasta do projeto:</p>
-        <pre class="mono bloco-cmd">powershell -ExecutionPolicy Bypass -File scripts\\agendar.ps1 -Hora 03:00</pre>
-        <p class="fraco">Remover: <span class="mono">scripts\\desagendar.ps1</span>. Detalhes no README (passo "Agendar").</p>
-      </div>
     </form>
   `;
 
   const salvar = async () => {
     const mudancas = {};
     for (const el of $$('[data-caminho]', alvo)) {
-      mudancas[el.dataset.caminho] = el.dataset.tipo === 'bool' ? el.checked : el.value;
+      if (el.disabled) continue;
+      mudancas[el.dataset.caminho] = el.dataset.tipo === 'bool' ? el.checked
+        : el.dataset.tipo === 'categorias' ? [...el.selectedOptions].map((o) => o.value) : el.value;
     }
     const btn = $('#btn-salvar-cfg');
     btn.disabled = true;
     try {
       const r = await api('configuracoes', { metodo: 'PUT', corpo: mudancas });
       avisar(`Configurações salvas (${r.salvos} campos)`, 'ok');
+      if (r.agenda) avisar(r.agenda.mensagem, r.agenda.ok ? 'ok' : 'erro', 9000);
+      if (r.agenda) render(alvo);
     } catch (e) {
       avisar(e.message, 'erro', 9000);
     } finally {

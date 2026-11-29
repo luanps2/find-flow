@@ -18,6 +18,7 @@ import { criarProdutos } from './novo.js';
 import { listarProdutosDoDia, atualizarMaterial } from './status.js';
 import { lerDados, gravarDados, lerJson, gravarJson, esperar } from './dados.js';
 import { desenharFotoTeste } from './imagens.js';
+import { minerarFinalistas, ARQ_FINALISTAS } from './oportunidades.js';
 
 const log = criarLog('minerar');
 const ARQ_HISTORICO = 'minerados.json';
@@ -49,10 +50,7 @@ export function itensRecentes(dia, dias) {
 function registrarHistorico(itens, dia) {
   const h = lerDados(ARQ_HISTORICO, { itens: {} });
   for (const o of itens) h.itens[o.item_id] = { dia, nome: o.nome.slice(0, 80) };
-  // guarda só os últimos 90 dias
-  const corte = new Date(`${dia}T12:00:00`);
-  corte.setDate(corte.getDate() - 90);
-  for (const [id, v] of Object.entries(h.itens)) if (v.dia < dataLocal(corte)) delete h.itens[id];
+  // guarda TUDO: produto já divulgado nunca se repete (v2)
   gravarDados(ARQ_HISTORICO, h);
 }
 
@@ -161,14 +159,17 @@ export async function buscarCandidatos({ cfg, dia, palavras = null, quantidade =
 
 // ------------------------------------------------------------------ criação
 function formatarVendas(n) {
+  if (n < 50) return null; // lançamento: "0 vendidos" não é prova social
   if (n >= 1000) return `mais de ${Math.floor(n / 1000)} mil vendidos`;
   if (n >= 100) return `mais de ${Math.floor(n / 100) * 100} vendidos`;
   return `${n} vendidos`;
 }
 
-/** Observações para o roteiro: prova social REAL (vendas, nota) — sem preço. */
+/** Observações para o roteiro: prova social REAL (loja oficial, vendas, nota) — sem preço. */
 function observacoesDaOferta(o) {
   return [
+    o.loja_tipo === 'oficial' ? `loja oficial ${o.loja}` : null,
+    o.novo_dias != null ? 'lançamento da loja' : null,
     formatarVendas(o.vendas),
     o.nota ? `nota ${String(o.nota).replace('.', ',')} de 5` : null,
     o.observacoes_teste ?? null,
@@ -216,6 +217,11 @@ export async function criarProdutosMinerados({ cfg, dia, ofertas, teste = false,
       link_produto: o.link_produto,
       pontos: o.pontos ?? null,
       busca: o.origem ?? null,
+      loja_id: o.loja_id ?? null,
+      motivo: o.motivo ?? null, // ex.: "Loja oficial · NOVO há 2 dias (feed) · 0 vendas · …" (só no painel)
+      novo_em: o.novo_em ?? null,
+      novo_origem: o.novo_origem ?? null,
+      imagens_feed: o.imagens_feed ?? null,
     },
   }));
   const { criados, repetidos } = criarProdutos(lista, pastaDia);
@@ -257,8 +263,43 @@ export async function criarProdutosMinerados({ cfg, dia, ofertas, teste = false,
   return { criados, repetidos, falhas };
 }
 
-/** Busca + escolhe + cria, de uma vez (usado pelo "Produzir o dia"). */
+/**
+ * Finalistas da mineração por lojas oficiais (dados/finalistas.json). Se a lista da noite tiver menos de
+ * `horas_validade` horas, usa ela; senão faz uma rodada curta agora (mineracao.catalogo.minutos_sem_noite).
+ * Tira os já divulgados e os que já estão no dia. Retorna { itens, gerada_agora, resumo }.
+ */
+export async function finalistasParaProduzir({ cfg, dia, aoLinha = () => {} }) {
+  const guardada = lerDados(ARQ_FINALISTAS, null);
+  const idade = guardada?.gerado_em ? (Date.now() - new Date(guardada.gerado_em)) / 3600000 : Infinity;
+  let itens;
+  let resumo = guardada?.resumo ?? null;
+  let geradaAgora = false;
+  if (idade <= cfg.mineracao.catalogo.horas_validade && guardada.itens?.length) {
+    aoLinha(`Usando os finalistas da mineração de ${new Date(guardada.gerado_em).toLocaleString('pt-BR')} (${guardada.itens.length}).`);
+    itens = guardada.itens;
+  } else {
+    aoLinha(`Sem mineração recente: rodada curta agora (até ${cfg.mineracao.catalogo.minutos_sem_noite} min)…`);
+    const r = await minerarFinalistas({ cfg, dia, prazo: Date.now() + cfg.mineracao.catalogo.minutos_sem_noite * 60000, aoLinha });
+    itens = r.finalistas;
+    resumo = r.resumo;
+    geradaAgora = true;
+  }
+  const recentes = itensRecentes(dia, 3650);
+  const doDia = new Set(listarProdutosDoDia(pastaDoDia(dia, cfg)).map((p) => String(lerJson(path.join(p, 'produto.json'))?.item_id ?? '')).filter(Boolean));
+  return { itens: itens.filter((o) => !recentes.has(o.item_id) && !doDia.has(o.item_id)), gerada_agora: geradaAgora, resumo };
+}
+
+/** Busca + escolhe + cria, de uma vez (usado pelo "Produzir o dia"). Modo teste: produtos de exemplo. */
 export async function minerarDia({ cfg, dia, quantidade = null, teste = null, aoLinha = () => {} }) {
+  const sim = !!(teste ?? cfg.modo_teste);
+  if (!sim) {
+    if (!temShopee()) throw new Error('Faltam as chaves da Shopee (SHOPEE_APP_ID e SHOPEE_APP_SECRET) no arquivo .env. Sem elas, cadastre os produtos à mão ou use o Modo teste.');
+    const f = await finalistasParaProduzir({ cfg, dia, aoLinha });
+    const ofertas = f.itens.slice(0, quantidade ?? cfg.mineracao.quantidade).map((o) => ({ ...o, pontos: o.pontuacao, origem: 'lojas oficiais' }));
+    if (!ofertas.length) return { teste: false, candidatos: [], selecionados: [], avisos: [], criados: [], repetidos: [], falhas: ['nenhum produto passou nos filtros'] };
+    const r = await criarProdutosMinerados({ cfg, dia, ofertas, teste: false, aoLinha });
+    return { teste: false, candidatos: f.itens, selecionados: ofertas.map((o) => o.item_id), avisos: [], ...r };
+  }
   const busca = await buscarCandidatos({ cfg, dia, quantidade, teste, aoLinha });
   for (const a of busca.avisos) log.aviso(a);
   const ofertas = busca.candidatos.filter((c) => busca.selecionados.includes(c.item_id));

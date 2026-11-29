@@ -112,7 +112,7 @@ depois do vídeo (ex.: o ComfyUI estava fechado e as imagens vieram depois), o v
 ### As etapas
 | Etapa | O que faz |
 |---|---|
-| **Minerar** | Busca na Shopee Affiliate API pelas palavras-chave, pontua (**comissão R$ × vendas × nota**, bônus na faixa de preço), equilibra as categorias, ignora produtos usados nos últimos 14 dias, **baixa a foto** e cria os produtos do dia. O link de afiliado é curto e tem **um por versão** (subId). **Sem a chave da Shopee**, a mineração fica de fora e entram só os produtos que você cadastrar. |
+| **Minerar** | **Só lojas oficiais.** Usa os finalistas da mineração da noite (`dados/finalistas.json`, até 20 h); sem eles, faz uma rodada curta (30 min) antes. Os finalistas vêm do catálogo completo das lojas e do feed da Shopee (produtos **NOVOS**), com filtros (vendas ≤ 10, comissão ≥ 12%, nota ≥ 4,5 ou sem nota, categorias) e a **pontuação oportunidade** (0–100). **Produto já divulgado nunca se repete.** Baixa a foto e cria os produtos do dia; o link de afiliado é curto e tem **um por versão** (subId). **Sem a chave da Shopee**, entram só os produtos que você cadastrar (ou os de exemplo, no Modo teste). |
 | **Roteiros** | O Claude escreve o **storyboard** (6 imagens por produto, prompts em inglês) e 2–3 versões de roteiro que reordenam essas imagens (regras no `CLAUDE.md`: gancho, CTA sem preço, **12–15 s**). |
 | **Imagens** | **Primeiro todas as imagens de todos os produtos** (só o modelo de imagem carregado na GPU). Sempre com a **foto real do produto** como referência (`image_1`; um 2º close de logo/detalhe vai em `image_2`). Pessoas: adultas e genéricas. Salva `storyboard/cena1.png … cena6.png` (+ opções `cena1_v2.png…`) e a prancha `storyboard/prancha.jpg`. |
 | **Clipes** | **Depois**, todos os clipes (só o modelo de vídeo na GPU): cada cena animada vira `clipes/cenaN.mp4` (sem áudio). Cena sem clipe fica com zoom suave (Ken Burns). |
@@ -134,13 +134,26 @@ a **foto do produto com Ken Burns** — o produto mostra o aviso e o lote **nunc
 - No topo do painel: **"PC pronto · X GB livres"** (memória de vídeo) e o espaço livre do C: e do HD externo.
   Em Configurações → **Desempenho do PC**: tempo médio de cada imagem, clipe e montagem, e quantos produtos cabem numa noite.
 
-### Modo noite
-```powershell
-node src/produzir.js --noite
-```
-Roda o lote inteiro, abre o ComfyUI se precisar, gera o relatório e — se você escolher em Configurações →
-**Modo noite** — **hiberna** (em 60 s) ou **desliga** o PC (em 2 min; cancele com `shutdown /a`) ao terminar.
-Padrão: deixar ligado. Para agendar: `scripts\agendar.ps1 -Hora 01:00 -Noite`.
+### Agenda noturna (mineração + produção, sem disputar a GPU)
+Configurações → **Agenda noturna** → ligue **Rodar sozinho toda noite**, ajuste os horários e clique **Salvar**
+(o painel registra a tarefa no Agendador do Windows). Padrão:
+
+| Janela | Padrão | O que roda |
+|---|---|---|
+| **Mineração** | 1h–4h | feed DELTA da Shopee (NOVOS · feed) + releitura das lojas oficiais em rodízio (NOVOS · releitura) → filtros → pontuação → finalistas |
+| **Produção** | 4h–8h | roteiros (Claude) → imagens → clipes (ComfyUI) → montagem, com quantos produtos **cabem na janela** (pelos tempos medidos) |
+
+- As duas rodam **em sequência**: a produção só começa depois que a mineração termina (a GPU fica livre).
+- Durante as tarefas o PC **não suspende nem hiberna** (o FindFlow segura o PC acordado e solta no fim).
+- **Relatório da noite:** `relatorio_noite.txt` na pasta do dia (o que rodou, horários, NOVOS do feed e da
+  releitura, finalistas, vídeos, falhas) e as últimas noites em Configurações → Agenda noturna.
+- Ao terminar, **hiberna** (em 60 s) ou **desliga** o PC (em 2 min; cancele com `shutdown /a`), se escolhido em
+  Configurações → **Modo noite**. Padrão: deixar ligado.
+- O PC precisa estar **ligado ou em suspensão** (a tarefa acorda o PC; em Opções de energia, deixe
+  "Permitir temporizadores de ativação" ligado) e **com você logado** (tela bloqueada serve).
+- Testar agora, sem esperar a noite: `node src/noite.js --agora` (ou `--agora --teste`, sem API e sem GPU).
+- Pelo PowerShell (sem o painel): `powershell -ExecutionPolicy Bypass -File scriptsagendar.ps1 -Noite -Hora 01:00`.
+  Remover: `scriptsdesagendar.ps1`.
 
 ### Onde ficam os arquivos (SSD e HD externo)
 | O quê | Onde | Config |
@@ -160,17 +173,12 @@ Com **Pausar para revisar o storyboard** ligado (Configurações), a produção 
 Veja as pranchas na aba **Material**, clique **Refazer** numa imagem ruim (gera só ela) e depois
 **▶ Continuar** na aba Hoje. Não vale para a produção agendada.
 
-### Agendar (vídeos prontos de manhã)
-No PowerShell, na pasta do projeto:
+### Agendar só a produção (sem mineração)
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\agendar.ps1 -Hora 03:00
+powershell -ExecutionPolicy Bypass -File scriptsagendar.ps1 -Hora 03:00
 ```
-- Cria a tarefa **"FindFlow - Produzir o dia"** no Agendador de Tarefas do Windows, rodando
-  `node src/produzir.js --auto` todo dia nesse horário, com o **seu usuário** (é onde o Claude está logado).
-- O PC precisa estar **ligado ou em suspensão** (a tarefa acorda o PC) e **com você logado** (tela bloqueada serve).
-- Testar agora: `Start-ScheduledTask -TaskName "FindFlow - Produzir o dia"`. Para conferir o agendamento sem a GPU: `-Teste`.
-- Remover: `powershell -ExecutionPolicy Bypass -File scripts\desagendar.ps1`.
-- De manhã: aba **Hoje** (relatório) e **Postar**. Log em `logs\<dia>.log`.
+Roda `node src/produzir.js --auto` todo dia nesse horário (sem a janela de mineração). Prefira a **Agenda
+noturna** acima. Testar agora: `Start-ScheduledTask -TaskName "FindFlow - Produzir o dia"`. Log em `logs<dia>.log`.
 
 ---
 
@@ -362,7 +370,9 @@ Sem `--sem-claude`, o teste do painel usa o Claude de verdade para escrever o ro
 | Produtos por dia / palavras-chave | `mineracao.quantidade`, `mineracao.palavras_chave`, `mineracao.categorias` |
 | Filtros da mineração | `mineracao.nota_minima`, `vendas_minimas`, `comissao_minima_pct`, `faixa_preco` (`min`, `max`, `bonus`, `filtrar_fora`), `max_por_categoria`, `dias_sem_repetir` |
 | Busca por lojas (v2) | `mineracao.lojas`: `atualizar_dias` (7), `paginas_lista` (6), `intervalo_ms` (1500). Loja oficial (`shopType [1]`) é **obrigatória** (regra fixa) |
-| Catálogo e NOVOS (v2) | `mineracao.catalogo`: `por_rodada` (120 lojas, rodízio; medido: ~88 s por loja), `minutos` (180 por rodada), `max_paginas` (400), `novo_exige_id_maior` (true), `novo_max_dias` (14) |
+| Catálogo e NOVOS (v2) | `mineracao.catalogo`: `por_rodada` (120 lojas, rodízio; medido: ~88 s por loja), `minutos` (180 por rodada), `max_paginas` (400), `novo_exige_id_maior` (true), `novo_max_dias` (14), `horas_validade` (20 h: a produção usa os finalistas da noite), `minutos_sem_noite` (30) |
+| Feeds da Shopee (v2) | `mineracao.feeds`: `ativo` (true), `nomes` (vazio = todos), `minutos` (40 por rodada), `max_consultas` (300 candidatos completados pela API). Dão nome às categorias e são fonte extra de NOVOS |
+| Agenda noturna (v2) | `agenda`: `ativa` (false), `mineracao` (01:00–04:00), `producao` (04:00–08:00) — pelo painel em Configurações → Agenda noturna |
 | Filtros de oportunidade (v2) | `mineracao.oportunidade`: `vendas_maximas` (10; 0 permitido), `comissao_minima_total_pct` (12), `nota_minima` (4,5; sem nota passa), `topo_pct` (10), `categorias_preferidas` / `categorias_bloqueadas` (ids `productCatIds`) |
 | Pontuação oportunidade (v2) | `mineracao.pontuacao_oportunidade`: `pesos` (comissão R$ 30 · extra do vendedor 20 · NOVO 15 · topo da loja 5 · vendas 10 · potencial 20), `comissao_rs_cheia` (30), `extra_pct_cheio` (30), `faixa_preco` (30–200, fora ×0,85), `categoria_preferida` (×1,1), `nota_loja` (< 4,5 ×0,9), `potencial` (`ativo`, `quantidade` 50), `max_por_loja` (2 finalistas por loja) |
 | Pesos da pontuação | `mineracao.pontuacao` (`peso_comissao`, `peso_vendas`, `peso_nota`, `vendas_escala`: `"log"` ou `"linear"`) |
@@ -479,6 +489,7 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 | `node src/produzir.js [--noite] [--auto] [--teste] [--estimar] [--dia D] [--qtd N] [--sim] [--continuar]` | produção automática do dia (`--noite` = abre o ComfyUI + hibernar/desligar se configurado) |
 | `node src/minerar.js [--listar] [--teste] [--dia D] [--quantidade N]` | só a mineração (`--listar` mostra a pontuação sem criar) |
 | `node src/calibracao.js [--quantidade 20] [--lojas 60] [--minutos 180] [--sem-claude] [--reler] [--atualizar-lojas]` | rodada real (catálogo completo em rodízio → NOVOS → filtros → pontuação) e os 20 melhores → `docs/calibracao-fase2.md` |
+| `node src/noite.js [--agora] [--teste]` | agenda noturna: mineração (feed + releitura) e depois a produção, com o PC acordado; relatório em `relatorio_noite.txt` |
 | `node --test testes/unit-mineracao.js` | testes unitários da mineração v2 (catálogo, NOVOS, rodízio, filtros, pontuação) — sem API |
 | `scripts\agendar.ps1 -Hora HH:MM [-Noite] [-Teste]` / `scripts\desagendar.ps1` | agenda / remove a produção diária no Windows |
 | `node src/novo.js [--dia D] [--arquivo X]` | produtos.txt → pastas dos produtos |
@@ -500,6 +511,9 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 | `calibracao.js` | calibração da mineração: rodada real + ranking (`tabelaCalibracao`) |
 | `lojas.js` | lojas oficiais (`shopOfferV2`, `shopType [1]` fixo, cache semanal em `dados/lojas_oficiais.json`) |
 | `catalogo.js` | catálogo completo por loja (`dados/catalogo/<shopId>.json`): base, NOVOS com data ("NOVO há X dias"), rodízio com limite de lojas/minutos |
+| `feeds.js` | feeds oficiais (`listItemFeeds`/`getItemFeedData`): nomes das categorias (`dados/categorias.json`) e NOVOS do DELTA (só lojas da lista, itemId acima da base) |
+| `noite.js` | agenda noturna: janelas, PC acordado (`SetThreadExecutionState`), mineração → produção, relatório da noite |
+| `agenda.js` | registra/remove a tarefa no Agendador do Windows e lê o estado (painel) |
 | `pontuacao.js` | pontuação "oportunidade" 0–100, motivo do card e nota de potencial de vídeo (Claude, 1 chamada) |
 | `oportunidades.js` | posição do itemId no catálogo inteiro da loja, filtros (loja oficial, vendas, comissão, nota, categoria, título quebrado, histórico, ignorados) e a rodada completa (`coletarOportunidades`) |
 | `minerar.js` | mineração: busca, pontuação, equilíbrio, histórico de 14 dias, foto e links (`buscarCandidatos`, `criarProdutosMinerados`) |
@@ -578,6 +592,17 @@ Este README é atualizado a cada etapa nova.
 ---
 
 ## Histórico de mudanças
+
+### 2026-11-29 — v2, Fase 2 (passo 2.6): feed da Shopee e agenda noturna
+- **Feed DELTA** como fonte extra de NOVOS: só itens NEW de lojas oficiais da lista e com itemId acima da base
+  da loja (completados pela API). O card mostra a origem: "NOVO · feed" ou "NOVO · releitura".
+- **Categorias com nome** (do feed) em Configurações → Mineração: preferidas (ganham pontos) e bloqueadas (nunca entram).
+- **Agenda noturna** (`node src/noite.js`): mineração 1h–4h e depois produção 4h–8h, em sequência, com o PC
+  acordado; horários e liga/desliga no painel (registra a tarefa no Windows); relatório `relatorio_noite.txt`.
+- A produção agora usa os **finalistas das lojas oficiais** (a busca por palavra-chave ficou só no Modo teste).
+- O histórico de divulgados não expira mais (antes guardava 90 dias). Produto novo não leva "0 vendidos" nas
+  observações do roteiro; leva "loja oficial" e "lançamento da loja".
+- Configurações → Mineração com os filtros novos (vendas máximas, comissão mínima, preço preferido, lojas por noite…).
 
 ### 2026-11-28 — v2, Fase 2 (passo 4): catálogo completo e produtos NOVOS
 - Cada loja oficial é lida **inteira** (todas as páginas) e os itemIds ficam em `dados/catalogo/<shopId>.json`.

@@ -25,7 +25,8 @@ export function partesPontuacao(o, cfg, potencial = null) {
   let mult = 1;
   const [min, max] = [p.faixa_preco.min, p.faixa_preco.max];
   if (o.preco < min || o.preco > max) mult *= p.faixa_preco.fora;
-  if ((op.categorias_preferidas ?? []).map(String).includes(String(o.categoria))) mult *= p.categoria_preferida;
+  const preferidas = (op.categorias_preferidas ?? []).map(String);
+  if ([o.categoria, ...(o.categorias ?? [])].some((c) => preferidas.includes(String(c)))) mult *= p.categoria_preferida;
   const notaLoja = o.loja_info?.nota ?? 0;
   if (notaLoja > 0 && notaLoja < p.nota_loja.minima) mult *= p.nota_loja.fator;
   return { partes, mult };
@@ -41,7 +42,7 @@ export function pontuar(o, cfg, potencial = null) {
 export function motivoOportunidade(o) {
   return [
     'Loja oficial',
-    textoNovo(o.novo_dias),
+    textoNovo(o.novo_dias) && `${textoNovo(o.novo_dias)}${o.novo_origem ? ` (${o.novo_origem})` : ''}`,
     o.novo_dias == null && o.topo ? `top ${o.topo_pct}% mais recentes da loja` : null,
     o.vendas === 0 ? '0 vendas' : `${o.vendas} venda${o.vendas === 1 ? '' : 's'}`,
     reais(o.preco),

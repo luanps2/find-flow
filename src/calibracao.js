@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { carregarConfig, RAIZ } from './config.js';
 import { coletarOportunidades } from './oportunidades.js';
 import { ranquear, CRITERIO_POTENCIAL } from './pontuacao.js';
-import { resumoCatalogos, textoNovo } from './catalogo.js';
+import { resumoCatalogos, textoNovo, origemNovo } from './catalogo.js';
+import { nomeCategoria } from './feeds.js';
 import { dataLocal, criarLog } from './log.js';
 
 const log = criarLog('calibracao');
@@ -41,6 +42,7 @@ export function tabelaCalibracao({ ranking, finalistas = ranking, coleta, cfg, a
     `- Páginas por loja (leitura completa): média **${media(paginas)}**, menor ${Math.min(...paginas, 0) || 0}, maior ${paginas.length ? Math.max(...paginas) : 0} · segundos por loja: média ${media(completas.map((l) => l.segundos))}`,
     `- Catálogos guardados: ${resumo.length} lojas (${resumo.filter((r) => r.base_completa).length} com base completa), ${resumo.reduce((a, r) => a + r.itens, 0)} itemIds conhecidos`,
     `- **NOVOS detectados nesta rodada: ${coleta.rodada.novos}** · itens desconhecidos com itemId antigo (não contados como NOVO): ${lojas.reduce((a, l) => a + (l.faltavam ?? 0), 0)}`,
+    coleta.feed ? `- Feed DELTA: ${coleta.feed.linhas} linhas lidas (${coleta.feed.feeds.map((f) => `${f.nome}${f.completo ? '' : ' — incompleto'}`).join(', ') || 'já lido hoje'}) · ${coleta.feed.candidatos} candidato(s) nas lojas da lista com itemId acima da base · **${coleta.feed.novos} NOVO(S) · feed** · ${coleta.feed.categorias_novas} categoria(s) nova(s) com nome` : '- Feed DELTA: desligado',
     `- Produtos lidos: **${coleta.lidos}** · passaram nos filtros: **${coleta.aprovados.length}**`,
     `- Filtros: loja oficial · vendas ≤ ${op.vendas_maximas} · comissão total ≥ ${op.comissao_minima_total_pct}% · nota ≥ ${num(op.nota_minima)} ou sem nota · título quebrado · categorias bloqueadas · histórico · ignorados`,
     `- Recusados por motivo: ${motivos}`,
@@ -54,14 +56,16 @@ export function tabelaCalibracao({ ranking, finalistas = ranking, coleta, cfg, a
     '',
     `## Os ${top.length} melhores (no máximo ${p.max_por_loja} por loja)`,
     '',
-    '| # | Pontos | Novidade | Produto | Loja | Motivo | Potencial (por quê) | Link | Sua conferência |',
-    '|---|---|---|---|---|---|---|---|---|',
+    '| # | Pontos | Novidade | Origem | Produto | Loja | Categoria | Motivo | Potencial (por quê) | Link | Sua conferência |',
+    '|---|---|---|---|---|---|---|---|---|---|---|',
     ...top.map((o, i) => `| ${[
       i + 1,
       o.pontuacao,
       textoNovo(o.novo_dias) ?? `top ${o.topo_pct}% da loja (${o.posicao_loja}º de ${o.total_loja})`,
+      origemNovo(o.novo_dias != null ? o.novo_origem : null) ?? '—',
       cel(o.nome.slice(0, 60)) + (o.nome.length > 60 ? '…' : ''),
       cel(o.loja),
+      cel(nomeCategoria(o.categorias?.at(-1) ?? o.categoria)),
       cel(o.motivo),
       o.potencial != null ? `${num(o.potencial)} — ${cel(o.potencial_motivo)}` : '—',
       `[abrir](${o.link_produto})`,

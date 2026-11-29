@@ -69,12 +69,12 @@ async function main() {
     const semCampoRemovido = await nav.avaliar('!document.querySelector(\'[data-caminho^="video_ia"], [data-caminho^="imagem_ia"], [data-caminho^="custo"], [data-caminho^="provedores"]\')');
     ok('Configurações: sem campos de API paga, custo ou provedores', semCampoRemovido);
     // valor inválido não grava
-    await nav.preencher('[data-caminho="mineracao.nota_minima"]', '9');
+    await nav.preencher('[data-caminho="mineracao.oportunidade.nota_minima"]', '9');
     await nav.clicar('#btn-salvar-cfg');
     await nav.esperar('[...document.querySelectorAll(".toast.erro")].some((t) => t.textContent.includes("Nota mínima"))', { nome: 'erro de validação' });
     ok('Configurações: valor inválido é recusado', readFileSync(ARQ_CONFIG, 'utf8') === configOriginal);
     // valores válidos gravam
-    await nav.preencher('[data-caminho="mineracao.nota_minima"]', '4.5');
+    await nav.preencher('[data-caminho="mineracao.oportunidade.nota_minima"]', '4.5');
     await nav.preencher('[data-caminho="mineracao.quantidade"]', '2');
     await nav.preencher('[data-caminho="produzir.versoes"]', '2');
     // só o gancho animado (2 clipes no total); entrega no HD testada à parte

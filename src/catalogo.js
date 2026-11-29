@@ -82,8 +82,8 @@ export function registrarLeitura(cat, produtos, { dia = dataLocal(), exigirIdMai
     const id = String(o.item_id);
     if (cat.itens[id]) continue;
     if (cat.base_completa && (!exigirIdMaior || BigInt(id) > limite)) {
-      cat.itens[id] = { visto: dia, novo: dia };
-      cat.novos[id] = { ...o, novo_em: dia };
+      cat.itens[id] = { visto: dia, novo: dia, origem: 'releitura' };
+      cat.novos[id] = { ...o, novo_em: dia, novo_origem: 'releitura' };
       novos.push(cat.novos[id]);
     } else {
       if (cat.base_completa) faltavam++;
@@ -101,6 +101,8 @@ export function diasDeNovo(cat, itemId, hoje = dataLocal()) {
 }
 
 export const textoNovo = (dias) => (dias == null ? null : dias === 0 ? 'NOVO hoje' : dias === 1 ? 'NOVO há 1 dia' : `NOVO há ${dias} dias`);
+/** "NOVO · feed" / "NOVO · releitura" (de onde veio a detecção). */
+export const origemNovo = (origem) => (origem ? `NOVO · ${origem}` : null);
 
 /**
  * Lê a loja página a página (todas as páginas, até `maxPaginas`), continuando de `cat.retomar_pagina`.
@@ -198,7 +200,7 @@ export async function rodadaCatalogo({ cfg, lojas, dia = dataLocal(), aoLinha = 
     aoLinha(`  ${r.produtos.length} produtos em ${r.paginas} páginas (${r.segundos}s)${r.completa ? '' : ' — continua na próxima rodada'} · ${novos.length} NOVO(S)${faltavam ? ` · ${faltavam} com id antigo (não contados)` : ''}`);
     for (const o of r.produtos) {
       const d = diasDeNovo(cat, o.item_id, dia);
-      resultado.produtos.push({ ...o, loja_info: loja, novo_em: cat.itens[o.item_id]?.novo ?? null, novo_dias: d });
+      resultado.produtos.push({ ...o, loja_info: loja, novo_em: cat.itens[o.item_id]?.novo ?? null, novo_dias: d, novo_origem: d == null ? null : cat.itens[o.item_id]?.origem ?? 'releitura' });
     }
   }
   resultado.minutos = Math.round((Date.now() - t0) / 6000) / 10;
@@ -214,7 +216,7 @@ export function novosGuardados(hoje = dataLocal(), maxDias = 30) {
     try { c = JSON.parse(readFileSync(path.join(PASTA_CATALOGO, f), 'utf8')); } catch { continue; }
     for (const [id, o] of Object.entries(c.novos ?? {})) {
       const d = diasDeNovo(c, id, hoje);
-      if (d != null && d <= maxDias) out.push({ ...o, novo_dias: d });
+      if (d != null && d <= maxDias) out.push({ ...o, novo_dias: d, novo_origem: c.itens[id]?.origem ?? o.novo_origem ?? 'releitura' });
     }
   }
   return out;

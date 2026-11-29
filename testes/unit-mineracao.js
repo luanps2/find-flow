@@ -140,3 +140,66 @@ test('finalistas: no máximo N por loja', async () => {
   const { finalistas } = await ranquear(lista, cfg, { usarClaude: false });
   assert.deepEqual(finalistas.map((o) => o.item_id), ['1', '2', '9']);
 });
+
+// ---------------- feeds ----------------
+import { lojaDoLink, juntarCategorias, nomeCategoria } from '../src/feeds.js';
+
+test('feed: loja pelo link e nomes de categoria com os pais', () => {
+  assert.equal(lojaDoLink('https://shopee.com.br/product/455834389/4094580396'), '455834389');
+  assert.equal(lojaDoLink('https://x/y'), null);
+  const mapa = juntarCategorias({}, { global_catid1: '100636', global_category1: 'Home & Living', global_catid2: '100722', global_category2: 'Party Supplies' });
+  assert.equal(nomeCategoria('100722', mapa), 'Home & Living › Party Supplies');
+  assert.equal(nomeCategoria('999', mapa), '999');
+});
+
+test('motivo mostra a origem do NOVO; categoria bloqueada vale em qualquer nível', () => {
+  assert.match(motivoOportunidade({ ...cheio, novo_dias: 0, novo_origem: 'feed' }), /NOVO hoje \(feed\)/);
+  const c = structuredClone(cfg);
+  c.mineracao.oportunidade.categorias_bloqueadas = ['100722'];
+  const r = filtrarOportunidades([prod(1, { categoria: '100636', categorias: ['100636', '100722'] })], c);
+  assert.equal(r.aprovados.length, 0);
+});
+
+// ---------------- agenda noturna ----------------
+import { janelasDaNoite, minutosDoDia, textoRelatorioNoite } from '../src/noite.js';
+import { validarAgenda } from '../src/agenda.js';
+
+test('agenda: janelas padrão 1h–4h e 4h–8h, a partir do início', () => {
+  const ag = { mineracao: { inicio: '01:00', fim: '04:00' }, producao: { inicio: '04:00', fim: '08:00' } };
+  const t0 = new Date('2026-11-30T01:00:00').getTime();
+  const j = janelasDaNoite(ag, t0);
+  const h = 3600000;
+  assert.equal(j.mineracao.fim - t0, 3 * h);
+  assert.equal(j.producao.inicio - t0, 3 * h);
+  assert.equal(j.producao.fim - t0, 7 * h);
+  // produção que começa um pouco depois da mineração: respeita o intervalo
+  const j2 = janelasDaNoite({ ...ag, producao: { inicio: '05:00', fim: '08:00' } }, t0);
+  assert.equal(j2.producao.inicio - t0, 4 * h);
+  // virando a meia-noite
+  const j3 = janelasDaNoite({ mineracao: { inicio: '23:00', fim: '01:00' }, producao: { inicio: '01:00', fim: '06:00' } }, t0);
+  assert.equal(j3.mineracao.fim - t0, 2 * h);
+  assert.equal(j3.producao.fim - t0, 7 * h);
+  assert.equal(minutosDoDia('04:30'), 270);
+  assert.throws(() => minutosDoDia('25:00'));
+});
+
+test('agenda: validação dos horários', () => {
+  const ag = { mineracao: { inicio: '01:00', fim: '04:00' }, producao: { inicio: '04:00', fim: '08:00' } };
+  assert.equal(validarAgenda(ag), true);
+  assert.throws(() => validarAgenda({ ...ag, producao: { inicio: '03:00', fim: '08:00' } }), /antes de a mineração terminar/);
+  assert.throws(() => validarAgenda({ ...ag, mineracao: { inicio: '01:00', fim: '01:00' } }), /início e fim diferentes/);
+});
+
+test('agenda: relatório da noite em texto', () => {
+  const t0 = new Date('2026-11-30T01:00:00').getTime();
+  const txt = textoRelatorioNoite({
+    dia: '2026-11-30', origem: 'agenda noturna', teste: false, acordado: true, ao_terminar: 'nada',
+    janelas: janelasDaNoite({ mineracao: { inicio: '01:00', fim: '04:00' }, producao: { inicio: '04:00', fim: '08:00' } }, t0),
+    mineracao: { inicio: t0, fim: t0 + 3600000, finalistas: 40, resumo: { linhas_feed: 100, novos_feed: 3, lojas: 120, lojas_completas: 118, lidos: 5000, novos_releitura: 7, aprovados: 900, falhas: 2 } },
+    producao: { inicio: t0 + 3 * 3600000, fim: t0 + 5 * 3600000, quantidade: 8, relatorio: { videos_gerados: 24, falhas: [], minutos: 120 } },
+  });
+  assert.match(txt, /PC acordado durante as tarefas: sim/);
+  assert.match(txt, /3 NOVO\(S\) · feed/);
+  assert.match(txt, /7 NOVO\(S\) · releitura/);
+  assert.match(txt, /24 vídeo\(s\) novo\(s\)/);
+});

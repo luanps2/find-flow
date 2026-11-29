@@ -22,6 +22,8 @@ import { estadoComfy } from '../src/provedores/comfy/cliente.js';
 import { espacoDisco } from '../src/disco.js';
 import { mediasDeTempo, estimarNoite } from '../src/tempos.js';
 import { lerConfiguracoes, salvarConfiguracoes } from '../src/configuracoes.js';
+import { aplicarAgenda, estadoAgenda } from '../src/agenda.js';
+import { ultimasNoites } from '../src/noite.js';
 import { emitir, limparHistorico } from './eventos.js';
 
 const log = criarLog('painel');
@@ -616,15 +618,28 @@ export function criarApi() {
   api.get('/configuracoes', rota(() => lerConfiguracoes()));
 
   api.put('/configuracoes', rota((req) => {
+    const agendaDe = (c) => JSON.stringify({ a: c.agenda, t: c.modo_teste });
+    const antes = agendaDe(carregarConfig());
+    let r;
     try {
-      const r = salvarConfiguracoes(req.body ?? {});
-      log.info(`Configurações salvas pelo painel (${r.salvos} campo(s))`);
-      emitir('estado', estadoGeral());
-      return { ok: true, ...r };
+      r = salvarConfiguracoes(req.body ?? {});
     } catch (e) {
       throw new ErroHttp(400, e.message);
     }
+    log.info(`Configurações salvas pelo painel (${r.salvos} campo(s))`);
+    // mudou a agenda noturna → registra/remove a tarefa no Agendador do Windows
+    const cfg = carregarConfig();
+    let agenda = null;
+    if (agendaDe(cfg) !== antes) {
+      agenda = aplicarAgenda(cfg);
+      (agenda.ok ? log.info : log.aviso)(agenda.mensagem);
+    }
+    emitir('estado', estadoGeral());
+    return { ok: true, ...r, agenda };
   }));
+
+  // ---------- agenda noturna ----------
+  api.get('/agenda', rota(() => ({ tarefa: estadoAgenda(), noites: ultimasNoites().slice(0, 7) })));
 
   // ---------- erro 404 da API ----------
   api.use((req, res) => res.status(404).json({ erro: `Rota não encontrada: ${req.method} ${req.path}` }));

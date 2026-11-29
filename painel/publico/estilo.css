@@ -350,3 +350,11 @@ tr.clicavel:hover td { background: var(--cartao-2); }
   .linha-produto { grid-template-columns: 40px 1fr; }
   .linha-produto > :last-child { grid-column: 2; justify-self: start; }
 }
+
+/* agenda noturna e categorias (Configurações) */
+.agenda-estado { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--borda, #262B36); }
+.agenda-estado h3 { font-size: .85rem; font-weight: 600; margin: 12px 0 8px; }
+.agenda-estado p { margin: 0; }
+.campo-cfg select[multiple] { min-height: 160px; padding: 4px; }
+.campo-cfg select[multiple] optgroup { font-weight: 600; }
+.campo-cfg select[multiple] option { padding: 4px 8px; border-radius: 4px; }

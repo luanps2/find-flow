@@ -90,6 +90,18 @@ const PADRAO = {
       max_paginas: 400, // segurança: páginas de 50 por loja
       novo_exige_id_maior: true, // NOVO só se o itemId for maior que o maior da base (evita falso NOVO)
       novo_max_dias: 14, // depois disso o produto deixa de ser "NOVO"
+      horas_validade: 20, // a produção usa os finalistas da mineração da noite se tiverem até X horas
+      minutos_sem_noite: 30, // sem mineração recente: rodada curta antes de produzir
+    },
+    // feeds oficiais: nomes das categorias + fonte extra de NOVOS (linhas NEW do DELTA, só lojas da lista e
+    // itemId acima da base da loja — o NEW sozinho não é lançamento)
+    feeds: {
+      ativo: true,
+      nomes: [], // vazio = todos os feeds (ex.: ["Oficial"] = só "Shopee Oficial BR")
+      minutos: 40, // tempo máximo lendo o DELTA por rodada
+      limite_pagina: 500,
+      intervalo_ms: 800,
+      max_consultas: 300, // candidatos completados pela API (comissão, vendas, tipo de loja) por rodada
     },
     oportunidade: {
       vendas_maximas: 10, // 0 vendas é permitido (e tem a maior prioridade)
@@ -119,6 +131,12 @@ const PADRAO = {
     mover_finais: true, // copia os vídeos prontos para o "final" e limpa o SSD
     arquivar_automatico: true, // ao iniciar uma produção, arquiva os dias antigos
     arquivar_apos_dias: 7,
+  },
+  // agenda noturna (src/noite.js): mineração e produção em sequência, sem disputar a GPU
+  agenda: {
+    ativa: false, // true = tarefa no Agendador do Windows (o painel registra ao salvar)
+    mineracao: { inicio: '01:00', fim: '04:00' },
+    producao: { inicio: '04:00', fim: '08:00' },
   },
   noite: {
     ao_terminar: 'nada', // nada | hibernar | desligar (só no --noite)

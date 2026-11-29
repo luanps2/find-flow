@@ -5,27 +5,34 @@ import { writeFileSync, renameSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { ARQ_CONFIG, lerConfigUsuario, carregarConfig } from './config.js';
 import { statusChaves } from './env.js';
+import { validarAgenda } from './agenda.js';
+import { categoriasGuardadas } from './feeds.js';
 
 const VOZES = ['pt-BR-FranciscaNeural', 'pt-BR-AntonioNeural', 'pt-BR-ThalitaMultilingualNeural'];
 
 /** Campos editáveis: caminho no config, tipo, limites e textos da tela. */
 export const CAMPOS = [
-  // ---- mineração ----
-  { grupo: 'Mineração', caminho: 'produzir.minerar', tipo: 'bool', rotulo: 'Minerar produtos automaticamente', ajuda: 'Desligado: a produção usa só os produtos que você cadastrou no dia.' },
+  // ---- mineração (v2: lojas oficiais) ----
+  { grupo: 'Mineração', caminho: 'produzir.minerar', tipo: 'bool', rotulo: 'Minerar produtos automaticamente', ajuda: 'Só lojas oficiais. Desligado: a produção usa só os produtos que você cadastrou no dia.' },
   { grupo: 'Mineração', caminho: 'mineracao.quantidade', tipo: 'int', min: 1, max: 50, rotulo: 'Produtos por dia' },
-  { grupo: 'Mineração', caminho: 'mineracao.palavras_chave', tipo: 'lista', rotulo: 'Palavras-chave', ajuda: 'Separadas por vírgula. Cada uma é uma busca; a escolha alterna entre elas.' },
-  { grupo: 'Mineração', caminho: 'mineracao.categorias', tipo: 'lista_int', rotulo: 'Categorias da Shopee (ids)', ajuda: 'Opcional. Números de categoria (productCatId), separados por vírgula.' },
-  { grupo: 'Mineração', caminho: 'mineracao.faixa_preco.min', tipo: 'num', min: 0, rotulo: 'Faixa de preço: mínimo (R$)' },
-  { grupo: 'Mineração', caminho: 'mineracao.faixa_preco.max', tipo: 'num', min: 0, rotulo: 'Faixa de preço: máximo (R$)' },
-  { grupo: 'Mineração', caminho: 'mineracao.faixa_preco.bonus', tipo: 'num', min: 1, max: 5, passo: 0.1, rotulo: 'Bônus para quem está na faixa', ajuda: '1,3 = 30% a mais de pontos.' },
-  { grupo: 'Mineração', caminho: 'mineracao.faixa_preco.filtrar_fora', tipo: 'bool', rotulo: 'Descartar produtos fora da faixa' },
-  { grupo: 'Mineração', caminho: 'mineracao.nota_minima', tipo: 'num', min: 0, max: 5, passo: 0.1, rotulo: 'Nota mínima' },
-  { grupo: 'Mineração', caminho: 'mineracao.vendas_minimas', tipo: 'int', min: 0, rotulo: 'Vendas mínimas' },
-  { grupo: 'Mineração', caminho: 'mineracao.comissao_minima_pct', tipo: 'num', min: 0, max: 100, rotulo: 'Comissão mínima (%)' },
-  { grupo: 'Mineração', caminho: 'mineracao.max_por_categoria', tipo: 'int', min: 1, max: 50, rotulo: 'Máximo por categoria' },
-  { grupo: 'Mineração', caminho: 'mineracao.dias_sem_repetir', tipo: 'int', min: 0, max: 90, rotulo: 'Não repetir produto por (dias)' },
-  { grupo: 'Mineração', caminho: 'mineracao.ordenar_por', tipo: 'opcao', opcoes: ['vendas', 'comissao', 'relevancia'], rotulo: 'Buscar primeiro por' },
+  { grupo: 'Mineração', caminho: 'mineracao.oportunidade.vendas_maximas', tipo: 'int', min: 0, max: 1000, rotulo: 'Vendas máximas', ajuda: 'Produtos novos têm poucas vendas; 0 vendas tem a maior prioridade.' },
+  { grupo: 'Mineração', caminho: 'mineracao.oportunidade.comissao_minima_total_pct', tipo: 'num', min: 0, max: 100, rotulo: 'Comissão mínima (%)', ajuda: 'Comissão total: Shopee + extra do vendedor.' },
+  { grupo: 'Mineração', caminho: 'mineracao.oportunidade.nota_minima', tipo: 'num', min: 0, max: 5, passo: 0.1, rotulo: 'Nota mínima', ajuda: 'Produto sem nota também entra (é lançamento).' },
+  { grupo: 'Mineração', caminho: 'mineracao.pontuacao_oportunidade.faixa_preco.min', tipo: 'num', min: 0, rotulo: 'Preço preferido: mínimo (R$)' },
+  { grupo: 'Mineração', caminho: 'mineracao.pontuacao_oportunidade.faixa_preco.max', tipo: 'num', min: 0, rotulo: 'Preço preferido: máximo (R$)', ajuda: 'Fora da faixa o produto perde um pouco de pontos.' },
+  { grupo: 'Mineração', caminho: 'mineracao.catalogo.por_rodada', tipo: 'int', min: 1, max: 1000, rotulo: 'Lojas lidas por noite', ajuda: 'Cada loja leva cerca de 1 minuto e meio.' },
+  { grupo: 'Mineração', caminho: 'mineracao.pontuacao_oportunidade.max_por_loja', tipo: 'int', min: 1, max: 20, rotulo: 'Máximo de produtos por loja' },
+  { grupo: 'Mineração', caminho: 'mineracao.feeds.ativo', tipo: 'bool', rotulo: 'Usar o feed da Shopee para achar produtos novos', ajuda: 'Também dá nome às categorias.' },
+  { grupo: 'Mineração', caminho: 'mineracao.pontuacao_oportunidade.potencial.ativo', tipo: 'bool', rotulo: 'Claude avalia o potencial de vídeo dos melhores', ajuda: 'Fácil de mostrar, resolve um problema, compra por impulso, apelo visual.' },
+  { grupo: 'Mineração', caminho: 'mineracao.oportunidade.categorias_preferidas', tipo: 'categorias', rotulo: 'Categorias preferidas', ajuda: 'Ganham pontos a mais.' },
+  { grupo: 'Mineração', caminho: 'mineracao.oportunidade.categorias_bloqueadas', tipo: 'categorias', rotulo: 'Categorias bloqueadas', ajuda: 'Nunca entram.' },
   { grupo: 'Mineração', caminho: 'mineracao.link_por_versao', tipo: 'bool', rotulo: 'Um link por versão (subId)', ajuda: 'O relatório da Shopee mostra qual versão do vídeo vendeu.' },
+  // ---- agenda noturna ----
+  { grupo: 'Agenda noturna', caminho: 'agenda.ativa', tipo: 'bool', rotulo: 'Rodar sozinho toda noite', ajuda: 'Primeiro a mineração, depois a produção. O PC não hiberna durante as tarefas.' },
+  { grupo: 'Agenda noturna', caminho: 'agenda.mineracao.inicio', tipo: 'hora', rotulo: 'Mineração: início' },
+  { grupo: 'Agenda noturna', caminho: 'agenda.mineracao.fim', tipo: 'hora', rotulo: 'Mineração: fim' },
+  { grupo: 'Agenda noturna', caminho: 'agenda.producao.inicio', tipo: 'hora', rotulo: 'Produção: início' },
+  { grupo: 'Agenda noturna', caminho: 'agenda.producao.fim', tipo: 'hora', rotulo: 'Produção: fim' },
   // ---- produção ----
   { grupo: 'Produção', caminho: 'produzir.versoes', tipo: 'int', min: 1, max: 3, rotulo: 'Versões por produto' },
   { grupo: 'Produção', caminho: 'produzir.pausar_no_storyboard', tipo: 'bool', rotulo: 'Pausar para revisar o storyboard', ajuda: 'Para depois das imagens; você revisa as pranchas e clica em Continuar. Não vale no agendamento.' },
@@ -106,9 +113,28 @@ export function converter(campo, bruto) {
       if (itens.some((s) => s.length > 80)) throw new Error(`${nome}: item longo demais`);
       return itens;
     }
+    case 'hora': {
+      const h = String(bruto ?? '').trim();
+      if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(h)) throw new Error(`${nome}: use o formato HH:MM`);
+      return h.padStart(5, '0');
+    }
+    case 'categorias': {
+      const ids = (Array.isArray(bruto) ? bruto : String(bruto ?? '').split(',')).map((s) => String(s).trim()).filter(Boolean);
+      if (ids.some((s) => !/^\d{1,12}$/.test(s))) throw new Error(`${nome}: categoria inválida`);
+      return [...new Set(ids)];
+    }
     default:
       throw new Error(`${nome}: tipo desconhecido`);
   }
+}
+
+/** Categorias com nome (do feed da Shopee), níveis 1 e 2: [{ id, nome, grupo }]. */
+function listaCategorias() {
+  const mapa = categoriasGuardadas().categorias;
+  return Object.entries(mapa)
+    .filter(([, c]) => c.nivel <= 2)
+    .map(([id, c]) => ({ id, nome: c.nome, grupo: c.nivel === 1 ? c.nome : mapa[c.pai]?.nome ?? '', nivel: c.nivel }))
+    .sort((a, b) => a.grupo.localeCompare(b.grupo) || a.nivel - b.nivel || a.nome.localeCompare(b.nome));
 }
 
 /** Campos com o valor atual (já com os padrões) + status das chaves + músicas. */
@@ -120,6 +146,7 @@ export function lerConfiguracoes() {
   }
   return {
     campos: CAMPOS.map((c) => ({ ...c, valor: pegar(cfg, c.caminho) })),
+    categorias: listaCategorias(),
     chaves: statusChaves(),
     musicas,
     pasta_musicas: path.relative(path.dirname(ARQ_CONFIG), cfg.musica.pasta) || cfg.musica.pasta,
@@ -147,8 +174,16 @@ export function salvarConfiguracoes(mudancas) {
     }
   }
   const valor = (c) => convertidos.find(([k]) => k === c)?.[1];
-  const min = valor('mineracao.faixa_preco.min');
-  const max = valor('mineracao.faixa_preco.max');
+  const min = valor('mineracao.pontuacao_oportunidade.faixa_preco.min');
+  const max = valor('mineracao.pontuacao_oportunidade.faixa_preco.max');
+  const atual = carregarConfig();
+  const agenda = {
+    mineracao: { inicio: valor('agenda.mineracao.inicio') ?? atual.agenda.mineracao.inicio, fim: valor('agenda.mineracao.fim') ?? atual.agenda.mineracao.fim },
+    producao: { inicio: valor('agenda.producao.inicio') ?? atual.agenda.producao.inicio, fim: valor('agenda.producao.fim') ?? atual.agenda.producao.fim },
+  };
+  if (!erros.length) {
+    try { validarAgenda(agenda); } catch (e) { erros.push(e.message); }
+  }
   if (min != null && max != null && min > max) erros.push('Faixa de preço: o mínimo é maior que o máximo');
   if (erros.length) {
     const e = new Error(erros.join(' · '));

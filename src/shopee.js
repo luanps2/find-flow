@@ -103,6 +103,7 @@ export function normalizarOferta(n) {
     link_produto: n.productLink ?? null,
     link_oferta: n.offerLink ?? null,
     categoria: Array.isArray(n.productCatIds) && n.productCatIds.length ? String(n.productCatIds[0]) : 'sem-categoria',
+    categorias: Array.isArray(n.productCatIds) ? n.productCatIds.map(String) : [], // níveis 1→3 (ids do feed)
     loja: n.shopName ?? '',
     loja_id: n.shopId != null ? String(n.shopId) : null,
     loja_tipo: tipoDeLoja(n.shopType),
@@ -112,11 +113,12 @@ export function normalizarOferta(n) {
 }
 
 /** Uma página de ofertas. Retorna { ofertas, temMais }. */
-export async function buscarOfertas({ palavra = null, categoria = null, lojaId = null, ams = null, ordenar = 'vendas', pagina = 1, limite = 50, tentativas = 3 }) {
+export async function buscarOfertas({ palavra = null, categoria = null, lojaId = null, itemId = null, ams = null, ordenar = 'vendas', pagina = 1, limite = 50, tentativas = 3 }) {
   const args = [
     palavra ? `keyword: ${gql(palavra)}` : null,
     categoria ? `productCatId: ${parseInt(categoria, 10)}` : null,
     lojaId ? `shopId: ${String(lojaId).replace(/\D/g, '')}` : null,
+    itemId ? `itemId: ${String(itemId).replace(/\D/g, '')}` : null,
     ams != null ? `isAMSOffer: ${ams ? 'true' : 'false'}` : null,
     `sortType: ${ORDENACAO[ordenar] ?? 2}`,
     `page: ${pagina}`,

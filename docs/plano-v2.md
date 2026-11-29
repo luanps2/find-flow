@@ -52,6 +52,12 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
     categorias preferidas/bloqueadas no config; histórico (nunca repetir). Medir tempo da leitura completa e páginas por loja.
     Feeds oficiais (`listItemFeeds`/`getItemFeedData`): investigar delta, tipo de loja, categorias e imagens e **informar o
     usuário antes de usar**.
+  - [x] **2.5b Aprovado pelo usuário (2026-11-29)** e feito: `novo_exige_id_maior` true; `max_por_loja` 2; **feed**
+    (`src/feeds.js`): nomes das categorias (preferidas/bloqueadas com nome no config e no painel) e DELTA como fonte
+    extra de NOVOS (só NEW de lojas da lista com itemId acima da base; origem "NOVO · feed" / "NOVO · releitura");
+    **agenda noturna** (`src/noite.js`, `src/agenda.js`): mineração 1h–4h → produção 4h–8h em sequência, horários
+    no painel (registra a tarefa no Windows), PC acordado (`SetThreadExecutionState`), relatório da noite.
+    A produção passou a usar os finalistas das lojas oficiais (`dados/finalistas.json`); histórico sem expirar.
   - [ ] **2.5 Pontuação "oportunidade" 0–100** (pesos aprovados, no config): comissão R$ 30 (log, R$ 30 = cheio) · extra do
     vendedor 20 (proporcional, 30% = cheio) · NOVO 15 · top 10% da loja 5 · vendas 10 (0 = cheio, 10 = zero) · potencial
     de vídeo 20 (Claude, 1 chamada para os 50 melhores: demonstrar / problema / impulso / apelo visual, 0–10 + motivo).
