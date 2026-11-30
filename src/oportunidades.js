@@ -43,6 +43,7 @@ const TIPOS_BLOQUEIO = {
   licenciados: 'personagem/marca licenciada',
   infantis: 'produto infantil (exigiria criança no vídeo)',
   saude_estetica: 'promessa de saúde/estética',
+  veiculos: 'peças/acessórios de veículos',
 };
 const normal = (t) => ` ${semAcento(t).replace(/[^a-z0-9]+/g, ' ').trim()} `;
 

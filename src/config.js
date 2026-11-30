@@ -142,7 +142,7 @@ const PADRAO = {
         'homem de ferro', 'capitao america', 'minions', 'galinha pintadinha', 'turma da monica', 'kuromi', 'my melody', 'sanrio',
         'cinnamoroll', 'roblox', 'fortnite', 'stranger things', 'lilo'],
       infantis: ['infantil', 'infantis', 'juvenil', 'bebe', 'bebes', 'recem nascido', 'menino', 'menina', 'meninos', 'meninas',
-        'kids', 'kid', 'crianca', 'criancas', 'baby', 'newborn'],
+        'kids', 'kid', 'crianca', 'criancas', 'baby', 'newborn', 'fralda', 'fraldas', 'mamadeira', 'chupeta'],
       saude_estetica: ['antiqueda', 'anti queda', 'suplemento', 'suplementos', 'creatina', 'whey', 'termogenico', 'emagrecedor',
         'emagrecedora', 'emagrecimento', 'emagrecer', 'redutor', 'redutora', 'redutoras', 'redutores', 'cinta modeladora',
         'clareador', 'clareadora', 'clareamento', 'colageno', 'capsulas', 'capsula', 'vitamina', 'pre treino', 'detox',
@@ -151,7 +151,11 @@ const PADRAO = {
     },
     // bloqueio por CATEGORIA (nome em qualquer nível da cadeia, então as subcategorias entram junto)
     bloqueios_categorias: {
-      saude_estetica: ['Food Supplement', 'Vitamins & Supplements', 'Baby Vitamins & Supplements', 'Maternity Vitamins & Supplement'],
+      saude_estetica: ['Food Supplement', 'Vitamins & Supplements', 'Baby Vitamins & Supplements', 'Maternity Vitamins & Supplement',
+        'Energy & Isotonic Drinks'],
+      infantis: ['Mom & Baby'], // fraldas, mamadeiras… exigiriam bebê no vídeo
+      // peças e acessórios de veículos (categoria inteira). Para desbloquear, tire o nome desta lista.
+      veiculos: ['Spare Parts and Accessories for Vehicles'],
     },
     // pontuação "oportunidade" 0–100 (src/pontuacao.js); os pesos somam 100
     pontuacao_oportunidade: {
@@ -161,7 +165,7 @@ const PADRAO = {
       faixa_preco: { min: 30, max: 200, fora: 0.85 }, // fora da faixa: penalidade suave
       categoria_preferida: 1.1,
       nota_loja: { minima: 4.5, fator: 0.9 }, // nota da LOJA (o produto novo costuma não ter nota)
-      potencial: { ativo: true, quantidade: 50, minimo: 6, lote: 10 }, // B2: nota mínima de potencial para o ranking final; // Claude dá 0–10 aos N melhores (1 chamada; até 3× max_por_loja de cada loja)
+      potencial: { ativo: true, quantidade: 100, minimo: 6.5, lote: 10 }, // B2: nota mínima de potencial para o ranking final; // Claude dá 0–10 aos N melhores (1 chamada; até 3× max_por_loja de cada loja)
       max_por_loja: 2, // finalistas: no máximo N produtos da mesma loja (o ranking não fica dominado por uma loja)
     },
   },

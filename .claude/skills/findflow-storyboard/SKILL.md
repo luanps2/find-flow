@@ -99,6 +99,9 @@ Campos de cada item: `cena`, `papel`, `estado_produto`, `prompt_imagem`, `prompt
 - A pessoa mantém rosto, cabelo, corpo e roupa entre as cenas (é a pessoa da folha, quando houver).
 - Pessoas: sempre adultas, anônimas; nunca nomes reais, famosos, menores ou marcas de terceiros.
 - Fidelidade: o produto é exatamente o das fotos (forma, cores, logo, número de peças). Não "embeleze".
+- **Químicos de cabelo** (decolorante, matizador, tintura, alisante, progressiva): mostre só o produto e o MODO DE USO
+  (embalagem, aplicação nas mãos/mechas, tempo de pausa como na embalagem). Nunca prometa resultado ("loiro perfeito",
+  "cabelo liso para sempre", antes/depois) — nem na narração, nem no título, nem nas imagens.
 - Espelho: só use quando o reflexo for simples e fisicamente possível (a pessoa diante do espelho, refletida do lado
   certo). O juiz reprova reflexo impossível; na 2ª reprovação a esteira troca a cena por um enquadramento sem espelho.
 
