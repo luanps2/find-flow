@@ -131,6 +131,7 @@ import { blocosLegenda, gerarAssFala } from '../src/edicao/legendas.js';
 import { transicoesDosBlocos, janelasDoBotao } from '../src/edicao/montar.js';
 import { textoBotao } from '../src/edicao/graficos.js';
 import { escolherVoz, temposProporcionais } from '../src/voz.js';
+import { listarFolhas } from '../src/modelos.js';
 import { musicaDoProduto, nomeSeguro } from '../src/musica.js';
 
 test('roteiro (Etapa R): 1ª pessoa, link na descrição, título = fala, ordem e duração são erros', () => {
@@ -211,12 +212,17 @@ test('edição: transição só entre blocos; botão no meio e no fim; texto do 
   assert.deepEqual(textoBotao({}), { l1: 'COMPRE AQUI', l2: 'AQUI EMBAIXO' });
 });
 
-test('voz: folha → mesma voz nas versões; sem pessoa → feminina e masculina; música desligada por padrão', () => {
-  const c = { ...cfg, voz: { ...cfg.voz, motor: 'kokoro' } };
-  const semPessoa = { formato: 'produto' };
-  assert.equal(escolherVoz(semPessoa, 0, c).kokoro, 'pf_dora');
-  assert.equal(escolherVoz(semPessoa, 1, c).kokoro, 'pm_alex');
-  assert.equal(escolherVoz(semPessoa, 0, { ...cfg, voz: { motor: 'edge' } }).edge, 'pt-BR-FranciscaNeural');
+test('voz: edge-tts — sem pessoa Francisca; com folha a voz_edge dela (a mesma nas versões); música desligada por padrão', () => {
+  const semPessoa = { formato: 'produto', folha: 'mulher-morena' };
+  assert.equal(escolherVoz(semPessoa, 0, cfg).voz, 'pt-BR-FranciscaNeural');
+  assert.equal(escolherVoz(semPessoa, 1, cfg).voz, 'pt-BR-FranciscaNeural');
+  const comPessoa = { formato: 'pessoa', folha: 'mulher-morena' };
+  if (listarFolhas(cfg).some((f) => f.nome === 'mulher-morena')) {
+    assert.equal(escolherVoz(comPessoa, 0, cfg).voz, 'pt-BR-ThalitaMultilingualNeural');
+    assert.equal(escolherVoz(comPessoa, 1, cfg).voz, 'pt-BR-ThalitaMultilingualNeural');
+    assert.equal(escolherVoz({ formato: 'ugc_pov', folha: 'homem-casual' }, 0, cfg).voz, 'pt-BR-AntonioNeural');
+  }
+  assert.equal(escolherVoz({ formato: 'pessoa', folha: 'nao-existe' }, 0, cfg).rotulo, 'Microsoft · Francisca');
   assert.equal(musicaDoProduto({}, cfg).modo, 'nenhuma');
   assert.equal(musicaDoProduto({ musica: { modo: 'gerar' } }, cfg).modo, 'gerar');
   assert.equal(nomeSeguro('Minha Música Ótima!!.MP3'), 'Minha-Musica-Otima.mp3');

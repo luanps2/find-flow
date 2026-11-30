@@ -11,7 +11,7 @@ invisível e produto visível; venda honesta; qualidade técnica inegociável (a
 
 ## 1. Ambiente (Windows)
 - ffmpeg no PATH; Python do sistema com Pillow e numpy (gráficos e efeitos); `C:\FindFlow\ia-venv` com
-  faster-whisper e as vozes (Qwen3-TTS / Kokoro).
+  faster-whisper (tempos das palavras). A voz é o edge-tts (pt-BR: Francisca, Thalita, Antonio).
 - Fontes em `assets/fonts/` (baixadas uma vez com `node scripts/baixar-fontes.js`, com as licenças OFL):
   Fredoka Bold → Baloo 2 ExtraBold → Nunito Black (títulos e legendas); Montserrat Black (botão de compra).
 - Emoji colorido: `C:\Windows\Fonts\seguiemj.ttf` (Pillow `embedded_color=True`). O libass não desenha emoji

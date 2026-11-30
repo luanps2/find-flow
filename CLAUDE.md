@@ -16,7 +16,7 @@ Cadastro manual continua valendo: `produtos.txt → novo.js → "gerar roteiros 
 - Chaves de API **só no `.env`** (nunca no código, no config.json ou no git).
 - Antes de qualquer alteração em painel/publico, leia e siga .claude/skills/findflow-ui/SKILL.md
 - **Toda geração de roteiro/storyboard segue .claude/skills/findflow-storyboard/SKILL.md; toda montagem segue .claude/skills/findflow-edicao/SKILL.md.**
-- Ambiente: Windows, Node 24, ffmpeg no PATH, Python (Pillow) para os gráficos; vozes e faster-whisper em `C:\FindFlow\ia-venv`.
+- Ambiente: Windows, Node 24, ffmpeg no PATH, Python (Pillow) para os gráficos; voz pelo edge-tts (`python -m edge_tts`); faster-whisper em `C:\FindFlow\ia-venv`.
 
 ---
 

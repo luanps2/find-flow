@@ -133,12 +133,14 @@ a **foto do produto com Ken Burns** — o produto mostra o aviso e o lote **nunc
   modelo `ace_step_1.5_turbo_aio.safetensors` em `models/checkpoints`); ~10 s por trilha.
 
 ### Voz, música e folhas de modelo
-- **Voz da narração** (Configurações → Vozes e música): **Microsoft** (online, padrão por enquanto), **Qwen3-TTS no
-  PC** ou **Kokoro no PC**. A narração de cada versão é gerada **inteira de uma vez** (soa mais natural) e os tempos de
-  cada palavra vêm do **faster-whisper** (legenda karaokê e cortes no ponto certo). Com o Qwen3-TTS, cada folha de modelo
-  ganha uma **voz fixa**, criada uma vez (`assets/vozes/<modelo>.wav`) e reaproveitada — a pessoa do vídeo tem sempre a
-  mesma voz. Sem pessoa: uma voz feminina (v1) e uma masculina (v2). A voz usada fica no roteiro (`voz_usada`) e no card.
-  Se a voz do PC falhar, a Microsoft entra no lugar. Ambiente: `C:\FindFlow\ia-venv` + modelos em `C:\FindFlow\ia-modelos`.
+- **Voz da narração: edge-tts (Microsoft, pt-BR).** Com pessoa no vídeo, a voz é a da **folha de modelo**
+  (`voz_edge` no `modelos.json`: Francisca, Thalita ou Antonio) e é a mesma nas versões; sem pessoa, **Francisca**
+  (Configurações → Vozes e música). A narração de cada versão é gerada **inteira de uma vez** (soa mais natural) e os
+  tempos de cada palavra vêm do **faster-whisper** (legenda karaokê e cortes no ponto certo), no `C:\FindFlow\ia-venv`.
+  A voz usada fica no roteiro (`voz_usada`) e no card.
+  - *Testado e reprovado (2026-11-29):* Qwen3-TTS 1.7B (VoiceDesign, CustomVoice, clonagem) e Kokoro — soam como
+    português de Portugal; saíram da esteira. *Futuro opcional:* clonagem com o Qwen3-TTS Base a partir de uma gravação
+    de voz brasileira do próprio usuário (com consentimento) — o modelo Base ficou em `C:\FindFlow\ia-modelos`.
 - **Música de fundo** (padrão: **sem música**, só voz e efeitos): "Gerar trilha" (no estilo do nicho, na duração exata)
   ou **"Minhas músicas"** (Configurações → Minhas músicas: envie mp3/wav com nome e estilo; cada versão sorteia uma do
   estilo do produto). Dá para mudar **por produto** na aba Material. A música sempre abaixa sob a voz.
@@ -641,7 +643,7 @@ Este README é atualizado a cada etapa nova.
 - Edição nova: títulos PNG com emoji, legendas Fredoka, botão de compra (desconto real da API), cortes secos e
   transição só entre blocos, efeitos, cor por nicho, −14 LUFS, CRF 18, **capa** e **folha de contato** revisada pelo
   Claude com correção automática.
-- Voz numa passada + faster-whisper; motores Microsoft, Qwen3-TTS (voz fixa por modelo) e Kokoro.
+- Voz numa passada + faster-whisper (edge-tts; Qwen3-TTS e Kokoro testados e reprovados em 2026-11-30).
 - Música: sem música (padrão), gerar trilha (ACE-Step) ou Minhas músicas (biblioteca no painel), também por produto.
 - Aba Postar: capa no player e lembrete "Ative o rótulo de conteúdo gerado por IA e marque o produto ao postar".
 

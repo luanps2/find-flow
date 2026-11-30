@@ -24,16 +24,15 @@ const PADRAO = {
     exportacao: { preset: 'slow', crf: 18, maxrate: '14M', bufsize: '28M', audio_bitrate: '256k' },
     revisao: { ativo: true, claude: true, refazer: 1 }, // folha de contato revisada pelo Claude (1 chamada por produto)
   },
-  // voz da narração (passo 5.8): "edge" (edge-tts) | "qwen" (Qwen3-TTS local, voz fixa por perfil) | "kokoro"
+  // voz da narração: edge-tts (a única aprovada). Com pessoa no vídeo vale a voz da folha (modelos.json → voz_edge).
   voz: {
-    motor: 'edge',
-    python: 'C:/FindFlow/ia-venv/Scripts/python.exe', // ambiente com qwen-tts, kokoro-onnx e faster-whisper
+    padrao: 'pt-BR-FranciscaNeural', // sem pessoa no vídeo
+    masculina: 'pt-BR-AntonioNeural', // folha de homem sem voz_edge
+    python: 'C:/FindFlow/ia-venv/Scripts/python.exe', // ambiente com o faster-whisper (tempos das palavras)
     modelos: 'C:/FindFlow/ia-modelos',
-    pasta_vozes: 'assets/vozes', // vozes fixas por perfil (criadas uma vez com o VoiceDesign)
     whisper: true, // tempos das palavras pelo faster-whisper (sem ele: divisão proporcional)
-    edge: { feminina: 'pt-BR-FranciscaNeural', masculina: 'pt-BR-AntonioNeural' },
-    kokoro: { feminina: 'pf_dora', masculina: 'pm_alex', velocidade: 1.0 },
   },
+
   // abertura do vídeo (cena 1, com clipe ou foto): texto forte + zoom punch nos 2 primeiros segundos
   gancho: { texto_forte: true, zoom_punch: true, punch_intensidade: 0.15, punch_duracao_seg: 0.7 },
   zona_segura_inferior_pct: 15,

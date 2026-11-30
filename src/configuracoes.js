@@ -61,9 +61,9 @@ export const CAMPOS = [
     rotulos: { nada: 'Deixar o PC ligado', hibernar: 'Hibernar o PC', desligar: 'Desligar o PC' } },
   { grupo: 'Modo noite', caminho: 'noite.horas', tipo: 'int', min: 1, max: 14, rotulo: 'Horas disponíveis à noite', ajuda: 'Usado para estimar quantos produtos cabem.' },
   // ---- vozes e música ----
-  { grupo: 'Vozes e música', caminho: 'voz.motor', inteira: true, tipo: 'opcao', opcoes: ['edge', 'qwen', 'kokoro'], rotulo: 'Voz da narração',
-    rotulos: { edge: 'Microsoft (online)', qwen: 'Qwen3-TTS no PC (voz fixa por modelo)', kokoro: 'Kokoro no PC (rápida)' },
-    ajuda: 'Com pessoa no vídeo, a voz combina com a modelo e é sempre a mesma. Se a voz do PC falhar, usa a Microsoft.' },
+  { grupo: 'Vozes e música', caminho: 'voz.padrao', inteira: true, tipo: 'opcao', opcoes: ['pt-BR-FranciscaNeural', 'pt-BR-ThalitaMultilingualNeural', 'pt-BR-AntonioNeural'], rotulo: 'Voz quando não há pessoa no vídeo',
+    rotulos: { 'pt-BR-FranciscaNeural': 'Francisca', 'pt-BR-ThalitaMultilingualNeural': 'Thalita', 'pt-BR-AntonioNeural': 'Antonio' },
+    ajuda: 'Com pessoa no vídeo, a voz combina com a modelo (definida na folha de modelo).' },
   { grupo: 'Vozes e música', caminho: 'musica.modo', inteira: true, tipo: 'opcao', opcoes: ['nenhuma', 'gerar', 'minhas'], rotulo: 'Música de fundo',
     rotulos: { nenhuma: 'Sem música (só voz e efeitos)', gerar: 'Gerar trilha no PC (no estilo do produto)', minhas: 'Minhas músicas (sorteia pelo estilo)' },
     ajuda: 'Vale para todos os produtos; dá para mudar por produto na aba Material.' },

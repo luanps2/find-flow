@@ -9,7 +9,7 @@ Você escreve o `roteiro.json` de cada produto. A esteira faz o resto **no PC do
 - **Qwen Image 2.1** (ComfyUI) gera as 6 imagens 9:16 a partir da foto real do produto (image_1), da folha de
   modelo (image_2, quando há pessoa) e da cena-mestre (image_3, para manter o mesmo ambiente).
 - **LTX-2.3** (ComfyUI) anima cada imagem num clipe de ~3 s (um único movimento, sem som).
-- A **voz** (Qwen3-TTS/Kokoro, com o edge-tts de reserva) lê a narração inteira da versão de uma vez.
+- A **voz** (edge-tts pt-BR; com pessoa, a voz da folha de modelo) lê a narração inteira da versão de uma vez.
 - A montagem segue a skill `findflow-edicao` (títulos, legendas, botão de compra, efeitos, cor).
 
 Diferença proposital em relação ao /story: **nenhum texto é desenhado dentro das imagens geradas** (elas viram

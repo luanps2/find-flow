@@ -22,7 +22,7 @@ function lerPerfis(pasta) {
   }
 }
 
-/** Folhas disponíveis: [{ nome, arquivo, genero, perfil_pt, perfil_en, nichos, voz_en, descrita }]. */
+/** Folhas disponíveis: [{ nome, arquivo, genero, perfil_pt, perfil_en, nichos, voz_edge, descrita }]. */
 export function listarFolhas(cfg) {
   const pasta = pastaModelos(cfg);
   if (!existsSync(pasta)) return [];
@@ -40,7 +40,7 @@ export function listarFolhas(cfg) {
         perfil_pt: p.perfil_pt ?? '',
         perfil_en: p.perfil_en ?? '',
         nichos: p.nichos ?? [],
-        voz_en: p.voz_en ?? '',
+        voz_edge: p.voz_edge ?? '', // voz do edge-tts que combina com a pessoa
         descrita: !!perfis[nome],
       };
     });
