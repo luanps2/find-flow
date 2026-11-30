@@ -136,7 +136,16 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
   - [x] **A3** título fora do rosto (OpenCV YuNet, `scripts/edicao/rostos.py`; faixas topo/meio/meio-alto/topo reduzido;
     revisão acusa título sobre rosto).
   - [x] **A4** abertura com corte seco + whoosh.
-  - [ ] **A5** testes (unit 36, e2e produção 21/21, painel 24/24, 1 produto real) → juntar na v2-1clique.
+  - [x] **A5** testes (unit 37, e2e produção 21/21, painel 24/24) + 1 produto real (camisa, dia 2030-03-02: placa vazia na
+    1ª tentativa, 6 cenas realmente diferentes, mesma modelo). Ajustes do teste: título de lado do rosto quando a pessoa
+    veste o produto; a revisão não muda mais a posição do título; palavras 26–32/34–40 e aceleração até 1,2× (Thalita é
+    mais lenta). **Juntado na v2-1clique** (merge 35aacf8).
+  - [x] **B1–B5** novidade obrigatória (NOVO ou top 20%), potencial mínimo 6, bloqueios no título (licenciados, infantis,
+    saúde/estética — listas em `mineracao.bloqueios`), categoria sem o nível vazio "0", System Error lido de novo no fim da rodada.
+  - [x] **B6** voz_edge nas folhas (na A1). **B7** rodízio de modelos (uso dos últimos 7 dias no pedido + aviso no validar).
+  - [ ] **B8** a última leitura NÃO tinha guardado os dados dos produtos (só os itemIds) → agora a mineração grava
+    `dados/leitura.json` e `node src/calibracao.js --dos-dados` refaz o ranking sem a API. Não há tarefa agendada no
+    Windows (agenda desligada): falta decidir quando fazer a leitura que alimenta o ranking novo.
 - [ ] **5. Interface nova (tela única)**
 - [ ] **6. Testes finais e entrega**
 
