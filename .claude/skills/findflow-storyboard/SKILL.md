@@ -7,7 +7,8 @@ description: Regras de criação do roteiro.json (storyboard de 6 cenas, prompts
 
 Você escreve o `roteiro.json` de cada produto. A esteira faz o resto **no PC do usuário**:
 - **Qwen Image 2.1** (ComfyUI) gera as 6 imagens 9:16 a partir da foto real do produto (image_1), da folha de
-  modelo (image_2, quando há pessoa) e da cena-mestre (image_3, para manter o mesmo ambiente).
+  modelo (image_2, quando há pessoa) e da **placa de ambiente** (image_3): o cômodo VAZIO, gerado antes das cenas,
+  para todas acontecerem no mesmo lugar sem copiar pose, objetos ou enquadramento.
 - **LTX-2.3** (ComfyUI) anima cada imagem num clipe de ~3 s (um único movimento, sem som).
 - A **voz** (edge-tts pt-BR; com pessoa, a voz da folha de modelo) lê a narração inteira da versão de uma vez.
 - A montagem segue a skill `findflow-edicao` (títulos, legendas, botão de compra, efeitos, cor).
@@ -63,9 +64,13 @@ Papéis fixos, nesta ordem (estrutura de vídeo de venda):
 6 `cta` — resultado final + produto em destaque no ambiente real.
 
 Campos de cada item: `cena`, `papel`, `estado_produto`, `prompt_imagem`, `prompt_movimento`, `legenda_cena`.
-- `cena_mestre` (no topo do roteiro): o número da cena que melhor define o ambiente (normalmente a 4, com a pessoa,
-  ou a 2). Ela é gerada primeiro e vira referência ("same room, same lighting, same person as image 3") das demais.
+- `ambiente_en` (no topo do roteiro, EN): o cômodo **vazio** onde o vídeo acontece — paredes, piso, móveis, janela,
+  luz (ex.: "bright living room with a beige fabric sofa, light wooden floor, white walls, window with soft daylight").
+  Sem pessoas e sem o produto. A esteira gera essa **placa de ambiente** primeiro e usa como referência de TODAS as cenas.
+- `cena_mestre` (no topo): a cena que melhor define o ambiente (reserva quando faltar `ambiente_en`).
   Todas as cenas acontecem no MESMO ambiente, salvo quando o roteiro pede outro de propósito (diga no prompt).
+- Varie de verdade o enquadramento entre as 6 cenas (plano aberto, médio, close de detalhe, POV, ângulo baixo, de cima):
+  nunca duas cenas com a mesma pose, o mesmo objeto na mão ou o mesmo ângulo.
 - `estado_produto` (EN, curto): o estado do produto naquela cena, coerente com a narração e o movimento.
   Ex. (robô aspirador): limpando = "out of the dock, driving on the floor, clean trail behind it";
   carregando = "docked on its base, base placed against the wall". Base/suporte/carregador sempre encostado na
@@ -138,6 +143,7 @@ Cada versão: `id`, `cenas` (6 itens `{imagem, texto_tela, emoji, narracao}`) e 
   "duracao_seg": 15,
   "duracao_motivo": "Base auto esvaziante + sensor laser + limpeza: 3 funções para mostrar",
   "objecao": "Funciona mesmo debaixo dos móveis?",
+  "ambiente_en": "bright living room with a beige fabric sofa, light wooden floor, white walls, window with soft daylight",
   "cena_mestre": 4,
   "storyboard": [
     { "cena": 1, "papel": "gancho", "estado_produto": "out of the dock, driving under the sofa",
@@ -163,7 +169,7 @@ Cada versão: `id`, `cenas` (6 itens `{imagem, texto_tela, emoji, narracao}`) e 
 
 ## Checagem final
 - formato escolhido para ESTE produto, com motivo; folha coerente com o perfil (ou null);
-- 6 cenas no mesmo ambiente (cena-mestre definida), estados do produto coerentes com a fala;
+- 6 cenas no mesmo ambiente (`ambiente_en` descrito), enquadramentos variados, estados do produto coerentes com a fala;
 - prompts com realismo + restrições negativas; nenhum fundo de estúdio fora do formato `produto`;
 - duração 12 ou 15 s com o nº de palavras certo; problema antes da solução em todas as versões;
 - narração honesta, sem 1ª pessoa, CTA para o carrinho; títulos ≠ falas; emojis do produto; nenhum preço.

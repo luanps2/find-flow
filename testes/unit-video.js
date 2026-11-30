@@ -227,3 +227,20 @@ test('voz: edge-tts — sem pessoa Francisca; com folha a voz_edge dela (a mesma
   assert.equal(musicaDoProduto({ musica: { modo: 'gerar' } }, cfg).modo, 'gerar');
   assert.equal(nomeSeguro('Minha Música Ótima!!.MP3'), 'Minha-Musica-Otima.mp3');
 });
+
+// ---------------- Parte A2: placa de ambiente ----------------
+import { promptAmbiente, montarPrompt as promptCena } from '../src/storyboard.js';
+import { julgarAmbiente } from '../src/juiz.js';
+
+test('placa de ambiente: cômodo vazio (sem pessoa nem produto) e as cenas a usam só como lugar', async () => {
+  const r = { produto_en: 'robot vacuum', ambiente_en: 'living room with beige sofa', cena_mestre: 1, storyboard: [{ prompt_imagem: 'x' }] };
+  const p = promptAmbiente(r);
+  assert.match(p, /living room with beige sofa/);
+  assert.match(p, /NO people, NO hands/);
+  assert.match(p, /NO robot vacuum/);
+  const c = promptCena({ prompt_imagem: 'robot leaving the dock' }, { ...r, formato: 'produto' }, { produto: 1, ambiente: 2 });
+  assert.match(c, /Image 2 shows the empty room/);
+  assert.match(c, /its own camera angle/);
+  const j = await julgarAmbiente({ arquivo: 'C:/x/ambiente.png', roteiro: r, cfg, perguntar: async () => 'ok {"vazia":false,"motivo":"aparece uma mão"}' });
+  assert.deepEqual(j, { vazia: false, motivo: 'aparece uma mão' });
+});

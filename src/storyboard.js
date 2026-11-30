@@ -96,17 +96,43 @@ export async function prepararReferencias(pastaProduto, cfg) {
   return refs;
 }
 
-/** Cena-mestre do roteiro (define o ambiente; é gerada primeiro e vira referência das outras). */
+/** Cena-mestre do roteiro: a que descreve o ambiente (a placa de ambiente é o cômodo dela, vazio). */
 export function cenaMestre(roteiro) {
   const m = Number(roteiro?.cena_mestre);
   const total = roteiro?.storyboard?.length ?? 0;
   return Number.isInteger(m) && m >= 1 && m <= total ? m : 1;
 }
 
+/** Placa de ambiente: o cômodo vazio, referência de todas as cenas (storyboard/ambiente.png). */
+export const ARQ_AMBIENTE = 'ambiente.png';
+
+/**
+ * Prompt da placa de ambiente: o cômodo da cena-mestre (ou "ambiente_en" do roteiro) em plano aberto, VAZIO —
+ * sem pessoas, mãos nem o produto (o produto da image_1 só diz que tipo de lugar combina; não aparece).
+ */
+export function promptAmbiente(roteiro = {}) {
+  const sb = roteiro.storyboard?.[cenaMestre(roteiro) - 1] ?? {};
+  const desc = String(roteiro.ambiente_en ?? '').trim() || String(sb.prompt_imagem ?? '').trim();
+  const produto = String(roteiro.produto_en ?? '').trim() || 'product';
+  return [
+    `Create a new vertical photorealistic smartphone photo of an EMPTY place: a wide establishing shot of the room where this scene happens: ${desc.replace(/\.?$/, '.')}`,
+    `Show ONLY the room itself (walls, floor, furniture, decoration, windows) with natural light, real lived-in look, subtle natural imperfections.`,
+    `It must be empty: NO people, NO hands, NO body parts, NO ${produto}, no product from image 1, no pets, no text, no logos.`,
+    'Image 1 only tells which kind of product will be placed in this room later; do not show it.',
+  ].join(' ');
+}
+
+function gravarJuizAmbiente(pasta, dados) {
+  const arq = path.join(pasta, PASTA, 'ambiente.json');
+  const atual = lerJson(arq) ?? { tentativas: [] };
+  atual.tentativas.push({ ...dados, quando: new Date().toISOString() });
+  writeFileSync(arq, `${JSON.stringify(atual, null, 2)}\n`, 'utf8');
+}
+
 /**
  * Prompt da imagem (inglês, formato de instrução do Qwen Image Edit) — skill findflow-storyboard:
- * a cena + estado do produto + pessoa da folha (image_N) + mesmo ambiente da cena-mestre (image_N) + realismo e física.
- * refs: { produto: 1, detalhe: n|null, folha: n|null, mestre: n|null } (números das imagens enviadas).
+ * a cena + estado do produto + pessoa da folha (image_N) + o cômodo da placa de ambiente (image_N) + realismo e física.
+ * refs: { produto: 1, detalhe: n|null, folha: n|null, ambiente: n|null } (números das imagens enviadas).
  */
 export function montarPrompt(item, roteiro = {}, refs = {}) {
   const r = typeof refs === 'object' && refs ? refs : {};
@@ -131,8 +157,8 @@ export function montarPrompt(item, roteiro = {}, refs = {}) {
     `Place the ${produto} from image 1 into a new vertical photorealistic smartphone photo: ${cena}`,
     estado ? `The product in this shot: ${estado.replace(/\.?$/, '.')}` : null,
     ...pessoa,
-    // a cena-mestre vale só para o AMBIENTE: no teste real ela "puxou" o enquadramento e a ação (cenas quase iguais)
-    r.mestre ? `Use image ${r.mestre} ONLY as reference for the room, furniture, decoration and lighting${r.folha && formato !== 'produto' ? ' (and the same person)' : ''}. Do NOT copy its camera angle, framing, hands, objects in hand or action: this shot must look clearly different from image ${r.mestre}, following the description above.` : null,
+    // placa de ambiente (o cômodo vazio): mesmo lugar em todas as cenas, sem copiar enquadramento nem pose
+    r.ambiente ? `Image ${r.ambiente} shows the empty room where this happens: keep the same room, furniture, decoration and lighting, but compose this shot freely as described above (its own camera angle, framing and action).` : null,
     `Keep the product exactly identical to image 1: same shape, colors, ${logo ? `logo "${logo}", ` : 'logo, '}textures, details and proportions. Do not add, remove or redesign any part of the product.`,
     r.detalhe ? `Image ${r.detalhe} is a close-up of the same product: use it only as reference for the logo and fine details.` : null,
     'Natural light, real lived-in place, subtle natural imperfections; realistic scale and physics: nothing floating, no duplicated parts, plausible hand contact, coherent shadows and reflections.',
@@ -193,7 +219,7 @@ export async function atualizarPrancha(pastaProduto, roteiro = lerRoteiro(pastaP
  * - teste = true: desenha imagens de mentira (sem GPU, em segundos).
  * Retorna { geradas, falhas: [texto], semFoto, indisponivel }.
  */
-export async function gerarImagensProduto({ pasta, cfg, teste = false, somente = null, aoLinha = () => {}, julgarMestre = null }) {
+export async function gerarImagensProduto({ pasta, cfg, teste = false, somente = null, aoLinha = () => {}, julgarAmbiente = null }) {
   const nome = path.basename(pasta);
   const log = criarLog(nome);
   const roteiro = lerRoteiro(pasta);
@@ -223,7 +249,7 @@ export async function gerarImagensProduto({ pasta, cfg, teste = false, somente =
       }
     }
   } else {
-    Object.assign(out, await gerarImagensLocal({ pasta, cfg, roteiro, faltam, refs, aoLinha, log, julgarMestre }));
+    Object.assign(out, await gerarImagensLocal({ pasta, cfg, roteiro, faltam, refs, aoLinha, log, julgarAmbiente }));
   }
   await finalizarProduto(pasta, roteiro);
   return out;
@@ -231,11 +257,13 @@ export async function gerarImagensProduto({ pasta, cfg, teste = false, somente =
 
 /**
  * Imagens pelo ComfyUI local (Qwen Image 2.1). A fila da GPU é única; cada imagem tem até 2 tentativas
- * (no cliente). Ordem (Etapa R): a CENA-MESTRE primeiro (2 variações → o juiz escolhe), depois as outras com
- * a mestre como referência do ambiente. Com pessoa, a folha de modelo do perfil vai junto.
- * Sem ComfyUI: não gera (o vídeo usa as fotos).
+ * (no cliente). Ordem (Parte A2): primeiro a PLACA DE AMBIENTE — o cômodo da cena-mestre VAZIO (sem pessoa, mãos
+ * nem produto), conferida pelo Claude e refeita 1 vez se não ficou vazia —, depois as 6 cenas com a placa como
+ * referência do ambiente (image_3). Assim as cenas mantêm o mesmo cômodo sem copiar pose, objetos ou enquadramento
+ * (com a cena-mestre como referência, no teste real, várias cenas saíram quase iguais).
+ * Com pessoa, a folha de modelo do perfil vai junto (image_2). Sem ComfyUI: não gera (o vídeo usa as fotos).
  */
-async function gerarImagensLocal({ pasta, cfg, roteiro, faltam, refs, aoLinha, log, julgarMestre = null }) {
+async function gerarImagensLocal({ pasta, cfg, roteiro, faltam, refs, aoLinha, log, julgarAmbiente = null }) {
   const nome = path.basename(pasta);
   const out = { geradas: 0, falhas: [], indisponivel: false };
   const st = await estadoComfy(cfg);
@@ -257,56 +285,72 @@ async function gerarImagensLocal({ pasta, cfg, roteiro, faltam, refs, aoLinha, l
   const folha = arqFolha ? await enviar(arqFolha, `${nome}_folha.jpg`) : null;
   const detalhe = refs[1] ? await enviar(refs[1], `${nome}_ref2.jpg`) : null;
   if (roteiro.folha && comPessoa && !arqFolha) log.aviso(`Folha de modelo "${roteiro.folha}" não encontrada — a pessoa segue só o perfil em texto`);
-  const m = cenaMestre(roteiro);
-  aoLinha(`${nome}: gerando ${faltam.length} imagem(ns) no ComfyUI (${largura}x${altura}${variacoes > 1 ? `, ${variacoes} variações` : ''}; cena-mestre ${m}${folha ? `, folha ${roteiro.folha}` : ''})`);
+  aoLinha(`${nome}: gerando ${faltam.length} imagem(ns) no ComfyUI (${largura}x${altura}${variacoes > 1 ? `, ${variacoes} variações` : ''}; placa de ambiente${folha ? `, folha ${roteiro.folha}` : ''})`);
 
-  const gerarCena = async (n, mestre) => {
+  const gerarUma = async ({ fotos, prompt, destino, ref }) => {
+    const { workflow, seed, no_saida } = workflowImagem({ fotos, prompt, largura, altura });
+    const r = await executarWorkflow(cfg, workflow, { tipo: 'imagem', aoLinha });
+    const saida = r.saidas.find((x) => x.no === no_saida) ?? r.saidas[0];
+    if (!saida) throw new Error('o ComfyUI não devolveu a imagem');
+    mkdirSync(path.dirname(destino), { recursive: true });
+    await baixarSaida(cfg, saida, destino);
+    apagarDoComfy(cfg, saida);
+    registrarSeed(pasta, destino, { seed, largura, altura, segundos: r.segundos, referencias: ref });
+    registrarTempo('imagem', r.segundos, { largura, altura });
+    log.info(`Storyboard: ${path.basename(destino)} (${r.segundos}s, seed ${seed})`);
+  };
+
+  // 1) placa de ambiente (só se ainda faltar alguma cena): gera → o Claude confere se ficou vazia → refaz 1 vez
+  let ambiente = null;
+  const arqAmbiente = path.join(pasta, PASTA, ARQ_AMBIENTE);
+  if (faltam.length) {
+    let tentativa = 0;
+    while (!existsSync(arqAmbiente) && tentativa < 2) {
+      tentativa++;
+      try {
+        await gerarUma({ fotos: [fotoPrincipal], prompt: promptAmbiente(roteiro), destino: arqAmbiente, ref: { ambiente: true } });
+      } catch (e) {
+        log.aviso(`Placa de ambiente: ${e.message}`);
+        break;
+      }
+      if (julgarAmbiente && existsSync(arqAmbiente)) {
+        const j = await julgarAmbiente(arqAmbiente).catch((e) => ({ vazia: true, motivo: `juiz falhou (${e.message}) — fica a placa` }));
+        gravarJuizAmbiente(pasta, { ...j, tentativa });
+        if (!j.vazia) {
+          log.aviso(`Placa de ambiente não ficou vazia (${j.motivo})${tentativa < 2 ? ' — gerando de novo' : ' — as cenas seguem sem a placa'}`);
+          renameSync(arqAmbiente, path.join(pasta, PASTA, `ambiente.recusada${tentativa}.png`));
+        }
+      }
+    }
+    if (existsSync(arqAmbiente)) {
+      const refAmb = path.join(pasta, PASTA, '_ref', 'ambiente.jpg');
+      await prepararReferencia(arqAmbiente, refAmb, 1024);
+      ambiente = await enviar(refAmb, `${nome}_ambiente.jpg`);
+    }
+  }
+
+  // 2) as cenas, com a placa como referência do mesmo cômodo
+  for (const n of faltam) {
     const item = roteiro.storyboard[n - 1];
     const fotos = [fotoPrincipal];
-    const idx = { produto: 1, folha: null, mestre: null, detalhe: null };
+    const idx = { produto: 1, folha: null, ambiente: null, detalhe: null };
     if (folha) { fotos.push(folha); idx.folha = fotos.length; }
-    if (mestre) { fotos.push(mestre); idx.mestre = fotos.length; }
+    if (ambiente) { fotos.push(ambiente); idx.ambiente = fotos.length; }
     if (detalhe && fotos.length < 4) { fotos.push(detalhe); idx.detalhe = fotos.length; }
     const prompt = montarPrompt(item, roteiro, idx);
     for (let v = 1; v <= variacoes; v++) {
       const destino = path.join(pasta, PASTA, v === 1 ? `cena${n}.png` : `cena${n}_v${v}.png`);
       if (existsSync(destino)) continue;
       try {
-        const { workflow, seed, no_saida } = workflowImagem({ fotos, prompt, largura, altura });
-        const r = await executarWorkflow(cfg, workflow, { tipo: 'imagem', aoLinha });
-        const saida = r.saidas.find((x) => x.no === no_saida) ?? r.saidas[0];
-        if (!saida) throw new Error('o ComfyUI não devolveu a imagem');
-        mkdirSync(path.dirname(destino), { recursive: true });
-        await baixarSaida(cfg, saida, destino);
-        apagarDoComfy(cfg, saida);
-        registrarSeed(pasta, destino, { seed, largura, altura, segundos: r.segundos, referencias: { folha: idx.folha ? roteiro.folha : null, mestre: idx.mestre ? m : null } });
-        registrarTempo('imagem', r.segundos, { largura, altura });
+        await gerarUma({ fotos, prompt, destino, ref: { folha: idx.folha ? roteiro.folha : null, ambiente: !!idx.ambiente } });
         if (v === 1) { out.geradas++; esquecerEscolha(pasta, n); }
-        log.info(`Storyboard: ${path.basename(destino)} (${r.segundos}s, seed ${seed})`);
       } catch (e) {
         out.falhas.push(`cena${n}${v > 1 ? ` variação ${v}` : ''}: ${e.message} — usando a foto do produto`);
         log.aviso(`Storyboard cena${n}: ${e.message}`);
         if (v === 1) break; // sem a principal, não adianta tentar as variações
       }
     }
-  };
-
-  // 1) cena-mestre (sem referência de ambiente) → o juiz escolhe a melhor variação antes das outras cenas
-  if (faltam.includes(m)) {
-    await gerarCena(m, null);
-    if (julgarMestre && variacoesCena(pasta, m).length) {
-      try { await julgarMestre(m); } catch (e) { log.aviso(`Juiz da cena-mestre: ${e.message} — fica a variação 1`); }
-    }
   }
-  // 2) as outras, com a mestre como referência do mesmo ambiente (reduzida para poupar a GPU)
-  let mestre = null;
-  const arqMestre = acharImagemCena(pasta, m);
-  if (arqMestre) {
-    const refMestre = path.join(pasta, PASTA, '_ref', 'mestre.jpg');
-    await prepararReferencia(arqMestre, refMestre, 1024);
-    mestre = await enviar(refMestre, `${nome}_mestre.jpg`);
-  }
-  for (const n of faltam.filter((x) => x !== m)) await gerarCena(n, mestre);
   for (const up of enviados) apagarDoComfy(cfg, { filename: up, subfolder: SUBPASTA_UPLOAD, type: 'input' });
   return out;
 }
@@ -365,6 +409,7 @@ export function estadoStoryboard(pasta) {
       duracao_motivo: roteiro.duracao_motivo ?? '',
       nicho: roteiro.nicho ?? null,
       cena_mestre: mestre,
+      ambiente: existsSync(path.join(pasta, PASTA, ARQ_AMBIENTE)) ? ARQ_AMBIENTE : null,
       vozes: (roteiro.versoes ?? []).map((v, i) => ({ id: v.id ?? `v${i + 1}`, voz: v.voz_usada ?? null })),
     },
     // entregue: vídeos já no HD externo e imagens removidas do SSD (fica a prancha)

@@ -78,6 +78,7 @@ export function roteiroTeste(produto, versoes = 2) {
     duracao_seg: 15,
     duracao_motivo: 'Modo teste: mostra problema, detalhe, uso e resultado',
     objecao: 'Funciona mesmo no dia a dia?',
+    ambiente_en: 'bright home kitchen with a light countertop, white cabinets and a window with soft daylight',
     cena_mestre: 4,
     storyboard,
     versoes: modelos.map((m) => ({

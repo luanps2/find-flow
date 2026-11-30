@@ -29,7 +29,7 @@ import { escreverRoteiroTeste } from './roteiro_teste.js';
 import { validarRoteiro, ehStoryboard } from './roteiro.js';
 import { imagensFaltando, gerarImagensProduto, lerRoteiro, produtoDeTeste } from './storyboard.js';
 import { gerarClipesProduto, clipesFaltando, cenasAnimadas } from './clipes.js';
-import { julgarProduto, cenasParaJulgar, jaJulgado } from './juiz.js';
+import { julgarProduto, cenasParaJulgar, jaJulgado, julgarAmbiente } from './juiz.js';
 import { garantirComfy } from './provedores/comfy/cliente.js';
 import { espacoDisco } from './disco.js';
 import { mediasDeTempo } from './tempos.js';
@@ -293,11 +293,11 @@ export async function produzirDia({
       const alvos = precisam.filter(podeGerar);
       for (const [i, p] of alvos.entries()) {
         aoEvento({ tipo: 'etapa', etapa: 'imagens', estado: 'rodando', mensagem: `produto ${i + 1}/${alvos.length}` });
-        // a cena-mestre é julgada antes das outras (ela vira a referência do ambiente)
-        const julgarMestre = cfg.storyboard.juiz?.ativo && !ehTeste(p) && localizarClaude(cfg)
-          ? (n) => julgarProduto({ pasta: p, cfg, somente: [n], aoLinha: linha })
+        // placa de ambiente (cômodo vazio): o Claude confere se ficou vazia antes de virar a referência das cenas
+        const julgarPlaca = cfg.storyboard.juiz?.ativo && !ehTeste(p) && localizarClaude(cfg)
+          ? (arquivo) => julgarAmbiente({ arquivo, roteiro: lerRoteiro(p), cfg })
           : null;
-        const r = await gerarImagensProduto({ pasta: p, cfg, teste: ehTeste(p), aoLinha: linha, julgarMestre });
+        const r = await gerarImagensProduto({ pasta: p, cfg, teste: ehTeste(p), aoLinha: linha, julgarAmbiente: julgarPlaca });
         geradas += r.geradas;
         estado.contagem.imagens += r.geradas;
         for (const f of r.falhas) falha(`${path.basename(p)}: imagem ${f}`);

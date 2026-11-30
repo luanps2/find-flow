@@ -35,7 +35,7 @@ function htmlStoryboard(ctx, p, sb) {
   return `
     <div class="storyboard">
       <div class="titulo-zona">
-        <span>Storyboard <span class="fraco">${prontas}/${sb.cenas.length} imagens</span></span>
+        <span>Storyboard <span class="fraco">${prontas}/${sb.cenas.length} imagens</span>${sb.decisao?.ambiente ? ` · <a href="/api/arquivo/${url(ctx.dia, p.pasta, 'storyboard', sb.decisao.ambiente)}?v=${versao}" target="_blank" rel="noopener" title="O cômodo vazio que serve de referência para todas as cenas">placa de ambiente ↗</a>` : ''}</span>
         ${sb.prancha ? `<a href="/api/prancha/${url(ctx.dia, p.pasta)}?v=${versao}" target="_blank" rel="noopener">abrir prancha ↗</a>` : '<span class="fraco">a prancha aparece quando as imagens forem geradas</span>'}
       </div>
       <div class="grade-storyboard">
@@ -45,7 +45,6 @@ function htmlStoryboard(ctx, p, sb) {
               ? `<img src="/api/arquivo/${url(ctx.dia, p.pasta, 'storyboard', c.imagem)}?v=${versao}" alt="Cena ${c.n}" loading="lazy">`
               : '<div class="sem-imagem">ainda não gerada</div>'}
             ${c.clipe ? '<span class="selo-clipe" title="Esta cena está animada">animada</span>' : ''}
-            ${c.mestre ? '<span class="selo-mestre" title="Define o ambiente: é gerada primeiro e serve de referência para as outras cenas">cena-mestre</span>' : ''}
             <figcaption><b>${c.n}</b> ${esc(c.legenda_cena || c.texto_tela || c.papel)}</figcaption>
             ${c.juiz ? `<details class="juiz"><summary>Escolha do Claude</summary><small>Opção ${c.juiz.variacao}: ${esc(c.juiz.motivo)}</small></details>` : ''}
             ${c.juiz_video ? `<small class="juiz-video ${c.juiz_video.ok ? '' : 'reprovado'}">${c.juiz_video.ok

@@ -125,6 +125,7 @@ export function validarRoteiro(roteiro, cfg, { folhas = null } = {}) {
     avisos.push(`complexidade "${roteiro.complexidade}" pede ${DURACOES[roteiro.complexidade]} s (o roteiro diz ${duracao} s)`);
   }
 
+  if (!String(roteiro.ambiente_en ?? '').trim()) avisos.push('sem "ambiente_en" (o cômodo vazio, em inglês, para a placa de ambiente): usa o prompt da cena-mestre');
   const totalImagens = roteiro.storyboard.length;
   const esperadas = cfg.storyboard?.cenas ?? 6;
   if (totalImagens !== esperadas) erros.push(`storyboard com ${totalImagens} imagem(ns) (são ${esperadas})`);

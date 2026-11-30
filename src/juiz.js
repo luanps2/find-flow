@@ -19,7 +19,7 @@ export const CRITERIO_JUIZ = [
   'produto sem deformação (partes faltando, derretidas, duplicadas ou tortas)',
   'sem objetos estranhos e sem textos, letras ou marcas d\'água inventados',
   'cena coerente com a descrição pedida',
-  'cena visualmente diferente das outras do storyboard (ângulo, enquadramento e ação próprios; não uma cópia da cena-mestre)',
+  'cena visualmente diferente das outras do storyboard (ângulo, enquadramento e ação próprios; não uma cópia de outra cena)',
 ];
 
 /** Cenas com mais de uma opção: [{ n, opcoes: [arquivo absoluto] }] (a 1ª é a principal, cenaN.png). */
@@ -137,4 +137,24 @@ export function esquecerJuiz(pasta, n) {
     delete j.cenas[n];
     writeFileSync(arq, `${JSON.stringify(j, null, 2)}\n`, 'utf8');
   }
+}
+
+/**
+ * Juiz da PLACA DE AMBIENTE (Parte A2): a imagem tem de mostrar só o cômodo vazio — sem pessoas, mãos, partes do
+ * corpo nem o produto. 1 chamada curta. Retorna { vazia, motivo }.
+ */
+export async function julgarAmbiente({ arquivo, roteiro, cfg, perguntar = perguntarClaude }) {
+  const pedido = [
+    'Você confere uma imagem gerada por IA que deve ser a "placa de ambiente" de um vídeo: o cômodo VAZIO.',
+    `Abra com a ferramenta Read: "${arquivo}".`,
+    `Ela NÃO pode ter: pessoas, mãos, braços ou qualquer parte do corpo; o produto (${roteiro?.produto_en ?? 'produto'}); textos ou logos.`,
+    'Móveis, decoração, janelas e objetos comuns do cômodo são esperados.',
+    'Responda APENAS com JSON, sem texto antes ou depois: {"vazia":true,"motivo":"<até 12 palavras, em português>"}',
+  ].join('\n');
+  const texto = await perguntar({ cfg, pedido, ferramentas: ['Read'], pastas: [path.dirname(arquivo)], timeoutMs: 180000 });
+  const ini = texto.indexOf('{');
+  const fim = texto.lastIndexOf('}');
+  if (ini < 0 || fim < ini) throw new Error('resposta sem JSON');
+  const j = JSON.parse(texto.slice(ini, fim + 1));
+  return { vazia: j.vazia !== false, motivo: String(j.motivo ?? '').slice(0, 120) };
 }
