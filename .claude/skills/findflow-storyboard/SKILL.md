@@ -41,7 +41,9 @@ perfil nos prompts, sem contradição.
 O pedido traz a lista das folhas de `C:\FindFlow\modelos` (nome + perfil + nicho). Com `pessoa` ou `ugc_pov`,
 escolha a folha **que combina com o perfil e o nicho** (ex.: casa/cozinha → `mulher-casa` ou `homem-casual`;
 beleza → `mulher-beleza`; treino → `mulher-fitness`/`homem-fitness`). Sem folha que combine: `"folha": null` e o
-perfil fica só no texto. **Nunca** use uma folha de outro perfil só porque ela existe. No `produto`: `null`.
+perfil fica só no texto. **Nunca** use uma folha de outro perfil só porque ela existe.
+**Rodízio:** quando mais de uma folha servir, use a MENOS usada nos últimos 7 dias (o pedido traz o uso de cada uma) e não
+repita a mesma folha em dois produtos do mesmo dia — os vídeos do dia não podem ter sempre a mesma pessoa. No `produto`: `null`.
 Com folha, a esteira envia a folha como image_2; nos prompts escreva "the person from image 2" (pessoa) ou
 "the hands of the person from image 2" (UGC-POV) — não descreva rosto/cabelo de outro jeito.
 

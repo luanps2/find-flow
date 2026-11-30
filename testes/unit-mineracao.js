@@ -240,3 +240,19 @@ test('B4: categoria sem o nível vazio (0)', () => {
   const o = normalizarOferta({ itemId: 1, productName: 'x', productCatIds: [100636, 100717, 0], priceMin: '10', commissionRate: '0.1' });
   assert.deepEqual(o.categorias, ['100636', '100717']);
 });
+
+// ---------------- B7: rodízio de modelos ----------------
+import { avisosRodizio, listarFolhas } from '../src/modelos.js';
+
+test('B7: mesma folha em 2 produtos do dia, havendo outra do mesmo gênero para o nicho → aviso', () => {
+  if (!listarFolhas(cfg).some((f) => f.nome === 'mulher-morena')) return; // sem as folhas no PC: nada a conferir
+  const dia = [
+    { nome: '001_a', roteiro: { formato: 'pessoa', folha: 'mulher-morena', nicho: 'moda' } },
+    { nome: '002_b', roteiro: { formato: 'pessoa', folha: 'mulher-morena', nicho: 'moda' } },
+    { nome: '003_c', roteiro: { formato: 'produto', folha: 'mulher-morena', nicho: 'moda' } },
+  ];
+  const a = avisosRodizio(dia, cfg);
+  assert.equal(a.length, 1);
+  assert.match(a[0], /mulher-morena.*2 produtos/);
+  assert.deepEqual(avisosRodizio(dia.slice(0, 1), cfg), []);
+});

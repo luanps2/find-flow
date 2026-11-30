@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { carregarConfig, RAIZ, pastaDoDia, pastaSaida } from './config.js';
 import { validarRoteiro, estimarDuracao } from './roteiro.js';
+import { avisosRodizio } from './modelos.js';
 import { listarProdutosDoDia } from './status.js';
 import { dataLocal } from './log.js';
 
@@ -42,4 +43,13 @@ for (const pasta of pastas) {
   for (const a of avisos) console.log(`     aviso: ${a}`);
   if (erros.length) comErro++;
 }
+// rodízio de modelos (B7): a mesma pessoa em vários produtos do dia, havendo outra folha que serviria
+const roteirosDia = pastas.map((p) => {
+  try {
+    return { nome: path.basename(p), roteiro: JSON.parse(readFileSync(path.join(p, 'roteiro.json'), 'utf8').replace(/^﻿/, '')) };
+  } catch {
+    return null;
+  }
+}).filter(Boolean);
+for (const a of avisosRodizio(roteirosDia, cfg)) console.log(`⚠  rodízio de modelos: ${a}`);
 process.exit(comErro ? 1 : 0);
