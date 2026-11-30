@@ -51,7 +51,7 @@ export function alinharPalavras(cenasTexto, whisper) {
  * @param o.alvo duração do vídeo em segundos (12 ou 15); null = o que a fala pedir + 0,6 s
  * @returns { atempo, total, quadrosTotal, excedeu, cenas: [{ inicio, duracao, quadros, audio: {de, ate} }], palavras: [{ini, fim, texto, cena}] }
  */
-export function planejarVersao({ cenasTexto, palavras, duracaoAudio, alvo = null, fps = 30, minCena = 1.0, maxAtempo = 1.15, pausaMax = 0.3, seguraMin = 0.6 }) {
+export function planejarVersao({ cenasTexto, palavras, duracaoAudio, alvo = null, fps = 30, minCena = 1.0, maxAtempo = 1.2, pausaMax = 0.3, seguraMin = 0.6 }) {
   const n = cenasTexto.length;
   const al = alinharPalavras(cenasTexto, palavras);
   // início da fala de cada cena (cena sem fala: herda o fim da anterior)

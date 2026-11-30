@@ -45,13 +45,13 @@ def emoji_img(e, alvo):
     im = im.crop(bb)
     return im.resize((max(1, round(im.width * alvo / im.height)), alvo), Image.LANCZOS)
 
-def quebrar(texto, f, largura_max, max_linhas=3):
+def quebrar(texto, f, largura_max, max_linhas=3, max_chars=16):
     """Quebra em até 3 linhas de ~16 caracteres; linha nunca termina em artigo/preposição."""
     palavras = texto.upper().split()
     linhas, atual = [], []
     for p in palavras:
         teste = " ".join(atual + [p])
-        if atual and (len(teste) > 16 or f.getlength(teste) > largura_max):
+        if atual and (len(teste) > max_chars or f.getlength(teste) > largura_max):
             linhas.append(atual); atual = [p]
         else:
             atual.append(p)
@@ -65,7 +65,7 @@ def quebrar(texto, f, largura_max, max_linhas=3):
         linhas = linhas[:max_linhas - 1] + [" ".join(linhas[max_linhas - 1:])]
     return linhas
 
-def linha_png(saida, texto, y, pasta_fontes, tamanho=70, emoji=None, destaque=None, contorno=AMEIXA, largura_max=900):
+def linha_png(saida, texto, y, pasta_fontes, tamanho=70, emoji=None, destaque=None, contorno=AMEIXA, largura_max=900, cx=540):
     """1 linha = 1 PNG 1080x1920 (y = topo da linha). Retorna a bbox."""
     sz = tamanho
     while True:
@@ -79,7 +79,7 @@ def linha_png(saida, texto, y, pasta_fontes, tamanho=70, emoji=None, destaque=No
         preench, traco = hexc(destaque) + (255,), (255, 255, 255, 255)
     else:
         preench, traco = (255, 255, 255, 255), hexc(contorno) + (235,)
-    x0 = 540 * SS - (tw + ew) / 2
+    x0 = cx * SS - (tw + ew) / 2  # cx: centro do título (540 = centralizado; à esquerda/direita quando há rosto)
     asc = f.getbbox("ÁGJ")[1]
     ty = y * SS
     txt = Image.new("RGBA", (1080 * SS, 1920 * SS), (0, 0, 0, 0))
@@ -102,13 +102,17 @@ def titulo(item, pasta_fontes):
     """Título inteiro → 1 PNG por linha. A última linha (linha-chave) vai na cor do nicho quando há 2+ linhas."""
     tam = int(item.get("tamanho", 70))
     f = fonte(pasta_fontes, tam)
-    linhas = quebrar(item["texto"], f, 900 - (tam * 1.2 if item.get("emoji") else 0))
+    largura = int(item.get("largura", 900))
+    cx = int(item.get("cx", 540))
+    estreito = largura < 900  # título de lado (rosto no meio do topo): linhas mais curtas, até 4
+    linhas = quebrar(item["texto"], f, largura - (tam * 1.2 if item.get("emoji") else 0),
+                     max_linhas=4 if estreito else 3, max_chars=max(8, round(16 * largura / 900)) if estreito else 16)
     y = int(item.get("y", 260))
     saidas = []
     for i, l in enumerate(linhas):
         destaque = item.get("destaque") if (len(linhas) > 1 and i == len(linhas) - 1) or item.get("tudo_destaque") else None
         arq = f"{item['prefixo']}_l{i + 1}.png"
-        bb = linha_png(arq, l, y, pasta_fontes, tamanho=tam, emoji=item.get("emoji") if i == 0 else None, destaque=destaque)
+        bb = linha_png(arq, l, y, pasta_fontes, tamanho=tam, emoji=item.get("emoji") if i == 0 else None, destaque=destaque, largura_max=largura, cx=cx)
         saidas.append({"saida": arq, "bbox": bb, "texto": l})
         y += int(tam * 1.18)
     return saidas

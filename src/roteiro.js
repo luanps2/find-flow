@@ -15,7 +15,8 @@ export const FORMATOS = ['pessoa', 'ugc_pov', 'produto'];
 export const NICHOS = ['papelaria', 'infantil', 'beleza', 'moda', 'casa', 'organizacao', 'tech', 'fitness', 'pet', 'alimentos'];
 /** Duração exata por complexidade e faixa de palavras da narração (soma das 6 cenas). */
 export const DURACOES = { simples: 12, complexo: 15 };
-export const PALAVRAS_FAIXA = { 12: [28, 34], 15: [36, 42] };
+// faixas medidas com as vozes edge (Thalita é a mais lenta: no teste real 32 palavras deram 12,7 s a 1,15×)
+export const PALAVRAS_FAIXA = { 12: [26, 32], 15: [34, 40] };
 export const MAX_PALAVRAS_TITULO = 5;
 
 /** Palavras por segundo da voz natural (inclui as pausas entre frases). Ajustado no teste das vozes. */

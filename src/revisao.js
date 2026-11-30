@@ -63,8 +63,8 @@ export function pedidoRevisao({ folhas, foto, roteiro, versoes }) {
     ...versoes.map((v) => `  ${v.id}: ${v.cenas.map((c, i) => `${i + 1}: ${c.emoji ?? ''} ${c.texto_tela ?? ''}`).join(' | ')}`),
     `Produto: ${roteiro?.produto_en ?? ''}.`,
     '',
-    'Para cada problema que tiver correção simples, proponha a correção: "texto_tela" (até 5 palavras, português correto),',
-    '"emoji" (1 emoji do produto) ou "titulo_y" (950 para descer o título para a faixa do meio quando ele cobre o produto).',
+    'Para cada problema que tiver correção simples, proponha a correção: "texto_tela" (até 5 palavras, português correto)',
+    'ou "emoji" (1 emoji do produto). A posição do título é automática (foge dos rostos): não proponha posição.',
     'Responda APENAS com JSON, sem texto antes ou depois:',
     '[{"versao":"v1","ok":true,"problemas":[]},{"versao":"v2","ok":false,"problemas":[{"cena":3,"tipo":"emoji","detalhe":"<até 15 palavras>","correcao":{"emoji":"🧹"}}]}]',
   ].join('\n');
@@ -96,8 +96,8 @@ export function correcoesAplicaveis(revisaoVersao) {
     const campos = {};
     if (typeof p.correcao.texto_tela === 'string' && p.correcao.texto_tela.trim()) campos.texto_tela = p.correcao.texto_tela.trim().slice(0, 60);
     if (typeof p.correcao.emoji === 'string' && p.correcao.emoji.trim()) campos.emoji = p.correcao.emoji.trim();
-    const y = Number(p.correcao.titulo_y);
-    if (Number.isFinite(y) && y >= 220 && y <= 1130) campos.titulo_y = Math.round(y);
+    // posição do título: automática (rostos, botão, legenda) — a revisão não muda mais (no teste real, o "desce para
+    // y 950" do Claude jogou o título em cima da legenda)
     if (Object.keys(campos).length) out.push({ cena: p.cena, campos });
   }
   return out;

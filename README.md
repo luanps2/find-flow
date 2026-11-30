@@ -449,8 +449,8 @@ em `assets\fontes\` e escreva o nome da família em `"fonte"`.
 | `redireciona para fora ("link na descrição")` | o CTA agora é o carrinho: "Toca no carrinho aqui embaixo" / "PEGA O SEU NO CARRINHO" |
 | `depoimento em 1ª pessoa` | troque "eu comprei/testei" por uma frase para o espectador ("Olha o que ele faz") |
 | `o título repete a fala` | o título resume a ideia com outras palavras; a fala vai na legenda |
-| `"duracao_seg" deve ser 12 ou 15` / `N palavras na narração` | 12 s ≈ 28–34 palavras; 15 s ≈ 36–42 palavras |
-| `a fala não coube em 15 s mesmo acelerada` | encurte a narração (a voz acelera até 1,15×) |
+| `"duracao_seg" deve ser 12 ou 15` / `N palavras na narração` | 12 s ≈ 26–32 palavras; 15 s ≈ 34–40 palavras (a voz acelera até 1,2×) |
+| `a fala não coube em 15 s mesmo acelerada` | encurte a narração (a voz acelera até 1,2×) |
 | `Voz local falhou … usando o edge-tts` | confira se `C:\FindFlow\ia-venv` existe; o vídeo sai com a voz da Microsoft |
 | `Tempos da fala (faster-whisper) … divisão proporcional` | a legenda fica um pouco menos sincronizada; confira o `ia-venv` |
 | Clipe "reprovado 2× — usa a imagem" no Material | o juiz achou defeito duas vezes; use "Refazer" na cena ou deixe com a imagem |

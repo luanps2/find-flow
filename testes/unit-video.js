@@ -257,3 +257,11 @@ test('título fora do rosto: rosto no topo → faixa do meio; com o botão → m
   assert.equal(cta.sobreposicao, 0);
   assert.equal(alturaTitulo('Pega o seu no carrinho', 64), Math.round(2 * 64 * 1.18));
 });
+
+test('título de lado: pessoa vestindo o produto não usa as faixas do meio (cobririam a roupa)', () => {
+  const rostoEsq = [[100, 0, 420, 520]];
+  const r = escolherFaixaTitulo({ rostos: rostoEsq, texto: 'Look pronto em segundos', tamanho: 70, vestivel: true });
+  assert.equal(r.faixa, 'topo-direita');
+  assert.equal(r.cx, 800);
+  assert.ok(!['meio', 'meio-alto'].includes(escolherFaixaTitulo({ rostos: [[0, 0, 1080, 900]], texto: 'x', tamanho: 70, vestivel: true }).faixa));
+});

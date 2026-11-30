@@ -105,7 +105,7 @@ Cada versão: `id`, `cenas` (6 itens `{imagem, texto_tela, emoji, narracao}`) e 
 - **Gancho diferente** em cada versão (outra abordagem, não sinônimo): curiosidade, dor, resultado, pergunta.
 - **Narração** (português do Brasil falado, natural, frases curtas): a voz lê tudo de uma vez, então escreva como
   uma fala corrida, dividida nas 6 cenas.
-  - 12 s ≈ **28 a 34 palavras** no total; 15 s ≈ **36 a 42 palavras**. Cena 1 com até ~6 palavras.
+  - 12 s ≈ **26 a 32 palavras** no total; 15 s ≈ **34 a 40 palavras**. Cena 1 com até ~6 palavras.
   - Estrutura: gancho (0–2 s) → problema/promessa → demonstração → benefícios (2 ou 3, concretos) → objeção
     respondida com prova → resultado + CTA.
   - **Honesta:** proibido depoimento em 1ª pessoa ("eu comprei", "eu testei", "eu uso", "eu não sabia",

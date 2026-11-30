@@ -75,12 +75,12 @@ export async function montarEditado(o) {
     const ini = plano.cenas[i].inicio;
     const fim = ini + plano.cenas[i].duracao;
     const comBotao = janelas.some((j) => j.ini < fim && j.fim > ini);
-    return { ...escolherFaixaTitulo({ rostos: rostos[i] ?? [], texto: c.texto_tela, tamanho: tam, comBotao }), rostos: rostos[i] ?? [] };
+    return { ...escolherFaixaTitulo({ rostos: rostos[i] ?? [], texto: c.texto_tela, tamanho: tam, comBotao, vestivel: o.roteiro?.formato === 'pessoa' }), rostos: rostos[i] ?? [] };
   });
   writeFileSync(path.join(trabalho, 'titulos.json'), JSON.stringify(posicoes.map((p, i) => ({ cena: i + 1, ...p })), null, 1), 'utf8');
   const itens = cenas.map((c, i) => (String(c.texto_tela ?? '').trim()
     ? { tipo: 'titulo', prefixo: path.join(trabalho, `titulo_${i + 1}`), texto: c.texto_tela, emoji: c.emoji || null,
-      tamanho: posicoes[i].tamanho, destaque: nicho.cor, y: posicoes[i].y }
+      tamanho: posicoes[i].tamanho, destaque: nicho.cor, y: posicoes[i].y, cx: posicoes[i].cx ?? 540, largura: posicoes[i].largura ?? 900 }
     : null));
   const pedidos = itens.filter(Boolean);
   const { l1, l2 } = textoBotao(o.produto);
@@ -256,16 +256,20 @@ export async function folhaDeContato(video, saida, { total }) {
 
 // ------------------------------------------------------------------ título fora do rosto (Parte A3)
 /** Faixas do título (topo seguro, meio acima do botão, topo reduzido) — skill findflow-edicao 5. */
+// x0/x1: faixa horizontal do título; cx: centro; largura: largura máxima do texto (títulos de lado são estreitos)
 export const FAIXAS_TITULO = [
-  { nome: 'topo', y: 260, escala: 1 },
-  { nome: 'meio', y: 950, escala: 1 },
-  { nome: 'meio-alto', y: 700, escala: 0.9 }, // com o botão de compra na tela (a legenda sobe para y ≈ 1080)
-  { nome: 'topo-reduzido', y: 210, escala: 0.8 },
+  { nome: 'topo', y: 260, escala: 1, x0: 90, x1: 990, cx: 540, largura: 900 },
+  { nome: 'topo-esquerda', y: 240, escala: 0.8, x0: 50, x1: 510, cx: 280, largura: 440, lado: true },
+  { nome: 'topo-direita', y: 240, escala: 0.8, x0: 570, x1: 1030, cx: 800, largura: 440, lado: true },
+  { nome: 'meio', y: 950, escala: 1, x0: 90, x1: 990, cx: 540, largura: 900, meio: true },
+  { nome: 'meio-alto', y: 700, escala: 0.9, x0: 90, x1: 990, cx: 540, largura: 900, meio: true, botao: true },
+  { nome: 'topo-reduzido', y: 210, escala: 0.8, x0: 90, x1: 990, cx: 540, largura: 900 },
 ];
 
-/** Altura estimada do título (até 3 linhas de ~16 caracteres, entrelinha 1,18×). */
-export function alturaTitulo(texto, tamanho) {
-  const linhas = Math.min(3, Math.max(1, Math.ceil(String(texto ?? '').trim().length / 16)));
+/** Altura estimada do título (até 3 linhas de ~16 caracteres — ou 4 de ~8 quando de lado —, entrelinha 1,18×). */
+export function alturaTitulo(texto, tamanho, largura = 900) {
+  const porLinha = largura >= 900 ? 16 : Math.max(8, Math.round((16 * largura) / 900));
+  const linhas = Math.min(largura >= 900 ? 3 : 4, Math.max(1, Math.ceil(String(texto ?? '').trim().length / porLinha)));
   return Math.round(linhas * tamanho * 1.18);
 }
 
@@ -275,13 +279,19 @@ const area = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) 
  * Escolhe a faixa do título que não cobre nenhum rosto (caixas em 1080x1920). Sem faixa livre: a de menor sobreposição.
  * Retorna { y, tamanho, faixa, sobreposicao } (sobreposicao = px² de título sobre rosto; 0 = livre).
  */
-export function escolherFaixaTitulo({ rostos = [], texto = '', tamanho = 70, comBotao = false }) {
+export function escolherFaixaTitulo({ rostos = [], texto = '', tamanho = 70, comBotao = false, vestivel = false }) {
   let melhor = null;
-  for (const f of FAIXAS_TITULO.filter((x) => (comBotao ? x.nome !== 'meio' : x.nome !== 'meio-alto'))) {
+  const faixas = FAIXAS_TITULO.filter((x) => {
+    if (x.meio && vestivel) return false; // pessoa VESTINDO o produto: o meio é a roupa (teste real: título na cintura)
+    if (x.nome === 'meio' && comBotao) return false; // a legenda sobe para y ≈ 1080 com o botão na tela
+    if (x.botao && !comBotao) return false;
+    return true;
+  });
+  for (const f of faixas) {
     const tam = Math.round(tamanho * f.escala);
-    const caixa = [90, f.y - 10, 990, f.y + alturaTitulo(texto, tam) + 10];
+    const caixa = [f.x0, f.y - 10, f.x1, f.y + alturaTitulo(texto, tam, f.largura) + 10];
     const sobre = rostos.reduce((s, r) => s + area(caixa, r), 0);
-    if (!melhor || sobre < melhor.sobreposicao) melhor = { y: f.y, tamanho: tam, faixa: f.nome, sobreposicao: sobre };
+    if (!melhor || sobre < melhor.sobreposicao) melhor = { y: f.y, tamanho: tam, faixa: f.nome, cx: f.cx, largura: f.largura, sobreposicao: sobre };
     if (sobre === 0) break;
   }
   return melhor;
