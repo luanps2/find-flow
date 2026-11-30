@@ -98,18 +98,34 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
   - [x] **5.0** skills `findflow-storyboard` (adaptação do /story para Qwen + LTX + voz local; texto técnico só na
     legenda_cena/prancha) e `findflow-edicao` (adaptação do /edit para a montagem automática); CLAUDE.md aponta para elas;
     CTA para o carrinho (memória atualizada).
-  - [ ] **5.3** roteiro: formato/público/perfil/folha, 12 s ou 15 s exatos, cena-mestre, estado do produto, títulos ≠ falas,
-    emoji do título, narração sem 1ª pessoa, CTA para o carrinho, problema antes da solução nas versões.
-  - [ ] **5.1** folhas de modelo (`C:\FindFlow\modelos` + `modelos.json`), folha como image_2, formato e folha no card.
-  - [ ] **5.2** cena-mestre como referência (image_3), realismo nos prompts, imagens 1024x1792 (rápida 768x1344), juiz de vídeo.
-  - [ ] **5.4** edição findflow-edicao (títulos PNG com emoji, legendas Fredoka, botão de compra, cortes secos, efeitos,
-    cor por nicho, master −14 LUFS, exportação CRF 18 slow, capa).
-  - [ ] **5.5** revisão automática (técnica + folha de contato revisada pelo Claude, 1 chamada por produto).
-  - [ ] **5.6** lembrete "rótulo de IA + marcar o produto" no card de Prontos para postar.
-  - [ ] **5.7** música de fundo (3 opções, por produto e no config).
-  - [ ] **5.8** voz realista (comparativo → escolha do usuário; vozes fixas por folha; narração numa passada;
-    tempos por faster-whisper; edge-tts de reserva).
-  - [ ] **5.9** testes reais: robô aspirador do zero + 1 produto de moda/beleza com pessoa.
+  - [x] **5.3** roteiro (`src/roteiro.js`): formato/público/perfil/folha, 12 s ou 15 s exatos (28–34 / 36–42 palavras),
+    cena-mestre, estado do produto, títulos ≠ falas (sobreposição ≥ 75% = erro), emoji do título, narração sem 1ª pessoa,
+    CTA para o carrinho (link na descrição/bio = erro), problema antes da solução nas versões, fundo de estúdio só em "produto".
+  - [x] **5.1** folhas em `C:\FindFlow\modelos` (9 PNG + `modelos.json`; as 3 extras descritas por mim — **conferir**),
+    recorte sem o painel de texto (`modelos/_ref/`), folha como image_2, juiz confere a pessoa; formato e folha no card.
+  - [x] **5.2** cena-mestre gerada primeiro (juiz só dela) e enviada como image_3; prompts com estado do produto, realismo e
+    física; negativo do Qwen ampliado; imagens 1024x1792 (rápida 768x1344); juiz de vídeo (`src/juiz_video.js`).
+  - [x] **5.4** edição (`src/edicao/`, `scripts/edicao/`): títulos PNG com emoji (Segoe UI Emoji), Fredoka/Baloo/Nunito/
+    Montserrat (OFL, `assets/fonts`), legenda karaokê, botão de compra (desconto real via `src/desconto.js`), cortes secos +
+    smoothleft/fadewhite só entre blocos, efeitos, look por nicho, −14 LUFS 2 passagens + limitador, CRF 18 slow bt709, capa.
+  - [x] **5.5** revisão (`src/revisao.js`): técnica + folha de contato pelo Claude (1 chamada por produto) + correção de
+    texto/emoji/posição e nova exportação (1 vez).
+  - [x] **5.6** lembrete fixo e capa no card da aba Postar; capa também em `_PARA_POSTAR`.
+  - [x] **5.7** música (`src/musica.js`): nenhuma (padrão) | gerar (ACE-Step 1.5 turbo, `comfy/ace_musica_api.json`) |
+    minhas (biblioteca no painel); por produto na aba Material.
+  - [ ] **5.8** voz: comparativo feito (`C:\FindFlow\comparativo-vozes`, 6 áudios) — **aguardando a escolha do usuário**;
+    código pronto (`src/voz.js`, `scripts/voz/`): narração numa passada, faster-whisper (CPU), vozes fixas por folha
+    (VoiceDesign → clonagem), Microsoft de reserva. Padrão continua `voz.motor = "edge"` até a escolha.
+  - [x] **5.9** testes reais (dia 2030-03-01; 1ª rodada guardada em `C:\FindFlow\trabalho\2030-03-01-antes`):
+    robô aspirador (**UGC-POV**, folha `mulher-casa`, 15 s) e Camisa Cropped Malwee (**pessoa**, folha `mulher-morena`,
+    12 s, loja oficial, desconto real 46% → "DESCONTO EXCLUSIVO"). 1ª rodada 44,6 min / 2ª 43,1 min para os 2 (~22 min
+    por produto: imagens ~10 min, clipes + 2 rodadas do juiz ~10 min, montagem ~1 min). Achados e correções:
+    cena-mestre copiava o enquadramento (prompt "só ambiente" + critério de variedade no juiz: melhorou nas cenas 1–3,
+    ainda repete → **proposta: placa de ambiente vazia**); juiz de vídeo reprovava ação diferente (0/6 animadas →
+    calibrado: 3/6 no robô, 2/6 na camisa, só defeitos reais do LTX); título do CTA cobria a legenda/produto (→ topo);
+    emoji 🗑️ virava quadrado (→ sem seletor U+FE0F). Pendentes: títulos do topo cobrem o rosto no formato "pessoa";
+    `smoothleft` apontado como sobreposição; revisão do robô na 2ª rodada pulada (limite de 5 h do Claude);
+    abertura automática do ComfyUI não sobe pelo terminal do Claude (pré-existente).
 - [ ] **5. Interface nova (tela única)**
 - [ ] **6. Testes finais e entrega**
 
