@@ -63,7 +63,8 @@ Papéis fixos, nesta ordem (estrutura de vídeo de venda):
 3 `detalhe` — a demonstração/diferencial de perto;
 4 `beneficio` — o resultado na prática, com a pessoa/mãos usando (quando o formato tem pessoa);
 5 `prova` — a objeção respondida com prova visual (resultado real, antes/depois plausível, tamanho na mão…);
-6 `cta` — resultado final + produto em destaque no ambiente real.
+6 `cta` — resultado final + produto em destaque no ambiente real, **aberto**: o look inteiro (ou o produto inteiro)
+  visível, nunca close no corpo, pescoço ou colo.
 
 Campos de cada item: `cena`, `papel`, `estado_produto`, `prompt_imagem`, `prompt_movimento`, `legenda_cena`.
 - `ambiente_en` (no topo do roteiro, EN): o cômodo **vazio** onde o vídeo acontece — paredes, piso, móveis, janela,
@@ -98,6 +99,8 @@ Campos de cada item: `cena`, `papel`, `estado_produto`, `prompt_imagem`, `prompt
 - A pessoa mantém rosto, cabelo, corpo e roupa entre as cenas (é a pessoa da folha, quando houver).
 - Pessoas: sempre adultas, anônimas; nunca nomes reais, famosos, menores ou marcas de terceiros.
 - Fidelidade: o produto é exatamente o das fotos (forma, cores, logo, número de peças). Não "embeleze".
+- Espelho: só use quando o reflexo for simples e fisicamente possível (a pessoa diante do espelho, refletida do lado
+  certo). O juiz reprova reflexo impossível; na 2ª reprovação a esteira troca a cena por um enquadramento sem espelho.
 
 ## 3. Versões (o pedido diz quantas; sem indicação, 2)
 Cada versão: `id`, `cenas` (6 itens `{imagem, texto_tela, emoji, narracao}`) e `post`. Não ponha `voz` nem

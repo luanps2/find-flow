@@ -18,6 +18,7 @@ export const CRITERIO_VIDEO = [
   'física possível: nada surge, some, flutua ou atravessa superfícies; escala realista',
   'nenhum texto, letra, legenda ou marca d\'água inventado',
   'a pessoa (quando há) é a mesma da folha de modelo e das outras cenas',
+  'na cena do CTA (papel cta), o ÚLTIMO quadro mostra o look/produto inteiro: reprove se termina com zoom no pescoço, colo ou corpo',
 ];
 // Calibração (teste real de 2026-11-29): ação/direção diferente da pedida NÃO reprova (só observação) — com ela,
 // o juiz reprovou 6 de 6 clipes do robô por "não entra na base" / "vai para baixo do sofá", que não é defeito visível.

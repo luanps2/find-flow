@@ -49,6 +49,10 @@ Look suave por nicho, igual em todas as cenas (nunca cor diferente por plano):
 - Posição: **nunca sobre um rosto.** A montagem detecta rostos (OpenCV YuNet) em 3 quadros de cada cena e escolhe a
   faixa livre: topo (y 260) → meio (y 950; com o botão na tela, meio-alto y 700) → topo reduzido (y 210, 80 %).
   A revisão automática acusa "título sobre o rosto".
+- **Título, legenda e botão nunca se sobrepõem:** a faixa do título desvia da caixa da legenda (normal ou alta) e do
+  botão; sem faixa livre, o título encolhe 20 %. A revisão acusa "título sobre a legenda ou o botão".
+- **CTA termina aberto:** a última cena mostra o look/produto inteiro — com imagem, afasta de 108 % para 100 %;
+  com clipe, o prompt proíbe push-in e o juiz reprova o final com zoom no pescoço, colo ou corpo.
 - Animação: cada linha é um PNG; entra com **pop em cascata** (0,15 s entre linhas; escala 60 % → 108 % → 100 %
   em 0,28 s + fade 0,12 s); sai por corte seco na troca de cena.
 - Cores do nicho: papelaria/infantil `#F06EA9`, beleza `#B57EDC`, moda `#FF6B9A`, casa `#2BB673`, organização

@@ -103,6 +103,23 @@ export function cenaMestre(roteiro) {
   return Number.isInteger(m) && m >= 1 && m <= total ? m : 1;
 }
 
+/** Ajustes por cena decididos pela esteira (ex.: { "3": "sem_espelho" } depois de 2 reflexos impossíveis). */
+export const lerAjustes = (pasta) => lerJson(path.join(pasta, PASTA, 'ajustes.json')) ?? {};
+export function gravarAjuste(pasta, n, ajuste) {
+  const atual = lerAjustes(pasta);
+  atual[n] = ajuste;
+  writeFileSync(path.join(pasta, PASTA, 'ajustes.json'), `${JSON.stringify(atual, null, 2)}
+`, 'utf8');
+}
+
+/** Apaga a imagem e as variações de uma cena (para gerar de novo). */
+export function apagarCena(pasta, n) {
+  const dir = path.join(pasta, PASTA);
+  if (!existsSync(dir)) return;
+  const re = new RegExp('^cena' + n + '(_v[0-9]+)?[.](png|jpg|webp)$', 'i');
+  for (const x of readdirSync(dir).filter((y) => re.test(y))) unlinkSync(path.join(dir, x));
+}
+
 /** Placa de ambiente: o cômodo vazio, referência de todas as cenas (storyboard/ambiente.png). */
 export const ARQ_AMBIENTE = 'ambiente.png';
 
@@ -161,6 +178,7 @@ export function montarPrompt(item, roteiro = {}, refs = {}) {
     r.ambiente ? `Image ${r.ambiente} shows the empty room where this happens: keep the same room, furniture, decoration and lighting, but compose this shot freely as described above (its own camera angle, framing and action).` : null,
     `Keep the product exactly identical to image 1: same shape, colors, ${logo ? `logo "${logo}", ` : 'logo, '}textures, details and proportions. Do not add, remove or redesign any part of the product.`,
     r.detalhe ? `Image ${r.detalhe} is a close-up of the same product: use it only as reference for the logo and fine details.` : null,
+    item.sem_espelho ? 'There is NO mirror and no reflective surface in this shot: frame it differently, without any mirror.' : null,
     'Natural light, real lived-in place, subtle natural imperfections; realistic scale and physics: nothing floating, no duplicated parts, plausible hand contact, coherent shadows and reflections.',
     'Any person must be a generic anonymous adult, never a real or famous person.',
     'Single photo, no text, no captions, no watermark, no price tags. Keep the top and bottom of the frame free of important details.',
@@ -337,7 +355,7 @@ async function gerarImagensLocal({ pasta, cfg, roteiro, faltam, refs, aoLinha, l
     if (folha) { fotos.push(folha); idx.folha = fotos.length; }
     if (ambiente) { fotos.push(ambiente); idx.ambiente = fotos.length; }
     if (detalhe && fotos.length < 4) { fotos.push(detalhe); idx.detalhe = fotos.length; }
-    const prompt = montarPrompt(item, roteiro, idx);
+    const prompt = montarPrompt(lerAjustes(pasta)[n] === 'sem_espelho' ? { ...item, sem_espelho: true } : item, roteiro, idx);
     for (let v = 1; v <= variacoes; v++) {
       const destino = path.join(pasta, PASTA, v === 1 ? `cena${n}.png` : `cena${n}_v${v}.png`);
       if (existsSync(destino)) continue;

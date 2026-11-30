@@ -19,6 +19,7 @@ export const CRITERIO_JUIZ = [
   'produto sem deformação (partes faltando, derretidas, duplicadas ou tortas)',
   'sem objetos estranhos e sem textos, letras ou marcas d\'água inventados',
   'cena coerente com a descrição pedida',
+  'se há ESPELHO, o reflexo é fisicamente possível (a pessoa/objeto refletido do lado certo, ninguém "dentro" do espelho, reflexo que não falta)',
   'cena visualmente diferente das outras do storyboard (ângulo, enquadramento e ação próprios; não uma cópia de outra cena)',
 ];
 
@@ -49,7 +50,8 @@ export function pedidoJuiz({ fotos, cenas, roteiro, folha = null }) {
     }),
     '',
     'Responda APENAS com JSON, sem texto antes ou depois:',
-    '[{"cena":1,"escolha":"<nome do arquivo escolhido, ex.: cena1_v2.png>","motivo":"<até 15 palavras, em português>"}]',
+    'Em "espelho": "ok" (reflexo coerente), "impossivel" (reflexo errado na opção escolhida) ou "sem" (não há espelho na cena).',
+    '[{"cena":1,"escolha":"<nome do arquivo escolhido, ex.: cena1_v2.png>","motivo":"<até 15 palavras, em português>","espelho":"sem"}]',
   ].join('\n');
 }
 
@@ -61,7 +63,9 @@ export function lerRespostaJuiz(texto) {
   const out = {};
   for (const r of JSON.parse(texto.slice(ini, fim + 1))) {
     const n = Number(r.cena);
-    if (Number.isInteger(n) && r.escolha) out[n] = { escolha: path.basename(String(r.escolha)), motivo: String(r.motivo ?? '').slice(0, 160) };
+    if (Number.isInteger(n) && r.escolha) {
+      out[n] = { escolha: path.basename(String(r.escolha)), motivo: String(r.motivo ?? '').slice(0, 160), espelho: ['ok', 'impossivel', 'sem'].includes(r.espelho) ? r.espelho : 'sem' };
+    }
   }
   return out;
 }
@@ -80,7 +84,7 @@ export async function julgarProduto({ pasta, cfg, teste = false, perguntar = per
   // cenas já julgadas (ex.: a cena-mestre, julgada antes das outras) não são julgadas de novo
   const cenas = cenasParaJulgar(pasta, roteiro).filter(({ n, opcoes }) => (!somente || somente.includes(n))
     && !anterior?.cenas?.[n]?.aplicada);
-  const out = { julgadas: 0, trocadas: 0, erro: null };
+  const out = { julgadas: 0, trocadas: 0, erro: null, espelhoRuim: [] };
   if (!cenas.length) return out;
   const registro = { quando: new Date().toISOString(), criterio: CRITERIO_JUIZ, cenas: { ...(anterior?.cenas ?? {}) } };
   let respostas = {};
@@ -107,7 +111,8 @@ export async function julgarProduto({ pasta, cfg, teste = false, perguntar = per
     const r = respostas[n];
     const valida = r && nomes.includes(r.escolha);
     const escolha = valida ? r.escolha : nomes[0];
-    registro.cenas[n] = { opcoes: nomes, escolha, variacao: nomes.indexOf(escolha) + 1, motivo: valida ? r.motivo : (r ? 'resposta inválida — fica a variação 1' : 'sem resposta — fica a variação 1'), aplicada: true };
+    registro.cenas[n] = { opcoes: nomes, escolha, variacao: nomes.indexOf(escolha) + 1, motivo: valida ? r.motivo : (r ? 'resposta inválida — fica a variação 1' : 'sem resposta — fica a variação 1'), espelho: r?.espelho ?? 'sem', aplicada: true };
+    if (valida && r.espelho === 'impossivel') out.espelhoRuim.push(n);
     if (valida) out.julgadas++;
     if (escolha !== nomes[0]) {
       escolherVariacao(pasta, n, escolha); // a escolhida vira cenaN.png (a antiga vira a variação)

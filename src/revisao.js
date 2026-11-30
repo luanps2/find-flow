@@ -136,6 +136,7 @@ export async function revisarProduto({ pasta, roteiro, versoes, cfg, log, foto, 
     const titulos = v.trabalho ? lerJson(path.join(v.trabalho, 'titulos.json')) : null;
     for (const t of Array.isArray(titulos) ? titulos : []) {
       if (t.sobreposicao > 0) resultado[v.id].tecnica.problemas.push(`título sobre o rosto na cena ${t.cena}`);
+      if (t.colisao_texto > 0) resultado[v.id].tecnica.problemas.push(`título sobre a legenda ou o botão na cena ${t.cena}`);
     }
     resultado[v.id].tecnica.ok = !resultado[v.id].tecnica.problemas.length;
     if (!resultado[v.id].tecnica.ok) log?.aviso(`[${v.id}] revisão técnica: ${resultado[v.id].tecnica.problemas.join('; ')}`);

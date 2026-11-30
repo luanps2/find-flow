@@ -58,6 +58,7 @@ export async function montarEditado(o) {
   const qTrans = Math.round(dTrans * fps);
   const look = [nicho.look, cenas.some((c) => c.tipo === 'clipe') ? LOOK_IA : ''].filter(Boolean).join(',');
 
+  if (cenas.length) cenas[cenas.length - 1].final = true; // CTA: nunca termina com zoom no corpo (afasta até o look inteiro)
   // ---------- 1) cenas (mudas, 1080x1920, quadros exatos; a cena antes de uma transição ganha os quadros dela) ----------
   for (const [i, c] of cenas.entries()) {
     const p = plano.cenas[i];
@@ -77,7 +78,10 @@ export async function montarEditado(o) {
     const ini = plano.cenas[i].inicio;
     const fim = ini + plano.cenas[i].duracao;
     const comBotao = janelas.some((j) => j.ini < fim && j.fim > ini);
-    return { ...escolherFaixaTitulo({ rostos: rostos[i] ?? [], texto: c.texto_tela, tamanho: tam, comBotao, vestivel: o.roteiro?.formato === 'pessoa' }), rostos: rostos[i] ?? [] };
+    // o botão cobre a cena inteira? então a legenda normal (y ≈ 1290) não aparece nela
+    const soComBotao = janelas.some((j) => j.ini <= ini + 0.05 && j.fim >= fim - 0.05);
+    const obstaculos = obstaculosTexto({ comBotao, soComBotao });
+    return { ...escolherFaixaTitulo({ rostos: rostos[i] ?? [], texto: c.texto_tela, tamanho: tam, comBotao, vestivel: o.roteiro?.formato === 'pessoa', obstaculos }), rostos: rostos[i] ?? [] };
   });
   writeFileSync(path.join(trabalho, 'titulos.json'), JSON.stringify(posicoes.map((p, i) => ({ cena: i + 1, ...p })), null, 1), 'utf8');
   const itens = cenas.map((c, i) => (String(c.texto_tela ?? '').trim()
@@ -281,20 +285,45 @@ const area = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) 
  * Escolhe a faixa do título que não cobre nenhum rosto (caixas em 1080x1920). Sem faixa livre: a de menor sobreposição.
  * Retorna { y, tamanho, faixa, sobreposicao } (sobreposicao = px² de título sobre rosto; 0 = livre).
  */
-export function escolherFaixaTitulo({ rostos = [], texto = '', tamanho = 70, comBotao = false, vestivel = false }) {
-  let melhor = null;
+/** Caixas (1080x1920) dos outros textos da tela: legenda da fala (normal e alta) e botão de compra. */
+export const CAIXAS_TEXTO = {
+  legenda: [40, 1195, 1040, 1305], // estilo Fala: base em y ≈ 1290
+  legendaAlta: [40, 985, 1040, 1095], // estilo FalaAlta: base em y ≈ 1080 (com o botão na tela)
+  botao: [37, 1139, 657, 1339],
+};
+
+/** Obstáculos de TEXTO do título numa cena: a legenda (a que aparece) e, com o botão na tela, o botão e a legenda alta. */
+export const obstaculosTexto = ({ comBotao = false, soComBotao = false } = {}) => [
+  ...(soComBotao ? [] : [CAIXAS_TEXTO.legenda]),
+  ...(comBotao ? [CAIXAS_TEXTO.legendaAlta, CAIXAS_TEXTO.botao] : []),
+];
+
+/**
+ * Escolhe a faixa do título (caixas em 1080x1920): NUNCA sobre a legenda nem o botão (obstáculos de texto) e, entre
+ * as faixas livres de texto, a que menos cobre rostos. Sem faixa livre de texto: tenta o título 20 % menor; se ainda
+ * colidir, a de menor colisão. Retorna { y, tamanho, faixa, cx, largura, sobreposicao (rosto, px²), colisao_texto (px²) }.
+ */
+export function escolherFaixaTitulo({ rostos = [], texto = '', tamanho = 70, comBotao = false, vestivel = false, obstaculos = null }) {
+  const textos = obstaculos ?? obstaculosTexto({ comBotao });
   const faixas = FAIXAS_TITULO.filter((x) => {
     if (x.meio && vestivel) return false; // pessoa VESTINDO o produto: o meio é a roupa (teste real: título na cintura)
     if (x.nome === 'meio' && comBotao) return false; // a legenda sobe para y ≈ 1080 com o botão na tela
     if (x.botao && !comBotao) return false;
     return true;
   });
-  for (const f of faixas) {
-    const tam = Math.round(tamanho * f.escala);
-    const caixa = [f.x0, f.y - 10, f.x1, f.y + alturaTitulo(texto, tam, f.largura) + 10];
-    const sobre = rostos.reduce((s, r) => s + area(caixa, r), 0);
-    if (!melhor || sobre < melhor.sobreposicao) melhor = { y: f.y, tamanho: tam, faixa: f.nome, cx: f.cx, largura: f.largura, sobreposicao: sobre };
-    if (sobre === 0) break;
+  let melhor = null;
+  for (const reducao of [1, 0.8]) {
+    for (const f of faixas) {
+      const tam = Math.round(tamanho * f.escala * reducao);
+      const caixa = [f.x0, f.y - 10, f.x1, f.y + alturaTitulo(texto, tam, f.largura) + 10];
+      const sobre = rostos.reduce((s, r) => s + area(caixa, r), 0);
+      const colisao = textos.reduce((s, r) => s + area(caixa, r), 0);
+      const opcao = { y: f.y, tamanho: tam, faixa: f.nome, cx: f.cx, largura: f.largura, sobreposicao: sobre, colisao_texto: colisao };
+      // ordem: sem colisão de texto primeiro, depois menos rosto
+      if (!melhor || colisao < melhor.colisao_texto || (colisao === melhor.colisao_texto && sobre < melhor.sobreposicao)) melhor = opcao;
+      if (colisao === 0 && sobre === 0) return melhor;
+    }
+    if (melhor?.colisao_texto === 0) return melhor;
   }
   return melhor;
 }

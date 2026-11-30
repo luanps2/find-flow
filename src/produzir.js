@@ -27,9 +27,9 @@ import { minerarDia } from './minerar.js';
 import { executarClaude, localizarClaude, pedidoRoteiros } from './claude.js';
 import { escreverRoteiroTeste } from './roteiro_teste.js';
 import { validarRoteiro, ehStoryboard } from './roteiro.js';
-import { imagensFaltando, gerarImagensProduto, lerRoteiro, produtoDeTeste } from './storyboard.js';
+import { imagensFaltando, gerarImagensProduto, lerRoteiro, produtoDeTeste, gravarAjuste, apagarCena } from './storyboard.js';
 import { gerarClipesProduto, clipesFaltando, cenasAnimadas } from './clipes.js';
-import { julgarProduto, cenasParaJulgar, jaJulgado, julgarAmbiente } from './juiz.js';
+import { julgarProduto, cenasParaJulgar, jaJulgado, julgarAmbiente, esquecerJuiz } from './juiz.js';
 import { garantirComfy } from './provedores/comfy/cliente.js';
 import { espacoDisco } from './disco.js';
 import { mediasDeTempo } from './tempos.js';
@@ -309,7 +309,19 @@ export async function produzirDia({
       const paraJulgar = ativos.filter((p) => cenasParaJulgar(p).length && !jaJulgado(p));
       for (const [i, p] of paraJulgar.entries()) {
         aoEvento({ tipo: 'etapa', etapa: 'imagens', estado: 'rodando', mensagem: `escolhendo as melhores imagens ${i + 1}/${paraJulgar.length}` });
-        const j = await julgarProduto({ pasta: p, cfg, teste: ehTeste(p) || !localizarClaude(cfg), aoLinha: linha });
+        let j = await julgarProduto({ pasta: p, cfg, teste: ehTeste(p) || !localizarClaude(cfg), aoLinha: linha });
+        // espelho com reflexo impossível: gera a cena de novo; se falhar outra vez, troca por um enquadramento sem espelho
+        for (let tentativa = 1; tentativa <= 2 && j.espelhoRuim?.length && !ehTeste(p); tentativa++) {
+          const cenasRuins = j.espelhoRuim;
+          linha(`${path.basename(p)}: reflexo impossível no espelho (cena(s) ${cenasRuins.join(', ')}) — ${tentativa === 1 ? 'gerando de novo' : 'trocando por enquadramento sem espelho'}`);
+          for (const n of cenasRuins) {
+            if (tentativa === 2) gravarAjuste(p, n, 'sem_espelho');
+            apagarCena(p, n);
+            esquecerJuiz(p, n);
+          }
+          await gerarImagensProduto({ pasta: p, cfg, somente: cenasRuins, aoLinha: linha });
+          j = await julgarProduto({ pasta: p, cfg, somente: cenasRuins, aoLinha: linha });
+        }
         if (j.erro) falha(`${path.basename(p)}: juiz das imagens — ${j.erro} (fica a variação 1)`);
         else if (j.julgadas) linha(`${path.basename(p)}: juiz escolheu ${j.julgadas} cena(s), ${j.trocadas} trocada(s)`);
         estado.contagem.julgados = (estado.contagem.julgados ?? 0) + 1;

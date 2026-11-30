@@ -635,6 +635,13 @@ Este README é atualizado a cada etapa nova.
 
 ## Histórico de mudanças
 
+### 2026-11-30 — Ajustes antes da Parte C
+- Nota de potencial em **lotes de 10**, resposta validada objeto por objeto e 1 nova tentativa; produto sem nota fica
+  FORA do ranking. Bloqueio também pela **categoria** (Health › Food Supplement e subcategorias, vitaminas).
+- Edição: título, legenda e botão **nunca se sobrepõem** (a revisão mede); o **CTA termina aberto**, com o look ou o
+  produto inteiro (sem zoom no corpo); **espelho** com reflexo impossível é refeito e, na 2ª vez, a cena troca para um
+  enquadramento sem espelho.
+
 ### 2026-11-30 — Parte B (mineração) e agenda só de mineração
 - Ranking: só entra produto NOVO ou no top 20% mais recentes da loja; potencial ≥ 6/10; bloqueios no título
   (personagens/marcas licenciadas, produtos infantis, promessas de saúde/estética — listas em `mineracao.bloqueios`);

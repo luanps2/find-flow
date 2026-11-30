@@ -50,6 +50,9 @@ export function montarPromptMovimento(item, roteiro = {}) {
     item.estado_produto ? `The product in this shot: ${String(item.estado_produto).trim().replace(/\.?$/, '.')}` : null,
     `Realistic smartphone footage of the ${produto}; it keeps exactly the same shape, colors and logo the whole time.`,
     'Realistic physics: nothing appears, disappears, duplicates or passes through surfaces; hands keep plausible contact; coherent shadows.',
+    item.papel === 'cta'
+      ? 'Final shot: the camera stays wide and steady (at most a very slight pull-back); the whole outfit/product stays fully visible until the last frame. NO zoom in, NO push-in, never ends on a close-up of the body, neck or chest.'
+      : null,
     'Natural, smooth, continuous motion. No cuts, no text, no captions, nobody talking to the camera.',
   ].filter(Boolean).join(' ');
 }

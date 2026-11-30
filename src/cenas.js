@@ -75,12 +75,19 @@ function filtroZoomPunch(cfg, aplicar, abertura = false) {
   return `,scale=w='trunc(${L}*${f}/2)*2':h='trunc(${A}*${f}/2)*2':eval=frame,crop=${L}:${A}`;
 }
 
-async function cenaImagem({ arquivo, indice, quadros, saida, cfg, punch, gancho, look = '' }) {
+/** Cena final (CTA) com imagem: afasta devagar de 108% para 100% — termina mostrando o look/produto inteiro. */
+function movimentoFinal(quadros, zoom = 1.08) {
+  const N = Math.max(quadros - 1, 1);
+  const p = `(on/${N})`;
+  return { z: `${zoom}-(${zoom}-1)*(${p}*${p}*(3-2*${p}))`, x: '(iw-iw/zoom)/2', y: '(ih-ih/zoom)/2' };
+}
+
+async function cenaImagem({ arquivo, indice, quadros, saida, cfg, punch, gancho, final = false, look = '' }) {
   const { largura: L, altura: A, fps } = cfg.video;
   // Trabalha em 2x a resolução final para o zoompan não "tremer".
   const L2 = L * 2;
   const A2 = A * 2;
-  const m = gancho ? movimentoGancho(quadros, cfg) : movimentoKenBurns(indice, quadros, cfg.ken_burns.zoom_maximo);
+  const m = gancho ? movimentoGancho(quadros, cfg) : final ? movimentoFinal(quadros) : movimentoKenBurns(indice, quadros, cfg.ken_burns.zoom_maximo);
   const comp = filtroComposicao(L2, A2, cfg);
   comp[0] = `[0:v]format=rgba,${comp[0]}`;
   const filtro = [
@@ -122,6 +129,6 @@ export async function renderizarCena({ cena, indice, quadros, duracao, saida, cf
   if (cena.tipo === 'clipe') {
     await cenaClipe({ arquivo: cena.caminho, quadros, duracao, saida, cfg, punch, abertura: indice === 0, look });
   } else {
-    await cenaImagem({ arquivo: cena.caminho, indice, quadros, saida, cfg, punch, gancho: !!cena.gancho, look });
+    await cenaImagem({ arquivo: cena.caminho, indice, quadros, saida, cfg, punch, gancho: !!cena.gancho, final: !!cena.final, look });
   }
 }

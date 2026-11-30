@@ -79,7 +79,7 @@ import { julgarProduto, lerRespostaJuiz, cenasParaJulgar, jaJulgado, esquecerJui
 import { desenharCenaTeste, desenharFotoTeste } from '../src/imagens.js';
 
 test('juiz: lê a resposta, aplica a escolha (vira cenaN.png) e grava o motivo', async () => {
-  assert.deepEqual(lerRespostaJuiz('ok: [{"cena":1,"escolha":"C:/x/cena1_v2.png","motivo":"logo legível"}]'), { 1: { escolha: 'cena1_v2.png', motivo: 'logo legível' } });
+  assert.deepEqual(lerRespostaJuiz('ok: [{"cena":1,"escolha":"C:/x/cena1_v2.png","motivo":"logo legível"}]'), { 1: { escolha: 'cena1_v2.png', motivo: 'logo legível', espelho: 'sem' } });
   const pasta = mkdtempSync(path.join(os.tmpdir(), 'juiz-'));
   try {
     mkdirSync(path.join(pasta, 'storyboard'), { recursive: true });
@@ -97,7 +97,7 @@ test('juiz: lê a resposta, aplica a escolha (vira cenaN.png) e grava o motivo',
       pasta, cfg,
       perguntar: async (o) => { pedido = o; return '[{"cena":1,"escolha":"cena1_v2.png","motivo":"cores iguais à foto"},{"cena":2,"escolha":"cena2.png","motivo":"sem deformação"}]'; },
     });
-    assert.deepEqual(r, { julgadas: 2, trocadas: 1, erro: null });
+    assert.deepEqual(r, { julgadas: 2, trocadas: 1, erro: null, espelhoRuim: [] });
     assert.deepEqual(pedido.ferramentas, ['Read']);
     assert.match(pedido.pedido, /foto1\.jpg/);
     assert.equal(statSync(path.join(pasta, 'storyboard', 'cena1.png')).size, tamanhoV2); // a v2 virou a principal
@@ -108,7 +108,7 @@ test('juiz: lê a resposta, aplica a escolha (vira cenaN.png) e grava o motivo',
     assert.ok(existsSync(path.join(pasta, 'storyboard', 'prancha.jpg')));
     // cenas já resolvidas não são julgadas de novo (ex.: a cena-mestre, julgada antes das outras)
     const r1 = await julgarProduto({ pasta, cfg, perguntar: async () => { throw new Error('não deveria perguntar'); } });
-    assert.deepEqual(r1, { julgadas: 0, trocadas: 0, erro: null });
+    assert.deepEqual(r1, { julgadas: 0, trocadas: 0, erro: null, espelhoRuim: [] });
     // imagem refeita → a escolha é esquecida; juiz falhou → fica a variação 1, com o erro registrado
     esquecerJuiz(pasta, 2);
     const r2 = await julgarProduto({ pasta, cfg, somente: [2], perguntar: async () => { throw new Error('sem cota'); } });
@@ -264,4 +264,25 @@ test('título de lado: pessoa vestindo o produto não usa as faixas do meio (cob
   assert.equal(r.faixa, 'topo-direita');
   assert.equal(r.cx, 800);
   assert.ok(!['meio', 'meio-alto'].includes(escolherFaixaTitulo({ rostos: [[0, 0, 1080, 900]], texto: 'x', tamanho: 70, vestivel: true }).faixa));
+});
+
+// ---------------- antes da Parte C: colisão de textos, CTA sem zoom no corpo, espelho ----------------
+import { obstaculosTexto, CAIXAS_TEXTO } from '../src/edicao/montar.js';
+import { lerRespostaJuiz as lerJuiz } from '../src/juiz.js';
+import { montarPromptMovimento as promptClipe } from '../src/clipes.js';
+import { montarPrompt as promptImagem } from '../src/storyboard.js';
+
+test('colisão: o título nunca fica sobre a legenda nem o botão (encolhe se precisar)', () => {
+  const r = escolherFaixaTitulo({ rostos: [[0, 0, 1080, 650]], texto: 'Combina com seu jeans', tamanho: 70, comBotao: true, obstaculos: obstaculosTexto({ comBotao: true }) });
+  assert.equal(r.colisao_texto, 0);
+  const caixa = [90, r.y - 10, 990, r.y + alturaTitulo('Combina com seu jeans', r.tamanho, r.largura) + 10];
+  for (const o of [CAIXAS_TEXTO.legendaAlta, CAIXAS_TEXTO.botao]) assert.ok(caixa[3] <= o[1] || caixa[1] >= o[3], 'sem sobreposição vertical');
+});
+
+test('CTA: o clipe termina aberto (sem push-in) e o juiz lê o campo do espelho', () => {
+  assert.match(promptClipe({ papel: 'cta', prompt_movimento: 'she smiles' }, {}), /NO zoom in, NO push-in/);
+  assert.doesNotMatch(promptClipe({ papel: 'detalhe', prompt_movimento: 'x' }, {}), /NO push-in/);
+  const j = lerJuiz('[{"cena":5,"escolha":"cena5_v2.png","motivo":"x","espelho":"impossivel"}]');
+  assert.equal(j[5].espelho, 'impossivel');
+  assert.match(promptImagem({ prompt_imagem: 'in front of the mirror', sem_espelho: true }, {}), /There is NO mirror/);
 });
