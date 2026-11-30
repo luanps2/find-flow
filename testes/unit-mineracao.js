@@ -8,7 +8,7 @@ import { motivoTituloQuebrado, marcarPosicoes, filtrarOportunidades } from '../s
 const cfg = carregarConfig();
 const prod = (id, extra = {}) => ({
   item_id: String(id), nome: 'Organizador de Gaveta Ajustável', vendas: 0, nota: 0, comissao_pct: 20,
-  comissao_vendedor_pct: 10, loja_tipo: 'oficial', categoria: '100636', ...extra,
+  comissao_vendedor_pct: 10, loja_tipo: 'oficial', categoria: '100636', topo_pct: 5, ...extra, // topo_pct 5: tem novidade (B1)
 });
 
 test('base: a 1ª leitura não marca nada como NOVO', () => {
@@ -202,4 +202,41 @@ test('agenda: relatório da noite em texto', () => {
   assert.match(txt, /3 NOVO\(S\) · feed/);
   assert.match(txt, /7 NOVO\(S\) · releitura/);
   assert.match(txt, /24 vídeo\(s\) novo\(s\)/);
+});
+
+// ---------------- Parte B: novidade obrigatória, bloqueios, potencial mínimo, categorias ----------------
+import { motivoBloqueio } from '../src/oportunidades.js';
+import { normalizarOferta } from '../src/shopee.js';
+
+test('B1: sem NOVO e fora do top 20% da loja não entra; NOVO entra mesmo fora do topo', () => {
+  const r = filtrarOportunidades([prod(1, { topo_pct: 72 }), prod(2, { topo_pct: 72, novo_dias: 1 }), prod(3, { topo_pct: 20 })], cfg);
+  assert.deepEqual(r.aprovados.map((o) => o.item_id), ['2', '3']);
+  assert.equal(r.motivos['sem novidade (fora do top 20% mais recentes da loja)'], 1);
+});
+
+test('B3: bloqueios por termo no título (licenciado, infantil, saúde/estética), sem acento e palavra inteira', () => {
+  assert.ok(motivoBloqueio('Tenis Infantil Juvenil Meninas Stitch Disney', cfg).startsWith('personagem/marca licenciada'));
+  assert.ok(motivoBloqueio('Tênis Homem-Aranha Spider', cfg).includes('(homem aranha)'));
+  assert.ok(motivoBloqueio('Kit Bebê Body Algodão', cfg).includes('(bebe)'));
+  assert.equal(motivoBloqueio('Creatina Monohidratada 1Kg', cfg), 'promessa de saúde/estética (creatina)');
+  assert.match(motivoBloqueio('Kit 6 Calcinhas Boxer Redutora', cfg), /redutora/);
+  assert.equal(motivoBloqueio('Organizador de Gaveta Ajustável', cfg), null);
+  assert.equal(motivoBloqueio('Babador de silicone', cfg), null, 'termo dentro de outra palavra não bloqueia');
+  const r = filtrarOportunidades([prod(1, { nome: 'Shampoo Antiqueda Hairvik' })], cfg);
+  assert.equal(r.aprovados.length, 0);
+});
+
+test('B2: com a nota do Claude, potencial < 6 sai do ranking final', async () => {
+  const lista = [prod(1, { comissao_rs: 30 }), prod(2, { comissao_rs: 29 }), prod(3, { comissao_rs: 1 })];
+  const perguntar = async () => '[{"id":"1","d":8,"p":8,"i":8,"v":8,"motivo":"a"},{"id":"2","d":4,"p":5,"i":5,"v":4,"motivo":"b"}]';
+  const r = await ranquear(lista, cfg, { usarClaude: true, perguntar });
+  assert.deepEqual(r.ranking.map((o) => o.item_id), ['1']);
+  assert.equal(r.abaixoPotencial, 2);
+  const semClaude = await ranquear(lista, cfg, { usarClaude: true, perguntar: async () => { throw new Error('sem cota'); } });
+  assert.equal(semClaude.ranking.length, 3, 'sem a nota do Claude, não filtra (avisa)');
+});
+
+test('B4: categoria sem o nível vazio (0)', () => {
+  const o = normalizarOferta({ itemId: 1, productName: 'x', productCatIds: [100636, 100717, 0], priceMin: '10', commissionRate: '0.1' });
+  assert.deepEqual(o.categorias, ['100636', '100717']);
 });

@@ -86,6 +86,9 @@ export async function consultar(query, { tentativas = 3 } = {}) {
 }
 
 /** Normaliza um nó do productOfferV2 para o formato usado pela esteira. */
+/** Ids de categoria da oferta, sem o nível vazio (a API manda 0 quando a categoria não tem o 3º nível). */
+const catIds = (n) => (Array.isArray(n.productCatIds) ? n.productCatIds.map(String).filter((c) => c && c !== '0') : []);
+
 export function normalizarOferta(n) {
   const preco = Number(n.priceMin ?? n.price ?? 0) || 0;
   const taxa = Number(n.commissionRate ?? 0) || 0; // ex.: "0.08" = 8%
@@ -102,8 +105,8 @@ export function normalizarOferta(n) {
     imagem: n.imageUrl ?? null,
     link_produto: n.productLink ?? null,
     link_oferta: n.offerLink ?? null,
-    categoria: Array.isArray(n.productCatIds) && n.productCatIds.length ? String(n.productCatIds[0]) : 'sem-categoria',
-    categorias: Array.isArray(n.productCatIds) ? n.productCatIds.map(String) : [], // níveis 1→3 (ids do feed)
+    categoria: catIds(n).length ? catIds(n)[0] : 'sem-categoria',
+    categorias: catIds(n), // níveis 1→3 (ids do feed); o nível vazio vem como 0 e sai (aparecia "0" na calibração)
     loja: n.shopName ?? '',
     loja_id: n.shopId != null ? String(n.shopId) : null,
     loja_tipo: tipoDeLoja(n.shopType),

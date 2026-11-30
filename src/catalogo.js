@@ -114,6 +114,7 @@ export async function lerLojaCompleta({ cat, intervaloMs = 1500, maxPaginas = 40
   const t0 = Date.now();
   const porId = new Map();
   const falhas = [];
+  const paginasFalhas = []; // lidas de novo 1 vez no fim da rodada (B5)
   let pagina = Math.max(1, cat.retomar_pagina || 1);
   let paginas = 0;
   let completa = false;
@@ -132,7 +133,8 @@ export async function lerLojaCompleta({ cat, intervaloMs = 1500, maxPaginas = 40
       }
     } catch (e) {
       falhas.push(`loja ${cat.loja_id} página ${pagina}: ${e.message}`);
-      aoLinha(`  ${cat.nome || cat.loja_id}: página ${pagina} falhou (${e.message}) — seguindo`);
+      paginasFalhas.push(pagina);
+      aoLinha(`  ${cat.nome || cat.loja_id}: página ${pagina} falhou (${e.message}) — tento de novo no fim da rodada`);
       await esperar(intervaloMs);
     }
     pagina++;
@@ -140,7 +142,7 @@ export async function lerLojaCompleta({ cat, intervaloMs = 1500, maxPaginas = 40
   }
   if (pagina > maxPaginas) completa = true; // limite de segurança: considera lida
   cat.retomar_pagina = completa ? 1 : pagina;
-  return { produtos: [...porId.values()], paginas, completa, falhas, segundos: Math.round((Date.now() - t0) / 1000) };
+  return { produtos: [...porId.values()], paginas, completa, falhas, paginasFalhas, segundos: Math.round((Date.now() - t0) / 1000) };
 }
 
 /**
@@ -171,6 +173,7 @@ export async function rodadaCatalogo({ cfg, lojas, dia = dataLocal(), aoLinha = 
   const t0 = Date.now();
   const resultado = { lojas: [], produtos: [], novos: [], falhas: [] };
   const fila = ordemRodizio(lojas).slice(0, c.por_rodada);
+  const pendentes = []; // { loja, paginas } — páginas com "System Error", lidas de novo no fim da rodada
   for (const [i, loja] of fila.entries()) {
     if (Date.now() > prazo) {
       aoLinha(`Tempo da rodada esgotado (${c.minutos} min) — as outras lojas ficam para a próxima.`);
@@ -194,6 +197,7 @@ export async function rodadaCatalogo({ cfg, lojas, dia = dataLocal(), aoLinha = 
       }
     }
     gravarCatalogo(cat);
+    if (r.paginasFalhas?.length) pendentes.push({ loja, paginas: r.paginasFalhas });
     resultado.falhas.push(...r.falhas);
     resultado.novos.push(...novos);
     resultado.lojas.push({ loja: loja.nome, loja_id: loja.loja_id, completa: r.completa, paginas: r.paginas, segundos: r.segundos, lidos: r.produtos.length, novos: novos.length, faltavam, itens: Object.keys(cat.itens).length });
@@ -202,6 +206,38 @@ export async function rodadaCatalogo({ cfg, lojas, dia = dataLocal(), aoLinha = 
       const d = diasDeNovo(cat, o.item_id, dia);
       resultado.produtos.push({ ...o, loja_info: loja, novo_em: cat.itens[o.item_id]?.novo ?? null, novo_dias: d, novo_origem: d == null ? null : cat.itens[o.item_id]?.origem ?? 'releitura' });
     }
+  }
+  // páginas que deram "System Error": 1 nova tentativa no fim da rodada (a API costuma voltar depois de um tempo)
+  if (pendentes.length) {
+    const total = pendentes.reduce((n, p) => n + p.paginas.length, 0);
+    aoLinha(`Tentando de novo ${total} página(s) que falharam…`);
+    let recuperadas = 0;
+    for (const { loja, paginas } of pendentes) {
+      const cat = lerCatalogo(loja.loja_id, loja.nome);
+      const produtos = [];
+      for (const pagina of paginas) {
+        await esperar(c.intervalo_ms);
+        try {
+          const r = await buscarOfertas({ lojaId: loja.loja_id, ordenar: 'relevancia', pagina, limite: 50, tentativas: 2 });
+          produtos.push(...r.ofertas.filter((o) => !o.loja_id || o.loja_id === loja.loja_id));
+          recuperadas++;
+          resultado.falhas = resultado.falhas.filter((x) => x !== resultado.falhas.find((y) => y.startsWith(`loja ${loja.loja_id} página ${pagina}:`)));
+        } catch (e) {
+          aoLinha(`  ${loja.nome}: página ${pagina} falhou de novo (${e.message}) — pulada`);
+        }
+      }
+      if (!produtos.length) continue;
+      const jaLidos = new Set(resultado.produtos.map((o) => o.item_id));
+      const { novos } = registrarLeitura(cat, produtos, { dia, exigirIdMaior: c.novo_exige_id_maior !== false });
+      gravarCatalogo(cat);
+      resultado.novos.push(...novos);
+      for (const o of produtos) {
+        if (jaLidos.has(o.item_id)) continue;
+        const d = diasDeNovo(cat, o.item_id, dia);
+        resultado.produtos.push({ ...o, loja_info: loja, novo_em: cat.itens[o.item_id]?.novo ?? null, novo_dias: d, novo_origem: d == null ? null : cat.itens[o.item_id]?.origem ?? 'releitura' });
+      }
+    }
+    aoLinha(`  ${recuperadas} de ${total} página(s) recuperada(s) na 2ª tentativa`);
   }
   resultado.minutos = Math.round((Date.now() - t0) / 6000) / 10;
   return resultado;

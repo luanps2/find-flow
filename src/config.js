@@ -128,8 +128,26 @@ const PADRAO = {
       comissao_minima_total_pct: 12, // commissionRate (Shopee + extra do vendedor)
       nota_minima: 4.5, // produto sem nota também passa
       topo_pct: 10, // itemId no topo X% da própria loja = sinal secundário de recência
+      // novidade obrigatória (B1): só entra produto NOVO ou no top X% mais recentes da própria loja
+      novidade_obrigatoria: true,
+      novidade_max_pct: 20,
       categorias_preferidas: [], // ids de categoria (productCatIds) com bônus
       categorias_bloqueadas: [], // ids de categoria que nunca entram
+    },
+    // B3: termos no TÍTULO que bloqueiam o produto (sem acento, sem diferenciar maiúsculas; palavra ou expressão inteira)
+    bloqueios: {
+      licenciados: ['disney', 'marvel', 'stitch', 'homem aranha', 'spiderman', 'spider man', 'pokemon', 'pikachu', 'barbie', 'hello kitty',
+        'frozen', 'mickey', 'minnie', 'patrulha canina', 'paw patrol', 'sonic', 'super mario', 'minecraft', 'harry potter', 'star wars',
+        'batman', 'superman', 'naruto', 'dragon ball', 'peppa', 'bluey', 'hot wheels', 'toy story', 'vingadores', 'avengers',
+        'homem de ferro', 'capitao america', 'minions', 'galinha pintadinha', 'turma da monica', 'kuromi', 'my melody', 'sanrio',
+        'cinnamoroll', 'roblox', 'fortnite', 'stranger things', 'lilo'],
+      infantis: ['infantil', 'infantis', 'juvenil', 'bebe', 'bebes', 'recem nascido', 'menino', 'menina', 'meninos', 'meninas',
+        'kids', 'kid', 'crianca', 'criancas', 'baby', 'newborn'],
+      saude_estetica: ['antiqueda', 'anti queda', 'suplemento', 'suplementos', 'creatina', 'whey', 'termogenico', 'emagrecedor',
+        'emagrecedora', 'emagrecimento', 'emagrecer', 'redutor', 'redutora', 'redutoras', 'redutores', 'cinta modeladora',
+        'clareador', 'clareadora', 'clareamento', 'colageno', 'capsulas', 'capsula', 'vitamina', 'pre treino', 'detox',
+        'queima gordura', 'celulite', 'estrias', 'rejuvenescedor', 'anti idade', 'antirrugas', 'anti rugas', 'minoxidil',
+        'crescimento capilar'],
     },
     // pontuação "oportunidade" 0–100 (src/pontuacao.js); os pesos somam 100
     pontuacao_oportunidade: {
@@ -139,7 +157,7 @@ const PADRAO = {
       faixa_preco: { min: 30, max: 200, fora: 0.85 }, // fora da faixa: penalidade suave
       categoria_preferida: 1.1,
       nota_loja: { minima: 4.5, fator: 0.9 }, // nota da LOJA (o produto novo costuma não ter nota)
-      potencial: { ativo: true, quantidade: 50 }, // Claude dá 0–10 aos N melhores (1 chamada; até 3× max_por_loja de cada loja)
+      potencial: { ativo: true, quantidade: 50, minimo: 6 }, // B2: nota mínima de potencial para o ranking final; // Claude dá 0–10 aos N melhores (1 chamada; até 3× max_por_loja de cada loja)
       max_por_loja: 2, // finalistas: no máximo N produtos da mesma loja (o ranking não fica dominado por uma loja)
     },
   },

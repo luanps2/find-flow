@@ -118,8 +118,16 @@ export async function ranquear(aprovados, cfg, { usarClaude = cfg.mineracao.pont
       aoLinha(aviso);
     }
   }
-  const ranking = pre.sort((a, b) => b.pontuacao - a.pontuacao).map((o) => ({ ...o, motivo: motivoOportunidade(o) }));
-  return { ranking, aviso, finalistas: variarLojas(ranking, ranking.length, cfg.mineracao.pontuacao_oportunidade.max_por_loja) };
+  let ranking = pre.sort((a, b) => b.pontuacao - a.pontuacao).map((o) => ({ ...o, motivo: motivoOportunidade(o) }));
+  // B2: com a nota do Claude, só fica no ranking final quem tem potencial ≥ mínimo (sem nota = não avaliado = fora)
+  const minimo = cfg.mineracao.pontuacao_oportunidade.potencial.minimo ?? 0;
+  let abaixoPotencial = 0;
+  if (usarClaude && !aviso && minimo > 0) {
+    const antes = ranking.length;
+    ranking = ranking.filter((o) => o.potencial != null && o.potencial >= minimo);
+    abaixoPotencial = antes - ranking.length;
+  }
+  return { ranking, aviso, abaixoPotencial, finalistas: variarLojas(ranking, ranking.length, cfg.mineracao.pontuacao_oportunidade.max_por_loja) };
 }
 
 /** Os `n` primeiros da lista (já ordenada) com no máximo `porLoja` produtos de cada loja. */

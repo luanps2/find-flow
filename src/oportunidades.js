@@ -39,6 +39,23 @@ export function marcarPosicoes(produtos, idsDaLoja, cfg) {
   });
 }
 
+const TIPOS_BLOQUEIO = {
+  licenciados: 'personagem/marca licenciada',
+  infantis: 'produto infantil (exigiria criança no vídeo)',
+  saude_estetica: 'promessa de saúde/estética',
+};
+const normal = (t) => ` ${semAcento(t).replace(/[^a-z0-9]+/g, ' ').trim()} `;
+
+/** Bloqueio pelo TÍTULO (B3): "promessa de saúde/estética (creatina)" ou null. Listas em cfg.mineracao.bloqueios. */
+export function motivoBloqueio(nome, cfg) {
+  const t = normal(nome);
+  for (const [tipo, termos] of Object.entries(cfg.mineracao.bloqueios ?? {})) {
+    const achado = (termos ?? []).find((x) => normal(x).trim() && t.includes(normal(x)));
+    if (achado) return `${TIPOS_BLOQUEIO[tipo] ?? tipo} (${achado})`;
+  }
+  return null;
+}
+
 /** Itens ignorados no painel ("Ignorar" = nunca mais aparece). */
 export const ignorados = () => new Set(lerDados('ignorados.json', { itens: [] }).itens.map((x) => String(x.item_id ?? x)));
 
@@ -58,7 +75,9 @@ export function filtrarOportunidades(produtos, cfg, { jaDivulgados = new Set(), 
     else if (o.comissao_pct < op.comissao_minima_total_pct) motivo = `comissão abaixo de ${op.comissao_minima_total_pct}%`;
     else if (o.nota > 0 && o.nota < op.nota_minima) motivo = `nota abaixo de ${op.nota_minima}`;
     else if ([o.categoria, ...(o.categorias ?? [])].some((c) => bloqueadas.has(String(c)))) motivo = 'categoria bloqueada';
-    else motivo = motivoTituloQuebrado(o.nome);
+    else if (op.novidade_obrigatoria !== false && o.novo_dias == null && !(o.topo_pct <= (op.novidade_max_pct ?? 20))) {
+      motivo = `sem novidade (fora do top ${op.novidade_max_pct ?? 20}% mais recentes da loja)`;
+    } else motivo = motivoTituloQuebrado(o.nome) ?? motivoBloqueio(o.nome, cfg);
     if (motivo) {
       motivos[motivo] = (motivos[motivo] ?? 0) + 1;
       if ((exemplos[motivo] ??= []).length < 5) exemplos[motivo].push(o.nome);
