@@ -122,6 +122,23 @@ export function apagarDoComfy(cfg, { filename, subfolder = '', type = 'output' }
   }
 }
 
+/**
+ * Descarrega os modelos do ComfyUI e libera a VRAM (antes da voz, que também usa a GPU).
+ * Nunca roda durante um trabalho do ComfyUI: a esteira chama entre as etapas. Sem ComfyUI: não faz nada.
+ */
+export async function liberarVram(cfg) {
+  try {
+    const r = await fetch(`${base(cfg)}/free`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ unload_models: true, free_memory: true }), signal: AbortSignal.timeout(5000),
+    });
+    if (r.ok) await new Promise((res) => setTimeout(res, 2500)); // o ComfyUI descarrega no próximo ciclo
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function interromper(cfg) {
   try {
     await fetch(`${base(cfg)}/interrupt`, { method: 'POST', signal: AbortSignal.timeout(5000) });

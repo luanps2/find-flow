@@ -2,12 +2,15 @@
 // validar → [por versão: narração → cenas → legendas → áudio → render → post]
 import { existsSync, readFileSync, readdirSync, mkdirSync, writeFileSync, copyFileSync, rmSync, renameSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { gerarNarracao } from './tts.js';
-import { renderizarCena } from './cenas.js';
-import { gerarAss } from './legendas.js';
-import { montarNarracao, mixarAudio, renderizarFinal, validarFinal, listarMusicas, usaXfade } from './render.js';
+import { validarFinal } from './render.js';
+import { narrarVersoes, temposDaFala } from './voz.js';
+import { planejarVersao } from './edicao/tempo.js';
+import { montarEditado } from './edicao/montar.js';
+import { escolherMusica } from './musica.js';
+import { revisarProduto, aplicarCorrecoes } from './revisao.js';
+import { localizarClaude } from './claude.js';
 import { gerarPost, validarTextoPost } from './post.js';
-import { validarRoteiro } from './roteiro.js';
+import { validarRoteiro, PAPEIS } from './roteiro.js';
 import { atualizarStatus, atualizarMaterial, contarMaterial, temImagem, videosProntos, lerStatus, EXT_IMAGEM } from './status.js';
 import { duracaoMidia, infoVideo } from './exec.js';
 import { criarLog } from './log.js';
@@ -99,7 +102,7 @@ function resolverCenas(pasta, cenasRoteiro, material, log) {
       }
       avisos.push(`cena ${n}: storyboard cena${num} não existe, usando ${path.basename(caminho)}`);
     }
-    resultado.push({ ...cena, tipo, caminho, numero: n });
+    resultado.push({ ...cena, tipo, caminho, numero: n, papel: PAPEIS[num - 1] ?? null });
   });
 
   if (resultado.length) resultado[0].abertura = true; // texto forte + zoom punch (cfg.gancho)
@@ -121,90 +124,40 @@ function materialMaisRecente(pasta) {
   return maior;
 }
 
-/** Monta UMA versão → final_<id>.mp4 + post_<id>.txt. Retorna a duração. */
-async function montarVersao({ pasta, produto, versao, voz, musica, material, cfg, log, aoMudarEtapa, prog = () => {} }) {
+/**
+ * Monta UMA versão → final_<id>.mp4 + capa_<id>.jpg + folha_<id>.jpg + post_<id>.txt. Retorna a duração.
+ * narracao: { wav, escolha } (a voz da versão já gerada, numa passada só).
+ */
+async function montarVersao({ pasta, produto, roteiro, versao, narracao, musica, material, cfg, log, aoMudarEtapa, prog = () => {} }) {
   const id = versao.id;
-  const fps = cfg.video.fps;
   const trabalho = path.join(pasta, '_trabalho', id);
-  limparPasta(trabalho);
-
   const { cenas } = resolverCenas(pasta, versao.cenas, material, log);
   if (cenas.length === 0) throw new Error('nenhuma cena utilizável');
 
-  // ---------- 1) Narração ----------
+  // ---------- 1) tempos da fala (faster-whisper) → plano da linha do tempo (12/15 s exatos) ----------
   aoMudarEtapa('narração');
-  log.info(`[${id}] Narração: ${cenas.length} cena(s), voz ${voz}`);
-  for (const [i, cena] of cenas.entries()) {
-    prog(0.3 * (i / cenas.length), 'narração', `narração ${i + 1}/${cenas.length}`);
-    const n = String(i + 1).padStart(2, '0');
-    const r = await gerarNarracao({
-      texto: cena.narracao,
-      voz,
-      velocidade: versao.velocidade ?? cfg.velocidade_fala,
-      mp3: path.join(trabalho, `narracao_${n}.mp3`),
-      srt: path.join(trabalho, `narracao_${n}.srt`),
-      wavSilencio: path.join(trabalho, `narracao_${n}.wav`),
-      duracaoSilencio: Number(cena.duracao) || cfg.duracao_cena_sem_narracao_seg,
-      config: cfg,
-      log,
-    });
-    // duração da cena = narração + folga, em quadros inteiros
-    const dur = Math.max(r.duracao + cfg.folga_cena_seg, cfg.duracao_minima_cena_seg);
-    cena.quadros = Math.ceil(dur * fps);
-    cena.duracao = cena.quadros / fps;
-    cena.audio = r.audio;
-    cena.cues = r.cues;
-    cena.id = n;
-  }
+  prog(0.1, 'narração', 'tempos da fala');
+  const cenasTexto = cenas.map((c) => String(c.narracao ?? '').trim());
+  const tempos = await temposDaFala({ wav: narracao.wav, texto: cenasTexto.join(' '), cfg, log });
+  const alvo = [12, 15].includes(Number(versao.duracao_seg)) ? Number(versao.duracao_seg) : null;
+  const plano = planejarVersao({ cenasTexto, palavras: tempos.palavras, duracaoAudio: tempos.duracao, alvo, fps: cfg.video.fps });
+  if (plano.excedeu) log.aviso(`[${id}] a fala não coube em ${alvo} s mesmo acelerada (${plano.total.toFixed(2)} s) — encurte a narração`);
+  log.info(`[${id}] Voz: ${narracao.escolha.rotulo} · tempos: ${tempos.fonte} · atempo ${plano.atempo} · ${plano.total.toFixed(2)} s`);
+  writeFileSync(path.join(trabalho, 'plano.json'), JSON.stringify(plano, null, 1), 'utf8');
 
-  // ---------- 2) Cenas ----------
+  // ---------- 2) montagem (skill findflow-edicao) ----------
   aoMudarEtapa('render');
-  // Com xfade, as cenas (menos a última) ganham alguns quadros a mais no fim,
-  // que ficam "por baixo" da transição — a linha do tempo não muda.
-  const quadrosTransicao = usaXfade(cfg, cenas.length) ? Math.round(cfg.transicao.duracao_seg * fps) : 0;
-  let t = 0;
-  for (const [i, cena] of cenas.entries()) {
-    cena.inicio = t;
-    cena.fim = t + cena.duracao;
-    t = cena.fim;
-    cena.video = path.join(trabalho, `cena_${cena.id}.mp4`);
-    const extra = i < cenas.length - 1 ? quadrosTransicao : 0;
-    log.info(`[${id}] Cena ${cena.id} (${cena.tipo}${cena.gancho ? ', gancho' : ''}, ${cena.duracao.toFixed(2)}s): ${path.basename(cena.caminho)}`);
-    prog(0.3 + 0.45 * (i / cenas.length), 'render', `cena ${i + 1}/${cenas.length}`);
-    await renderizarCena({
-      cena, indice: i, quadros: cena.quadros + extra, duracao: cena.duracao + extra / fps, saida: cena.video, cfg,
-    });
-  }
-  const duracaoTotal = t;
-
-  // ---------- 3) Legendas ----------
-  writeFileSync(path.join(trabalho, 'legendas.ass'), gerarAss(cenas, cfg), 'utf8');
-  const fontes = listar(cfg.pasta_fontes, EXT_FONTE);
-  if (fontes.length) {
-    mkdirSync(path.join(trabalho, 'fontes'), { recursive: true });
-    for (const f of fontes) copyFileSync(f, path.join(trabalho, 'fontes', path.basename(f)));
-  }
-
-  // ---------- 4) Áudio ----------
-  prog(0.78, 'render', 'mixando áudio');
-  const narracao = path.join(trabalho, 'narracao.wav');
-  await montarNarracao({ audios: cenas.map((c) => c.audio), duracoes: cenas.map((c) => c.duracao), saida: narracao, cwd: trabalho });
-  log.info(`[${id}] Música: ${musica ? path.basename(musica) : '(nenhuma)'}`);
-  const audio = await mixarAudio({ trabalho, narracao, musica, duracaoTotal, cfg });
-
-  // ---------- 5) Render final (temporário → verificado → final_<id>.mp4) ----------
+  prog(0.3, 'render', 'cenas, títulos e áudio');
   const final = path.join(pasta, `final_${id}.mp4`);
-  const temporario = path.join(trabalho, 'final_tmp.mp4');
-  log.info(`[${id}] Render final (${duracaoTotal.toFixed(2)}s)`);
-  prog(0.85, 'render', 'render final');
-  await renderizarFinal({
-    trabalho, arquivosCenas: cenas.map((c) => c.video), inicios: cenas.map((c) => c.inicio), audio, duracaoTotal,
-    temFontes: fontes.length > 0, saida: temporario, cfg,
+  const tmp = await montarEditado({
+    trabalho, cenas, plano, voz: narracao.wav, roteiro, produto, musica, cfg, log,
+    capa: path.join(pasta, `capa_${id}.jpg`), folha: path.join(pasta, `folha_${id}.jpg`),
   });
-  await validarFinal(temporario, duracaoTotal, cfg);
+  prog(0.9, 'render', 'conferindo o vídeo');
+  await validarFinal(tmp, plano.total, cfg);
   try {
     rmSync(final, { force: true, maxRetries: 3, retryDelay: 300 });
-    renameSync(temporario, final);
+    renameSync(tmp, final);
   } catch (e) {
     if (['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) {
       throw new Error(`Não consegui substituir ${path.basename(final)}: ele está aberto em outro programa (player?). Feche e rode de novo.`);
@@ -212,13 +165,25 @@ async function montarVersao({ pasta, produto, versao, voz, musica, material, cfg
     throw e;
   }
 
-  // ---------- 6) Post ----------
+  // ---------- 3) post ----------
   const textoPost = gerarPost({ produto, roteiro: versao, arquivo: path.join(pasta, `post_${id}.txt`) });
-  // validação automática do post (formato, emojis, #publi no fim, link, sem preço)
   const probPost = validarTextoPost(textoPost, cfg);
   if (probPost.length) log.aviso(`[${id}] Post fora do padrão: ${probPost.join('; ')}`);
-  if (!cfg.manter_trabalho) rmSync(trabalho, { recursive: true, force: true });
   return Math.round((await duracaoMidia(final)) * 100) / 100;
+}
+
+/** Registra no roteiro.json a voz usada em cada versão (campo "voz_usada"). */
+function registrarVozes(pasta, vozes) {
+  const arq = path.join(pasta, 'roteiro.json');
+  try {
+    const r = JSON.parse(readFileSync(arq, 'utf8').replace(/^\uFEFF/, ''));
+    let mudou = false;
+    for (const v of r.versoes ?? []) {
+      const usada = vozes[String(v.id)]?.escolha?.rotulo;
+      if (usada && v.voz_usada !== usada) { v.voz_usada = usada; mudou = true; }
+    }
+    if (mudou) writeFileSync(arq, JSON.stringify(r, null, 2) + '\n', 'utf8');
+  } catch { /* roteiro ilegível: a validação já avisou */ }
 }
 
 /**
@@ -259,9 +224,10 @@ export async function montarProduto(pastaProduto, cfg, { refazer = false, versoe
 
   let versoes;
   let produto;
+  let roteiro;
   try {
     produto = lerJson(path.join(pasta, 'produto.json'), false);
-    const roteiro = lerJson(path.join(pasta, 'roteiro.json'));
+    roteiro = lerJson(path.join(pasta, 'roteiro.json'));
     const val = validarRoteiro(roteiro, cfg);
     for (const a of val.avisos) log.aviso(`roteiro: ${a}`);
     if (val.erros.length) throw new Error(`Roteiro inválido: ${val.erros.join(' | ')}`);
@@ -297,17 +263,28 @@ export async function montarProduto(pastaProduto, cfg, { refazer = false, versoe
   log.info(`Iniciando: ${fazer.length} versão(ões) a gerar${prontas.size ? `, ${versoes.length - fazer.length} já pronta(s)` : ''}`);
 
   const material = await carregarMaterial(pasta);
-  const musicas = listarMusicas(cfg); // embaralhadas: cada versão pega uma diferente
   const statusVersoes = Object.fromEntries(
     versoes.filter((v) => !fazer.includes(v)).map((v) => [v.id, { etapa: 'concluído' }]),
   );
 
+  // narrações de TODAS as versões a fazer, numa passada cada (1 processo na GPU; o ComfyUI já terminou)
+  let vozes = {};
+  try {
+    aoProgresso({ produto: nomePasta, versao: fazer[0].id, etapa: 'narração', progresso: 0, mensagem: 'gerando as vozes' });
+    const itens = fazer.map((v) => {
+      const trabalho = path.join(pasta, '_trabalho', v.id);
+      limparPasta(trabalho);
+      return { versao: v, indice: versoes.indexOf(v), saida: path.join(trabalho, 'voz.wav') };
+    });
+    vozes = await narrarVersoes({ roteiro, itens, cfg, log });
+    registrarVozes(pasta, vozes);
+  } catch (e) {
+    log.erro(`Narração: ${e.message}`);
+  }
+
   for (const [i, versao] of versoes.entries()) {
     if (!fazer.includes(versao)) continue;
-    const voz = versao.voz || (versoes.length > 1 ? cfg.vozes_variacao[i % cfg.vozes_variacao.length] : null) || cfg.voz_padrao;
-    const musica = versao.musica
-      ? path.join(cfg.musica.pasta, versao.musica)
-      : musicas.length ? musicas[i % musicas.length] : null;
+    const musica = await escolherMusica({ pasta, roteiro, produto, versao, indice: i, cfg, log });
     const aoMudarEtapa = (etapa) => {
       statusVersoes[versao.id] = { etapa };
       atualizarStatus(pasta, { etapa, versoes: { ...statusVersoes } });
@@ -317,7 +294,8 @@ export async function montarProduto(pastaProduto, cfg, { refazer = false, versoe
     try {
       prog(0, 'narração', 'iniciando');
       const t0 = Date.now();
-      const duracao = await montarVersao({ pasta, produto, versao, voz, musica, material, cfg, log, aoMudarEtapa, prog });
+      if (!vozes[versao.id]) throw new Error('sem narração (a voz falhou)');
+      const duracao = await montarVersao({ pasta, produto, roteiro, versao, narracao: vozes[versao.id], musica, material, cfg, log, aoMudarEtapa, prog });
       registrarTempo('montagem', (Date.now() - t0) / 1000, { versao: versao.id });
       statusVersoes[versao.id] = { etapa: 'concluído', duracao };
       resultados.push({ id: versao.id, ok: true, pulada: false, duracao });
@@ -330,6 +308,34 @@ export async function montarProduto(pastaProduto, cfg, { refazer = false, versoe
       prog(1, 'erro', e.message.split('\n')[0]);
     }
     atualizarStatus(pasta, { versoes: { ...statusVersoes } });
+  }
+
+  // ---- revisão automática (técnica + folha de contato pelo Claude, 1 chamada) e correção de erro conhecido ----
+  const feitas = resultados.filter((r) => r.ok && !r.pulada);
+  if (feitas.length && cfg.edicao?.revisao?.ativo !== false) {
+    const ehTesteProd = !!(produto.teste || produto.simulado || cfg.modo_teste);
+    const dados = () => feitas.map((r) => {
+      const v = versoes.find((x) => x.id === r.id);
+      return { id: r.id, cenas: v.cenas, final: path.join(pasta, `final_${r.id}.mp4`), trabalho: path.join(pasta, '_trabalho', r.id), folha: path.join(pasta, `folha_${r.id}.jpg`), duracao: [12, 15].includes(Number(v.duracao_seg)) ? Number(v.duracao_seg) : null };
+    });
+    try {
+      aoProgresso({ produto: nomePasta, versao: feitas[0].id, etapa: 'render', progresso: 0.95, mensagem: 'revisando os vídeos' });
+      const rev = await revisarProduto({ pasta, roteiro, versoes: dados(), cfg, log, foto: material.melhorFoto,
+        comClaude: cfg.edicao?.revisao?.claude !== false && !ehTesteProd && !!localizarClaude(cfg) });
+      for (const r of feitas) {
+        const corr = rev[r.id]?.correcoes ?? [];
+        if (!corr.length || !(cfg.edicao?.revisao?.refazer ?? 1)) continue;
+        const n = aplicarCorrecoes(pasta, r.id, corr);
+        if (!n) continue;
+        log.info(`[${r.id}] revisão: ${n} correção(ões) no título/emoji — exportando de novo`);
+        roteiro = lerJson(path.join(pasta, 'roteiro.json'));
+        const versao = validarRoteiro(roteiro, cfg).versoes.find((x) => x.id === r.id);
+        r.duracao = await montarVersao({ pasta, produto, roteiro, versao, narracao: vozes[r.id], musica: await escolherMusica({ pasta, roteiro, produto, versao, indice: versoes.findIndex((x) => x.id === r.id), cfg, log }), material, cfg, log, aoMudarEtapa: () => {} });
+        r.revisado = true;
+      }
+    } catch (e) {
+      log.aviso(`Revisão: ${e.message.split(/\r?\n/)[0]}`);
+    }
   }
 
   resultados.sort((a, b) => a.id.localeCompare(b.id, 'pt-BR', { numeric: true }));

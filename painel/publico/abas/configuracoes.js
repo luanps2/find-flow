@@ -101,11 +101,32 @@ export async function render(alvo) {
               <span class="mono">${esc(k)}</span> <small class="fraco">${esc(v.descricao)}</small></li>`).join('')}
         </ul>
       </div>
-      <div class="cartao">
-        <h2>Músicas</h2>
-        <p class="fraco">Pasta <span class="mono">${esc(conf.pasta_musicas)}</span> — cada versão sorteia uma diferente.</p>
-        ${conf.musicas.length ? `<ul class="lista-musicas">${conf.musicas.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>`
-          : '<p class="aviso-texto">Nenhuma música na pasta: os vídeos saem só com a narração.</p>'}
+      <div class="cartao" id="minhas-musicas">
+        <h2>Minhas músicas</h2>
+        <p class="fraco">Usadas quando a música de fundo é "Minhas músicas". Sem uma escolhida, cada versão sorteia uma do estilo do produto.
+          Use só músicas que você pode usar (sem direitos autorais de terceiros).</p>
+        <div class="biblioteca">
+          ${conf.musicas.length ? conf.musicas.map((m) => `
+            <div class="item" data-musica="${esc(m.arquivo)}">
+              <span><strong>${esc(m.nome)}</strong><br><small class="fraco">${esc(m.arquivo)}</small></span>
+              <audio src="/api/musicas/${encodeURIComponent(m.arquivo)}" controls preload="none" aria-label="Ouvir ${esc(m.nome)}"></audio>
+              <select data-estilo aria-label="Estilo de ${esc(m.nome)}">
+                <option value="">Sem estilo</option>
+                ${conf.estilos_musica.map((e) => `<option value="${e.id}" ${m.estilo === e.id ? 'selected' : ''}>${esc(e.nome)}</option>`).join('')}
+              </select>
+              <button type="button" class="btn fantasma pequeno" data-remover-musica aria-label="Remover ${esc(m.nome)}">Remover</button>
+            </div>`).join('') : '<p class="fraco">Nenhuma música ainda.</p>'}
+        </div>
+        <div class="campos duas" style="margin-top:12px">
+          <label class="campo-cfg">Arquivo (mp3, wav, m4a, ogg, flac)
+            <input type="file" id="mus-arquivo" accept=".mp3,.wav,.m4a,.aac,.ogg,.flac,audio/*"></label>
+          <label class="campo-cfg">Nome
+            <input type="text" id="mus-nome" maxlength="80" placeholder="Ex.: Acústico alegre 1"></label>
+          <label class="campo-cfg">Estilo
+            <select id="mus-estilo"><option value="">Sem estilo</option>
+              ${conf.estilos_musica.map((e) => `<option value="${e.id}">${esc(e.nome)}</option>`).join('')}</select></label>
+          <div class="campo-cfg" style="align-self:end"><button type="button" class="btn secundario" id="mus-enviar">Adicionar música</button></div>
+        </div>
       </div>
     </form>
   `;
@@ -134,5 +155,48 @@ export async function render(alvo) {
   $('#form-cfg').addEventListener('submit', (e) => {
     e.preventDefault();
     salvar();
+  });
+  ligarMusicas(alvo);
+}
+
+/** Biblioteca "Minhas músicas": enviar, trocar o estilo e remover (grava na hora). */
+function ligarMusicas(alvo) {
+  $('#mus-enviar', alvo)?.addEventListener('click', async () => {
+    const arq = $('#mus-arquivo', alvo).files?.[0];
+    if (!arq) return avisar('Escolha um arquivo de música', 'aviso');
+    const btn = $('#mus-enviar', alvo);
+    btn.disabled = true;
+    btn.textContent = 'Enviando…';
+    try {
+      const q = new URLSearchParams({ arquivo: arq.name, nome: $('#mus-nome', alvo).value.trim(), estilo: $('#mus-estilo', alvo).value });
+      await api(`musicas?${q}`, { metodo: 'POST', bruto: arq });
+      avisar('Música adicionada', 'ok');
+      render(alvo);
+    } catch (e) {
+      avisar(e.message, 'erro', 7000);
+      btn.disabled = false;
+      btn.textContent = 'Adicionar música';
+    }
+  });
+  $$('#minhas-musicas [data-musica]', alvo).forEach((item) => {
+    const arquivo = item.dataset.musica;
+    $('[data-estilo]', item).addEventListener('change', async (e) => {
+      try {
+        await api(`musicas/${encodeURIComponent(arquivo)}`, { metodo: 'PUT', corpo: { estilo: e.target.value || null } });
+        avisar('Estilo salvo', 'ok');
+      } catch (err) {
+        avisar(err.message, 'erro');
+      }
+    });
+    $('[data-remover-musica]', item).addEventListener('click', async () => {
+      if (!confirm(`Remover "${arquivo}" da biblioteca? O arquivo é apagado.`)) return;
+      try {
+        await api(`musicas/${encodeURIComponent(arquivo)}`, { metodo: 'DELETE' });
+        avisar('Música removida', 'ok');
+        render(alvo);
+      } catch (err) {
+        avisar(err.message, 'erro');
+      }
+    });
   });
 }

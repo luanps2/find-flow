@@ -48,7 +48,8 @@ function paraEdicao(roteiro) {
     // formato storyboard: as 6 imagens do produto (cada cena aponta para uma pelo número)
     storyboard: Array.isArray(roteiro?.storyboard) ? roteiro.storyboard.map((x) => ({ ...x })) : null,
     // campos do produto usados nos prompts das imagens (em inglês)
-    raiz: { produto_en: roteiro?.produto_en ?? '', texto_logo: roteiro?.texto_logo ?? '' },
+    // + todos os outros campos do topo (formato, folha, duração, cena-mestre…): nada se perde ao salvar
+    raiz: { ...base, produto_en: roteiro?.produto_en ?? '', texto_logo: roteiro?.texto_logo ?? '' },
     sujo: false,
     versoes: lista.map((v, i) => ({
       ...v,
@@ -66,7 +67,9 @@ function paraEdicao(roteiro) {
 function paraSalvar() {
   return {
     ...(edicao.storyboard ? {
-      ...Object.fromEntries(Object.entries(edicao.raiz ?? {}).filter(([, v]) => String(v).trim())),
+      ...Object.fromEntries(Object.entries(edicao.raiz ?? {})
+        .filter(([, v]) => v === null || String(v).trim())
+        .map(([k, v]) => [k, ['duracao_seg', 'cena_mestre'].includes(k) && v !== null && v !== '' ? Number(v) : v])),
       storyboard: edicao.storyboard,
     } : {}),
     versoes: edicao.versoes.map((v) => {
@@ -122,7 +125,8 @@ function htmlEditor(produto, vozes) {
           <div class="cena" data-cena="${i}">
             <span class="n">${i + 1}</span>
             ${seletorCena(c, i)}
-            <input class="texto-tela" data-c="texto_tela" value="${esc(c.texto_tela)}" placeholder="Texto na tela (até 4 palavras)" aria-label="Texto na tela ${i + 1}">
+            <input class="emoji-tela" data-c="emoji" value="${esc(c.emoji ?? '')}" placeholder="🤖" maxlength="8" aria-label="Emoji do título ${i + 1}" title="1 emoji ligado ao produto" style="width:56px;text-align:center">
+            <input class="texto-tela" data-c="texto_tela" value="${esc(c.texto_tela)}" placeholder="Título na tela (até 5 palavras, diferente da fala)" aria-label="Texto na tela ${i + 1}">
             <textarea class="narracao" data-c="narracao" rows="2" placeholder="Narração" aria-label="Narração ${i + 1}">${esc(c.narracao)}</textarea>
             <div class="acoes-cena">
               <button class="btn fantasma pequeno" data-acao="subir" title="Subir" ${i === 0 ? 'disabled' : ''}>↑</button>
@@ -152,6 +156,16 @@ function htmlStoryboardEditor() {
       <div class="campos duas">
         <label><span class="rotulo">Produto (em inglês, curto)</span><input data-raiz="produto_en" value="${esc(edicao.raiz?.produto_en ?? '')}" placeholder="black robot vacuum cleaner"></label>
         <label><span class="rotulo">Texto do logo (se houver)</span><input data-raiz="texto_logo" value="${esc(edicao.raiz?.texto_logo ?? '')}"></label>
+        <label><span class="rotulo">Formato do vídeo</span>
+          <select data-raiz="formato">
+            ${[['', '(escolha)'], ['pessoa', 'Pessoa usando'], ['ugc_pov', 'Primeira pessoa (UGC)'], ['produto', 'Só o produto']]
+              .map(([k, t]) => `<option value="${k}" ${(edicao.raiz?.formato ?? '') === k ? 'selected' : ''}>${t}</option>`).join('')}
+          </select></label>
+        <label><span class="rotulo">Duração</span>
+          <select data-raiz="duracao_seg">
+            ${[['', '(escolha)'], ['12', '12 s (produto simples)'], ['15', '15 s (produto complexo)']]
+              .map(([k, t]) => `<option value="${k}" ${String(edicao.raiz?.duracao_seg ?? '') === k ? 'selected' : ''}>${t}</option>`).join('')}
+          </select></label>
       </div>
       ${edicao.storyboard.map((sb, j) => `
         <div class="sb-item">
@@ -159,6 +173,8 @@ function htmlStoryboardEditor() {
           <div class="campos">
             <label><span class="rotulo">Imagem ${j + 1}${sb.papel ? ` (${esc(sb.papel)})` : ''}</span>
               <textarea data-sb="${j}" data-k="prompt_imagem" rows="2">${esc(sb.prompt_imagem ?? '')}</textarea></label>
+            <label><span class="rotulo">Estado do produto nesta cena (inglês)</span>
+              <input data-sb="${j}" data-k="estado_produto" value="${esc(sb.estado_produto ?? '')}" placeholder="out of the dock, cleaning the floor"></label>
             <label><span class="rotulo">Movimento, se virar clipe</span>
               <input data-sb="${j}" data-k="prompt_movimento" value="${esc(sb.prompt_movimento ?? sb.prompt_video ?? '')}"></label>
             <label><span class="rotulo">Legenda da cena (português, aparece na prancha)</span>
@@ -284,10 +300,13 @@ async function abrirProduto(pasta, ctx) {
       const papeis = ['gancho', 'problema', 'detalhe', 'beneficio', 'prova', 'cta'];
       edicao = paraEdicao({
         produto_en: '',
+        formato: '',
+        duracao_seg: '',
+        cena_mestre: 4,
         storyboard: papeis.map((papel, i) => ({ cena: i + 1, papel, prompt_imagem: '', prompt_movimento: '', legenda_cena: '' })),
         versoes: [{
           id: 'v1',
-          cenas: papeis.map((_, i) => (i === 5 ? { imagem: 6, texto_tela: 'Link na descrição', narracao: 'O link está na descrição!' } : { imagem: i + 1, texto_tela: '', narracao: '' })),
+          cenas: papeis.map((_, i) => (i === 5 ? { imagem: 6, texto_tela: 'PEGA O SEU NO CARRINHO', emoji: '', narracao: 'Toca no carrinho aqui embaixo!' } : { imagem: i + 1, texto_tela: '', emoji: '', narracao: '' })),
           post: { emojis: [], hashtags: ['#achadinhos', '#shopee'] },
         }],
       });

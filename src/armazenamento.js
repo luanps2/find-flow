@@ -112,8 +112,11 @@ export async function entregarProduto(pastaProduto, cfg = carregarConfig()) {
       const origem = path.join(pastaProduto, `final_${v}.mp4`);
       const alvo = path.join(destino, `final_${v}.mp4`);
       const bytes = await copiarConferindo(origem, alvo);
-      const post = path.join(pastaProduto, `post_${v}.txt`);
-      if (existsSync(post)) copyFileSync(post, path.join(destino, `post_${v}.txt`));
+      // post, capa e folha de contato da versão vão junto
+      for (const n of [`post_${v}.txt`, `capa_${v}.jpg`, `folha_${v}.jpg`]) {
+        const arq = path.join(pastaProduto, n);
+        if (existsSync(arq)) copyFileSync(arq, path.join(destino, n));
+      }
       finais[v] = { arquivo: alvo, bytes, duracao: Math.round((await duracaoMidia(alvo)) * 100) / 100, copiado_em: new Date().toISOString() };
       unlinkSync(origem); // só depois da cópia conferida
       out.entregues.push(v);

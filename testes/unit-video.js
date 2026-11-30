@@ -38,7 +38,7 @@ test('post do roteiro: 2 emojis do produto, sem genéricos, 3 a 6 hashtags', () 
   assert.ok(ehEmoji('❄️') && ehEmoji('👩‍🍳') && !ehEmoji('ab') && !ehEmoji('🤖🧹'));
 });
 
-test('roteiro de teste: papéis fixos, legenda_cena, post válido, CTA com link na descrição, sem erros', () => {
+test('roteiro de teste: papéis fixos, legenda_cena, post válido, CTA para o carrinho, sem erros', () => {
   const r = roteiroTeste({ nome: 'Mop Spray com Reservatório' }, 2);
   assert.deepEqual(r.storyboard.map((s) => s.papel), PAPEIS);
   assert.ok(r.storyboard.every((s) => s.legenda_cena));
@@ -46,7 +46,8 @@ test('roteiro de teste: papéis fixos, legenda_cena, post válido, CTA com link 
   assert.deepEqual(emojisTeste('Mop Spray'), ['🧹', '🧽']);
   const v = validarRoteiro(r, cfg);
   assert.deepEqual(v.erros, []);
-  assert.ok(!v.avisos.some((a) => /papel|legenda_cena|post|CTA/.test(a)), v.avisos.join(' | '));
+  assert.ok(!v.avisos.some((a) => /papel|legenda_cena|post|carrinho/.test(a)), v.avisos.join(' | '));
+  assert.ok(r.versoes.every((x) => /carrinho/i.test(x.cenas.at(-1).narracao)));
 });
 
 test('roteiro: papel fora de ordem e post inválido são apontados', () => {
@@ -74,7 +75,7 @@ test('prancha: legenda em até 3 linhas; prompt do clipe leva a legenda como con
 import { mkdtempSync, mkdirSync, writeFileSync as gravar, existsSync, readFileSync, statSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { julgarProduto, lerRespostaJuiz, cenasParaJulgar, jaJulgado } from '../src/juiz.js';
+import { julgarProduto, lerRespostaJuiz, cenasParaJulgar, jaJulgado, esquecerJuiz } from '../src/juiz.js';
 import { desenharCenaTeste, desenharFotoTeste } from '../src/imagens.js';
 
 test('juiz: lê a resposta, aplica a escolha (vira cenaN.png) e grava o motivo', async () => {
@@ -105,8 +106,12 @@ test('juiz: lê a resposta, aplica a escolha (vira cenaN.png) e grava o motivo',
     assert.equal(j.cenas[1].motivo, 'cores iguais à foto');
     assert.ok(jaJulgado(pasta));
     assert.ok(existsSync(path.join(pasta, 'storyboard', 'prancha.jpg')));
-    // juiz falhou → fica a variação 1, com o erro registrado
-    const r2 = await julgarProduto({ pasta, cfg, perguntar: async () => { throw new Error('sem cota'); } });
+    // cenas já resolvidas não são julgadas de novo (ex.: a cena-mestre, julgada antes das outras)
+    const r1 = await julgarProduto({ pasta, cfg, perguntar: async () => { throw new Error('não deveria perguntar'); } });
+    assert.deepEqual(r1, { julgadas: 0, trocadas: 0, erro: null });
+    // imagem refeita → a escolha é esquecida; juiz falhou → fica a variação 1, com o erro registrado
+    esquecerJuiz(pasta, 2);
+    const r2 = await julgarProduto({ pasta, cfg, somente: [2], perguntar: async () => { throw new Error('sem cota'); } });
     assert.equal(r2.erro, 'sem cota');
     assert.equal(r2.trocadas, 0);
   } finally {
@@ -117,4 +122,146 @@ test('juiz: lê a resposta, aplica a escolha (vira cenaN.png) e grava o motivo',
 test('post: a marca mantém a grafia do logo', () => {
   const l = linhaTitulo({ nome: 'ROBÔ ASPIRADOR IDALI LIFE COM BASE', emojis: ['🤖', '🧹'], hashtags: ['#a', '#b', '#c'], marca: 'idali Life' });
   assert.equal(l, '🤖 Robô Aspirador idali Life com Base 🧹 #a #b #c #publi');
+});
+
+// ---------------- Etapa R (realismo e edição): roteiro, linha do tempo, legendas, botão ----------------
+import { sobreposicaoTituloFala, palavrasNarracao } from '../src/roteiro.js';
+import { planejarVersao, alinharPalavras } from '../src/edicao/tempo.js';
+import { blocosLegenda, gerarAssFala } from '../src/edicao/legendas.js';
+import { transicoesDosBlocos, janelasDoBotao } from '../src/edicao/montar.js';
+import { textoBotao } from '../src/edicao/graficos.js';
+import { escolherVoz, temposProporcionais } from '../src/voz.js';
+import { listarFolhas } from '../src/modelos.js';
+import { musicaDoProduto, nomeSeguro } from '../src/musica.js';
+
+test('roteiro (Etapa R): 1ª pessoa, link na descrição, título = fala, ordem e duração são erros', () => {
+  const r = roteiroTeste({ nome: 'Mop Spray' }, 2);
+  r.versoes[0].cenas[1].narracao = 'Eu comprei e amei demais.';
+  r.versoes[0].cenas[5].narracao = 'O link está na descrição!';
+  r.versoes[0].cenas[2].texto_tela = 'Acabamento caprichado';
+  r.versoes[1].cenas = [r.versoes[1].cenas[0], r.versoes[1].cenas[2], r.versoes[1].cenas[1], ...r.versoes[1].cenas.slice(3)];
+  r.duracao_seg = 20;
+  const v = validarRoteiro(r, cfg);
+  assert.ok(v.erros.some((e) => /1ª pessoa/.test(e)), 'primeira pessoa');
+  assert.ok(v.erros.some((e) => /redireciona para fora/.test(e)), 'link na descrição');
+  assert.ok(v.erros.some((e) => /título repete a fala/.test(e)), 'título = fala');
+  assert.ok(v.erros.some((e) => /v2: o problema/.test(e)), 'problema antes da solução');
+  assert.ok(v.erros.some((e) => /duracao_seg/.test(e)), 'duração 12/15');
+  assert.ok(sobreposicaoTituloFala('PEGA O SEU NO CARRINHO', 'Toca no carrinho aqui embaixo!') < 0.75);
+});
+
+test('roteiro (Etapa R): formato, folha, estúdio e emoji do título', () => {
+  const r = roteiroTeste({ nome: 'Mop Spray' }, 1);
+  r.formato = 'pessoa';
+  r.folha = 'nao-existe';
+  r.storyboard[5].prompt_imagem = 'the product on a seamless white background';
+  r.versoes[0].cenas[0].emoji = '🔥';
+  const v = validarRoteiro(r, cfg, { folhas: ['mulher-casa'] });
+  assert.ok(v.erros.some((e) => /folha "nao-existe" não existe/.test(e)));
+  assert.ok(v.erros.some((e) => /fundo de estúdio/.test(e)));
+  assert.ok(v.erros.some((e) => /emoji genérico/.test(e)));
+  delete r.formato;
+  assert.ok(validarRoteiro(r, cfg, { folhas: [] }).erros.some((e) => /"formato"/.test(e)));
+  assert.equal(palavrasNarracao(roteiroTeste({ nome: 'x' }, 1).versoes[0]), 37);
+});
+
+test('linha do tempo: soma exata de quadros, fala acelerada quando não cabe, cenas no início da fala', () => {
+  const cenasTexto = ['Olha isso.', 'Cansa, né?', 'Detalhe bom.', 'Fica fácil.', 'Muita gente usa.', 'Toca no carrinho!'];
+  const palavras = temposProporcionais(cenasTexto.join(' '), 0.2, 16.2); // 16 s de fala para 15 s de vídeo
+  const p = planejarVersao({ cenasTexto, palavras, duracaoAudio: 16.5, alvo: 15, fps: 30 });
+  assert.equal(p.quadrosTotal, 450);
+  assert.equal(p.cenas.reduce((s, c) => s + c.quadros, 0), 450);
+  assert.ok(p.atempo > 1 && p.atempo <= 1.15, `atempo ${p.atempo}`);
+  assert.equal(p.cenas[0].inicio, 0);
+  for (const w of p.palavras) assert.ok(w.ini >= p.cenas[w.cena].inicio - 1e-6 && w.ini < p.cenas[w.cena].inicio + p.cenas[w.cena].duracao, `${w.texto} fora da cena`);
+  // fala curta: sem acelerar, a sobra vira pausas curtas + o CTA segurando
+  const curta = planejarVersao({ cenasTexto, palavras: temposProporcionais(cenasTexto.join(' '), 0.1, 9), duracaoAudio: 9.2, alvo: 12, fps: 30 });
+  assert.equal(curta.atempo, 1);
+  assert.equal(curta.quadrosTotal, 360);
+  assert.ok(curta.cenas.every((c) => c.duracao >= 1));
+});
+
+test('alinhamento: a legenda usa a grafia do roteiro com os tempos do Whisper', () => {
+  const w = [{ ini: 0, fim: 0.3, texto: 'Ele' }, { ini: 0.3, fim: 0.8, texto: 'seguia' }, { ini: 0.8, fim: 1.2, texto: 'pelo' }, { ini: 1.2, fim: 1.6, texto: 'laser.' }];
+  const al = alinharPalavras(['Ele se guia pelo laser.'], w);
+  assert.deepEqual(al.map((x) => x.texto), ['Ele', 'se', 'guia', 'pelo', 'laser.']);
+  assert.ok(al[1].ini >= 0.3 && al[2].ini < 0.8 && al[4].ini >= 1.2);
+});
+
+test('legendas: 1–3 palavras, ≤ 16 caracteres, sem terminar em preposição; sobem com o botão', () => {
+  const ps = temposProporcionais('Toca no carrinho aqui embaixo e garante o seu agora mesmo!', 0, 4).map((x) => ({ ...x, cena: 0 }));
+  const b = blocosLegenda(ps);
+  for (const x of b) {
+    const t = x.palavras.map((w) => w.up).join(' ');
+    assert.ok(x.palavras.length <= 3 && t.length <= 16, t);
+    assert.ok(!['NO', 'O', 'E', 'DE'].includes(x.palavras.at(-1).up) || x.palavras.at(-1).pont, t);
+  }
+  const ass = gerarAssFala(ps, { janelasBotao: [[2, 4]] });
+  assert.match(ass, /Style: Fala,Fredoka/);
+  assert.match(ass, /,FalaAlta,/);
+});
+
+test('edição: transição só entre blocos; botão no meio e no fim; texto do botão pelo desconto real', () => {
+  assert.deepEqual(transicoesDosBlocos(6, cfg), { 5: 'fadewhite' }); // abertura: corte seco + whoosh
+  const plano = { total: 15, cenas: [0, 2, 4.4, 7, 9.7, 12.9].map((inicio) => ({ inicio })) };
+  const j = janelasDoBotao(plano, 3);
+  assert.equal(j.length, 2);
+  assert.ok(j[0].ini >= 7 && j[0].fim - j[0].ini <= 1.8 + 1e-9 && !j[0].pulso);
+  assert.ok(j[1].pulso && j[1].fim === 15 && j[1].ini === 12.9);
+  assert.deepEqual(textoBotao({ desconto_pct: 20 }), { l1: 'COMPRE AQUI COM', l2: 'DESCONTO EXCLUSIVO' });
+  assert.deepEqual(textoBotao({}), { l1: 'COMPRE AQUI', l2: 'AQUI EMBAIXO' });
+});
+
+test('voz: edge-tts — sem pessoa Francisca; com folha a voz_edge dela (a mesma nas versões); música desligada por padrão', () => {
+  const semPessoa = { formato: 'produto', folha: 'mulher-morena' };
+  assert.equal(escolherVoz(semPessoa, 0, cfg).voz, 'pt-BR-FranciscaNeural');
+  assert.equal(escolherVoz(semPessoa, 1, cfg).voz, 'pt-BR-FranciscaNeural');
+  const comPessoa = { formato: 'pessoa', folha: 'mulher-morena' };
+  if (listarFolhas(cfg).some((f) => f.nome === 'mulher-morena')) {
+    assert.equal(escolherVoz(comPessoa, 0, cfg).voz, 'pt-BR-ThalitaMultilingualNeural');
+    assert.equal(escolherVoz(comPessoa, 1, cfg).voz, 'pt-BR-ThalitaMultilingualNeural');
+    assert.equal(escolherVoz({ formato: 'ugc_pov', folha: 'homem-casual' }, 0, cfg).voz, 'pt-BR-AntonioNeural');
+  }
+  assert.equal(escolherVoz({ formato: 'pessoa', folha: 'nao-existe' }, 0, cfg).rotulo, 'Microsoft · Francisca');
+  assert.equal(musicaDoProduto({}, cfg).modo, 'nenhuma');
+  assert.equal(musicaDoProduto({ musica: { modo: 'gerar' } }, cfg).modo, 'gerar');
+  assert.equal(nomeSeguro('Minha Música Ótima!!.MP3'), 'Minha-Musica-Otima.mp3');
+});
+
+// ---------------- Parte A2: placa de ambiente ----------------
+import { promptAmbiente, montarPrompt as promptCena } from '../src/storyboard.js';
+import { julgarAmbiente } from '../src/juiz.js';
+
+test('placa de ambiente: cômodo vazio (sem pessoa nem produto) e as cenas a usam só como lugar', async () => {
+  const r = { produto_en: 'robot vacuum', ambiente_en: 'living room with beige sofa', cena_mestre: 1, storyboard: [{ prompt_imagem: 'x' }] };
+  const p = promptAmbiente(r);
+  assert.match(p, /living room with beige sofa/);
+  assert.match(p, /NO people, NO hands/);
+  assert.match(p, /NO robot vacuum/);
+  const c = promptCena({ prompt_imagem: 'robot leaving the dock' }, { ...r, formato: 'produto' }, { produto: 1, ambiente: 2 });
+  assert.match(c, /Image 2 shows the empty room/);
+  assert.match(c, /its own camera angle/);
+  const j = await julgarAmbiente({ arquivo: 'C:/x/ambiente.png', roteiro: r, cfg, perguntar: async () => 'ok {"vazia":false,"motivo":"aparece uma mão"}' });
+  assert.deepEqual(j, { vazia: false, motivo: 'aparece uma mão' });
+});
+
+// ---------------- Parte A3: título fora do rosto ----------------
+import { escolherFaixaTitulo, alturaTitulo } from '../src/edicao/montar.js';
+
+test('título fora do rosto: rosto no topo → faixa do meio; com o botão → meio-alto; sem rosto → topo', () => {
+  const rostoTopo = [[300, 0, 700, 520]];
+  assert.equal(escolherFaixaTitulo({ rostos: [], texto: 'Limpa sozinho', tamanho: 84 }).faixa, 'topo');
+  assert.equal(escolherFaixaTitulo({ rostos: rostoTopo, texto: 'Combina com cintura alta', tamanho: 70 }).faixa, 'meio');
+  const cta = escolherFaixaTitulo({ rostos: rostoTopo, texto: 'Pega o seu no carrinho', tamanho: 64, comBotao: true });
+  assert.equal(cta.faixa, 'meio-alto');
+  assert.equal(cta.sobreposicao, 0);
+  assert.equal(alturaTitulo('Pega o seu no carrinho', 64), Math.round(2 * 64 * 1.18));
+});
+
+test('título de lado: pessoa vestindo o produto não usa as faixas do meio (cobririam a roupa)', () => {
+  const rostoEsq = [[100, 0, 420, 520]];
+  const r = escolherFaixaTitulo({ rostos: rostoEsq, texto: 'Look pronto em segundos', tamanho: 70, vestivel: true });
+  assert.equal(r.faixa, 'topo-direita');
+  assert.equal(r.cx, 800);
+  assert.ok(!['meio', 'meio-alto'].includes(escolherFaixaTitulo({ rostos: [[0, 0, 1080, 900]], texto: 'x', tamanho: 70, vestivel: true }).faixa));
 });

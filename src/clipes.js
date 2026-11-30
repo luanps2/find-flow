@@ -13,6 +13,7 @@ import { ffmpeg } from './exec.js';
 import { estadoComfy, enviarImagem, executarWorkflow, baixarSaida, apagarDoComfy, SUBPASTA_UPLOAD } from './provedores/comfy/cliente.js';
 import { workflowVideo } from './provedores/comfy/workflows.js';
 import { registrarTempo } from './tempos.js';
+import { lerJson } from './dados.js';
 
 /** Quais cenas viram clipe: "todas" | "gancho". */
 export const cenasAnimadas = (cfg) => (cfg.comfy.video.cenas_animadas === 'gancho' ? 'gancho' : 'todas');
@@ -30,7 +31,9 @@ export function clipesNecessarios(roteiro, quais) {
 /** Clipes que ainda faltam. cfg pode ser o config ou direto "todas"/"gancho". */
 export function clipesFaltando(pasta, cfg, roteiro = lerRoteiro(pasta)) {
   const quais = typeof cfg === 'string' ? cfg : cenasAnimadas(cfg);
-  return clipesNecessarios(roteiro, quais).filter((n) => !acharClipeCena(pasta, n));
+  // cena reprovada pelo juiz de vídeo nas 2 rodadas: usa a imagem (Ken Burns), não gera de novo
+  const usarImagem = new Set(Object.entries(lerJson(path.join(pasta, 'clipes', 'juiz_video.json'))?.cenas ?? {}).filter(([, c]) => c.final === 'imagem').map(([n]) => Number(n)));
+  return clipesNecessarios(roteiro, quais).filter((n) => !acharClipeCena(pasta, n) && !usarImagem.has(n));
 }
 
 /** Prompt do clipe (inglês): o movimento da cena + o contexto visual + regras fixas. */
@@ -44,7 +47,9 @@ export function montarPromptMovimento(item, roteiro = {}) {
     cena ? `Scene: ${cena.replace(/\.?$/, '.')}` : null,
     // sem aspas: com a frase entre aspas o LTX tentou ESCREVER a legenda na tela (teste real de 2026-11-29)
     contexto ? `About this shot (for understanding only, never shown as text): ${contexto.replace(/["“”]/g, '').replace(/\.?$/, '.')}` : null,
+    item.estado_produto ? `The product in this shot: ${String(item.estado_produto).trim().replace(/\.?$/, '.')}` : null,
     `Realistic smartphone footage of the ${produto}; it keeps exactly the same shape, colors and logo the whole time.`,
+    'Realistic physics: nothing appears, disappears, duplicates or passes through surfaces; hands keep plausible contact; coherent shadows.',
     'Natural, smooth, continuous motion. No cuts, no text, no captions, nobody talking to the camera.',
   ].filter(Boolean).join(' ');
 }

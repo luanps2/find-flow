@@ -34,6 +34,15 @@ function definir(wf, alvo, valor) {
   }
 }
 
+/** Acrescenta termos ao prompt negativo do workflow (mapa.json → negativo: { no, campo, acrescentar }). */
+function acrescentarNegativo(wf, neg) {
+  if (!neg?.no || !wf[neg.no]) return;
+  const campo = neg.campo ?? 'text';
+  const atual = String(wf[neg.no].inputs?.[campo] ?? '');
+  const extra = neg.acrescentar ?? '';
+  if (extra && !atual.includes(extra)) wf[neg.no].inputs[campo] = atual ? `${atual}, ${extra}` : extra;
+}
+
 function base(def) {
   const wf = carregarWorkflow(def);
   for (const id of def.remover_nos ?? []) delete wf[id];
@@ -67,6 +76,7 @@ export function workflowImagem({ fotos, prompt, largura, altura, seed = novaSeed
     }
   });
   definir(wf, def.prompt, prompt);
+  acrescentarNegativo(wf, def.negativo);
   definir(wf, def.refine, refine ?? def.refine?.padrao ?? false);
   if (def.tamanho_personalizado) definir(wf, def.tamanho_personalizado, def.tamanho_personalizado.valor ?? true);
   definir(wf, def.largura, largura);
@@ -88,12 +98,22 @@ export function workflowVideo({ imagem, prompt, largura, altura, duracao, fps, s
   definir(wf, def.fps, fps);
   if (def.melhorar_prompt) definir(wf, def.melhorar_prompt, def.melhorar_prompt.padrao ?? false);
   // prompt negativo: acrescenta "sem texto" ao que o workflow já tem (o LTX às vezes escreve legendas na tela)
-  if (def.negativo?.no && wf[def.negativo.no]) {
-    const campo = def.negativo.campo ?? 'text';
-    const atual = String(wf[def.negativo.no].inputs?.[campo] ?? '');
-    const extra = def.negativo.acrescentar ?? '';
-    if (extra && !atual.includes(extra)) wf[def.negativo.no].inputs[campo] = atual ? `${atual}, ${extra}` : extra;
-  }
+  acrescentarNegativo(wf, def.negativo);
+  definir(wf, def.seed, seed);
+  return { workflow: wf, seed, no_saida: def.saida?.no };
+}
+
+/** Workflow de MÚSICA (ACE-Step 1.5): trilha instrumental no estilo pedido, na duração do vídeo. */
+export function workflowMusica({ tags, bpm, tom = 'C major', duracao, seed = novaSeed() }) {
+  const mapa = carregarMapa();
+  const def = mapa.musica;
+  if (!def) throw new Error('mapa.json sem o workflow de música');
+  const wf = base(def);
+  definir(wf, def.tags, tags);
+  definir(wf, def.letra, def.letra?.valor ?? '[Instrumental]');
+  definir(wf, def.bpm, bpm);
+  definir(wf, def.tom, tom);
+  definir(wf, def.duracao_seg, Math.round(duracao * 10) / 10);
   definir(wf, def.seed, seed);
   return { workflow: wf, seed, no_saida: def.saida?.no };
 }
