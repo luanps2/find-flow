@@ -4,12 +4,13 @@
 //
 //   node src/calibracao.js [--quantidade 20] [--lojas 60] [--minutos 180] [--sem-claude] [--reler] [--atualizar-lojas]
 //   --reler = relê só as lojas que já têm base (detecta NOVOS sem esperar o rodízio)
+//   --dos-dados = sem a API: reaplica as regras sobre a última leitura guardada (dados/leitura.json) e refaz o ranking
 //   → grava docs/calibracao-fase2.md
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { carregarConfig, RAIZ } from './config.js';
-import { coletarOportunidades } from './oportunidades.js';
+import { coletarOportunidades, coletarDaLeitura } from './oportunidades.js';
 import { ranquear, CRITERIO_POTENCIAL } from './pontuacao.js';
 import { resumoCatalogos, textoNovo, origemNovo } from './catalogo.js';
 import { nomeCategoria } from './feeds.js';
@@ -91,7 +92,11 @@ async function main() {
   if (valor('--lojas')) cfg.mineracao.catalogo.por_rodada = parseInt(valor('--lojas'), 10);
   if (valor('--minutos')) cfg.mineracao.catalogo.minutos = parseFloat(valor('--minutos'));
   const quantidade = parseInt(valor('--quantidade') ?? '20', 10);
-  const coleta = await coletarOportunidades({ cfg, forcarLojas: args.includes('--atualizar-lojas'), soComBase: args.includes('--reler'), aoLinha: (t) => log.info(t) });
+  const coleta = args.includes('--dos-dados')
+    ? coletarDaLeitura({ cfg })
+    : await coletarOportunidades({ cfg, forcarLojas: args.includes('--atualizar-lojas'), soComBase: args.includes('--reler'), aoLinha: (t) => log.info(t) });
+  if (!coleta) throw new Error('Não há leitura guardada (dados/leitura.json): rode uma leitura antes (sem --dos-dados).');
+  if (coleta.leitura_de) log.info(`Usando a leitura guardada de ${coleta.leitura_de} (sem a API)`);
   const { ranking, finalistas, aviso, abaixoPotencial } = await ranquear(coleta.aprovados, cfg, { usarClaude: !args.includes('--sem-claude'), aoLinha: (t) => log.info(t) });
   const arq = path.join(RAIZ, 'docs', 'calibracao-fase2.md');
   writeFileSync(arq, tabelaCalibracao({ ranking, finalistas, coleta, cfg, aviso, quantidade, abaixoPotencial }), 'utf8');

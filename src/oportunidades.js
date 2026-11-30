@@ -132,6 +132,15 @@ export async function coletarOportunidades({ cfg, dia = dataLocal(), forcarLojas
     jaDivulgados: itensRecentes(dia, 3650), // "nunca repetir": todo o histórico guardado
     ignorar: ignorados(),
   });
+  // guarda a leitura inteira (já com a posição na loja e o NOVO): as regras e a calibração podem ser refeitas
+  // depois sem ler a API de novo (node src/calibracao.js --dos-dados)
+  const meta = {
+    lista: { atualizado_em: lista.atualizado_em, total: lista.lojas.length },
+    rodada: { lojas: rodada.lojas, minutos: rodada.minutos, novos: rodada.novos.length },
+    feed: feed && { linhas: feed.linhas, novos: feed.novos.length, candidatos: feed.candidatos, categorias_novas: feed.categorias, feeds: feed.feeds },
+    falhas: rodada.falhas.length,
+  };
+  gravarDados(ARQ_LEITURA, { dia, gerado_em: new Date().toISOString(), meta, produtos: marcados.map(compactar) });
   return {
     lista: { atualizado_em: lista.atualizado_em, total: lista.lojas.length, do_cache: lista.do_cache },
     rodada: { lojas: rodada.lojas, minutos: rodada.minutos, novos: rodada.novos.length },
@@ -142,6 +151,30 @@ export async function coletarOportunidades({ cfg, dia = dataLocal(), forcarLojas
 }
 
 export const ARQ_FINALISTAS = 'finalistas.json';
+export const ARQ_LEITURA = 'leitura.json';
+
+/** Campos de um produto lido que a filtragem, a pontuação e a calibração usam (o arquivo fica menor). */
+function compactar(o) {
+  const { item_id, nome, preco, preco_max, comissao_pct, comissao_rs, comissao_vendedor_pct, vendas, nota, imagem, link_produto, link_oferta,
+    categoria, categorias, loja, loja_id, loja_tipo, novo_dias, novo_em, novo_origem, posicao_loja, total_loja, topo_pct, topo } = o;
+  return { item_id, nome, preco, preco_max, comissao_pct, comissao_rs, comissao_vendedor_pct, vendas, nota, imagem, link_produto, link_oferta,
+    categoria, categorias, loja, loja_id, loja_tipo, novo_dias, novo_em, novo_origem, posicao_loja, total_loja, topo_pct, topo,
+    loja_info: o.loja_info ? { loja_id: o.loja_info.loja_id, nome: o.loja_info.nome, nota: o.loja_info.nota } : null };
+}
+
+/**
+ * Refaz os filtros a partir da ÚLTIMA leitura guardada (dados/leitura.json), sem a API. Retorna o mesmo formato de
+ * coletarOportunidades (lista, rodada, feed, lidos, aprovados, motivos, exemplos, falhas) ou null se não há leitura.
+ */
+export function coletarDaLeitura({ cfg, dia = dataLocal() }) {
+  const l = lerDados(ARQ_LEITURA, null);
+  if (!l?.produtos?.length) return null;
+  const { aprovados, motivos, exemplos } = filtrarOportunidades(l.produtos, cfg, { jaDivulgados: itensRecentes(dia, 3650), ignorar: ignorados() });
+  return {
+    lista: { ...l.meta.lista, do_cache: true }, rodada: l.meta.rodada, feed: l.meta.feed, leitura_de: l.gerado_em,
+    lidos: l.produtos.length, aprovados, motivos, exemplos, falhas: Array(l.meta.falhas ?? 0).fill('página pulada'),
+  };
+}
 
 /**
  * Mineração completa da noite: feed DELTA + releitura em rodízio (até `prazo`) → filtros → pontuação
