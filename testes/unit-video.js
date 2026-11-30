@@ -202,7 +202,7 @@ test('legendas: 1–3 palavras, ≤ 16 caracteres, sem terminar em preposição;
 });
 
 test('edição: transição só entre blocos; botão no meio e no fim; texto do botão pelo desconto real', () => {
-  assert.deepEqual(transicoesDosBlocos(6, cfg), { 1: 'smoothleft', 5: 'fadewhite' });
+  assert.deepEqual(transicoesDosBlocos(6, cfg), { 5: 'fadewhite' }); // abertura: corte seco + whoosh
   const plano = { total: 15, cenas: [0, 2, 4.4, 7, 9.7, 12.9].map((inicio) => ({ inicio })) };
   const j = janelasDoBotao(plano, 3);
   assert.equal(j.length, 2);
@@ -243,4 +243,17 @@ test('placa de ambiente: cômodo vazio (sem pessoa nem produto) e as cenas a usa
   assert.match(c, /its own camera angle/);
   const j = await julgarAmbiente({ arquivo: 'C:/x/ambiente.png', roteiro: r, cfg, perguntar: async () => 'ok {"vazia":false,"motivo":"aparece uma mão"}' });
   assert.deepEqual(j, { vazia: false, motivo: 'aparece uma mão' });
+});
+
+// ---------------- Parte A3: título fora do rosto ----------------
+import { escolherFaixaTitulo, alturaTitulo } from '../src/edicao/montar.js';
+
+test('título fora do rosto: rosto no topo → faixa do meio; com o botão → meio-alto; sem rosto → topo', () => {
+  const rostoTopo = [[300, 0, 700, 520]];
+  assert.equal(escolherFaixaTitulo({ rostos: [], texto: 'Limpa sozinho', tamanho: 84 }).faixa, 'topo');
+  assert.equal(escolherFaixaTitulo({ rostos: rostoTopo, texto: 'Combina com cintura alta', tamanho: 70 }).faixa, 'meio');
+  const cta = escolherFaixaTitulo({ rostos: rostoTopo, texto: 'Pega o seu no carrinho', tamanho: 64, comBotao: true });
+  assert.equal(cta.faixa, 'meio-alto');
+  assert.equal(cta.sobreposicao, 0);
+  assert.equal(alturaTitulo('Pega o seu no carrinho', 64), Math.round(2 * 64 * 1.18));
 });

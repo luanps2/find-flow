@@ -19,7 +19,7 @@ const PADRAO = {
   transicao: { tipo: 'corte', duracao_seg: 0, efeito_xfade: 'smoothleft', zoom_punch_intensidade: 0.12 },
   // edição no padrão da skill findflow-edicao (títulos com emoji, legendas Fredoka, botão de compra, efeitos, master)
   edicao: {
-    transicoes: { ativo: true, entrada: 'smoothleft', cta: 'fadewhite', duracao_seg: 0.2 }, // só entre blocos; nunca dissolve
+    transicoes: { ativo: true, entrada: null, cta: 'fadewhite', duracao_seg: 0.2 }, // entrada: corte seco + whoosh; antes do CTA: fadewhite; nunca dissolve
     efeitos: true, // whoosh no gancho, pop no benefício, caixa no CTA
     exportacao: { preset: 'slow', crf: 18, maxrate: '14M', bufsize: '28M', audio_bitrate: '256k' },
     revisao: { ativo: true, claude: true, refazer: 1 }, // folha de contato revisada pelo Claude (1 chamada por produto)

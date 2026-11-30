@@ -28,8 +28,8 @@ invisível e produto visível; venda honesta; qualidade técnica inegociável (a
 - Nada parado por mais de 3 s sem mudança; plano parado > 1,5 s ganha push-in lento (3–6 %).
 
 ## 3. Cortes e motion (seções 6, 8, 9)
-- **80 % cortes secos.** Transição só entre blocos (gancho→problema e prova→CTA), 0,15–0,25 s:
-  `smoothleft`, `zoomin` ou `fadewhite`. **Proibido `fade`/`dissolve`** (dupla exposição, "fantasma").
+- **Cortes secos.** Abertura (gancho→problema): **corte seco + whoosh** no corte. Só antes do CTA uma transição
+  `fadewhite` de 0,2 s. **Proibido `fade`/`dissolve`/`smoothleft`** (dupla exposição ou duas cenas na tela, "fantasma").
 - Zoom punch no gancho (108–120 %, ease-out em ~0,6 s). No máximo 1 zoom animado a cada 2–3 s.
 
 ## 4. Cor (seção 10)
@@ -46,7 +46,9 @@ Look suave por nicho, igual em todas as cenas (nunca cor diferente por plano):
   contorno branco.
 - **1 emoji colorido no início da 1ª linha**, sempre ligado ao produto (vem do roteiro, campo `emoji`).
 - Tamanhos: gancho 84; demais 70; CTA 64. Até 3 linhas, ~16 caracteres por linha, entrelinha 1,18×.
-- Posição: topo seguro, y 220–620. Se a revisão apontar título sobre o produto, a faixa alternativa é y 950–1130.
+- Posição: **nunca sobre um rosto.** A montagem detecta rostos (OpenCV YuNet) em 3 quadros de cada cena e escolhe a
+  faixa livre: topo (y 260) → meio (y 950; com o botão na tela, meio-alto y 700) → topo reduzido (y 210, 80 %).
+  A revisão automática acusa "título sobre o rosto".
 - Animação: cada linha é um PNG; entra com **pop em cascata** (0,15 s entre linhas; escala 60 % → 108 % → 100 %
   em 0,28 s + fade 0,12 s); sai por corte seco na troca de cena.
 - Cores do nicho: papelaria/infantil `#F06EA9`, beleza `#B57EDC`, moda `#FF6B9A`, casa `#2BB673`, organização

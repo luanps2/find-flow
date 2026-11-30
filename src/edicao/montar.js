@@ -10,6 +10,7 @@ import { renderizarCena } from '../cenas.js';
 import { gerarAssFala } from './legendas.js';
 import { gerarGraficos, garantirRecursos, efeito, textoBotao, PASTA_FONTES } from './graficos.js';
 import { dadosNicho, LOOK_IA } from './nichos.js';
+import { RAIZ } from '../config.js';
 
 const R = (x) => (Math.round(x * 1000) / 1000).toFixed(3);
 
@@ -17,7 +18,10 @@ const R = (x) => (Math.round(x * 1000) / 1000).toFixed(3);
 export function transicoesDosBlocos(n, cfg) {
   const t = cfg.edicao?.transicoes ?? {};
   if (t.ativo === false || n < 3) return {};
-  return { 1: t.entrada ?? 'smoothleft', [n - 1]: t.cta ?? 'fadewhite' };
+  // abertura (gancho → problema): corte seco + whoosh (Parte A4; o smoothleft foi apontado como cenas sobrepostas)
+  const out = { [n - 1]: t.cta ?? 'fadewhite' };
+  if (t.entrada) out[1] = t.entrada;
+  return out;
 }
 
 /** Janelas do botão de compra: meio (~1,8 s a partir da cena de benefício, se o vídeo tiver 8 s+) e final (últimos 2,5 s). */
@@ -63,9 +67,20 @@ export async function montarEditado(o) {
   // ---------- 2) gráficos: títulos (1 PNG por linha) + botão ----------
   const iBenef = cenas.findIndex((c) => c.papel === 'beneficio');
   const janelas = janelasDoBotao(plano, iBenef);
+  // título fora do rosto (Parte A3): rostos de cada cena (YuNet) → faixa livre (topo, meio ou topo reduzido)
+  const rostos = await detectarRostos({ cenas, plano, trabalho, cfg, log });
+  const posicoes = cenas.map((c, i) => {
+    const tam = i === 0 ? 84 : i === n - 1 ? 64 : 70;
+    if (c.titulo_y != null) return { y: c.titulo_y, tamanho: tam, rostos: rostos[i] ?? [], manual: true };
+    const ini = plano.cenas[i].inicio;
+    const fim = ini + plano.cenas[i].duracao;
+    const comBotao = janelas.some((j) => j.ini < fim && j.fim > ini);
+    return { ...escolherFaixaTitulo({ rostos: rostos[i] ?? [], texto: c.texto_tela, tamanho: tam, comBotao }), rostos: rostos[i] ?? [] };
+  });
+  writeFileSync(path.join(trabalho, 'titulos.json'), JSON.stringify(posicoes.map((p, i) => ({ cena: i + 1, ...p })), null, 1), 'utf8');
   const itens = cenas.map((c, i) => (String(c.texto_tela ?? '').trim()
     ? { tipo: 'titulo', prefixo: path.join(trabalho, `titulo_${i + 1}`), texto: c.texto_tela, emoji: c.emoji || null,
-      tamanho: i === 0 ? 84 : i === n - 1 ? 64 : 70, destaque: nicho.cor, y: c.titulo_y ?? 260 } // CTA também no topo: no meio ele cobria o produto e a legenda (teste real)
+      tamanho: posicoes[i].tamanho, destaque: nicho.cor, y: posicoes[i].y }
     : null));
   const pedidos = itens.filter(Boolean);
   const { l1, l2 } = textoBotao(o.produto);
@@ -172,8 +187,8 @@ async function mixar({ trabalho, plano, voz, musica, cenas, cfg, trans, total })
   if (cfg.edicao?.efeitos !== false) {
     const iB = cenas.findIndex((c) => c.papel === 'beneficio');
     const marcas = [];
-    if (trans[1]) marcas.push({ nome: 'whoosh', t: plano.cenas[1].inicio - 0.12, vol: 0.7 });
-    else marcas.push({ nome: 'whoosh', t: 0, vol: 0.6 });
+    // whoosh no corte gancho → problema (pico no corte: começa 0,12 s antes)
+    marcas.push({ nome: 'whoosh', t: Math.max(0, plano.cenas[1].inicio - 0.12), vol: 0.7 });
     if (iB > 0) marcas.push({ nome: 'pop', t: plano.cenas[iB].inicio + 0.05, vol: 0.6 });
     marcas.push({ nome: 'caixa', t: plano.cenas.at(-1).inicio + 0.1, vol: 0.7 });
     let ultimo = -10;
@@ -237,4 +252,53 @@ export async function folhaDeContato(video, saida, { total }) {
   await ffmpeg(['-i', video, '-vf',
     `fps=4,drawbox=x=35:y=1400:w=745:h=520:c=red@0.35:t=fill,scale=216:384,drawtext=fontfile='C\\:/Windows/Fonts/arialbd.ttf':text='%{pts\\:hms}':x=4:y=4:fontsize=14:fontcolor=yellow:box=1:boxcolor=black@0.6,tile=${colunas}x${linhas}:padding=4:color=white`,
     '-frames:v', '1', '-q:v', '3', saida]);
+}
+
+// ------------------------------------------------------------------ título fora do rosto (Parte A3)
+/** Faixas do título (topo seguro, meio acima do botão, topo reduzido) — skill findflow-edicao 5. */
+export const FAIXAS_TITULO = [
+  { nome: 'topo', y: 260, escala: 1 },
+  { nome: 'meio', y: 950, escala: 1 },
+  { nome: 'meio-alto', y: 700, escala: 0.9 }, // com o botão de compra na tela (a legenda sobe para y ≈ 1080)
+  { nome: 'topo-reduzido', y: 210, escala: 0.8 },
+];
+
+/** Altura estimada do título (até 3 linhas de ~16 caracteres, entrelinha 1,18×). */
+export function alturaTitulo(texto, tamanho) {
+  const linhas = Math.min(3, Math.max(1, Math.ceil(String(texto ?? '').trim().length / 16)));
+  return Math.round(linhas * tamanho * 1.18);
+}
+
+const area = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+
+/**
+ * Escolhe a faixa do título que não cobre nenhum rosto (caixas em 1080x1920). Sem faixa livre: a de menor sobreposição.
+ * Retorna { y, tamanho, faixa, sobreposicao } (sobreposicao = px² de título sobre rosto; 0 = livre).
+ */
+export function escolherFaixaTitulo({ rostos = [], texto = '', tamanho = 70, comBotao = false }) {
+  let melhor = null;
+  for (const f of FAIXAS_TITULO.filter((x) => (comBotao ? x.nome !== 'meio' : x.nome !== 'meio-alto'))) {
+    const tam = Math.round(tamanho * f.escala);
+    const caixa = [90, f.y - 10, 990, f.y + alturaTitulo(texto, tam) + 10];
+    const sobre = rostos.reduce((s, r) => s + area(caixa, r), 0);
+    if (!melhor || sobre < melhor.sobreposicao) melhor = { y: f.y, tamanho: tam, faixa: f.nome, sobreposicao: sobre };
+    if (sobre === 0) break;
+  }
+  return melhor;
+}
+
+/** Rostos (caixas 1080x1920) de cada cena já renderizada — scripts/edicao/rostos.py (OpenCV YuNet). [] se falhar. */
+async function detectarRostos({ cenas, plano, trabalho, cfg, log }) {
+  const modelo = path.join(RAIZ, 'assets', 'modelos-visao', 'face_detection_yunet_2023mar.onnx');
+  if (!existsSync(modelo) || cfg.edicao?.titulo_fora_do_rosto === false) return cenas.map(() => []);
+  const arq = path.join(trabalho, 'rostos_pedido.json');
+  writeFileSync(arq, JSON.stringify({ modelo, cenas: cenas.map((c, i) => ({ video: c.video, duracao: plano.cenas[i].duracao })) }), 'utf8');
+  try {
+    const { stdout } = await executar(cfg.python, [path.join(RAIZ, 'scripts', 'edicao', 'rostos.py'), arq]);
+    const r = JSON.parse(stdout.trim().split(/\r?\n/).pop());
+    return cenas.map((_, i) => r[i] ?? []);
+  } catch (e) {
+    log?.aviso(`Rostos (OpenCV): ${e.message.split(/\r?\n/).pop()} — títulos no topo`);
+    return cenas.map(() => []);
+  }
 }

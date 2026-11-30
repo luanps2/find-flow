@@ -316,7 +316,7 @@ export async function montarProduto(pastaProduto, cfg, { refazer = false, versoe
     const ehTesteProd = !!(produto.teste || produto.simulado || cfg.modo_teste);
     const dados = () => feitas.map((r) => {
       const v = versoes.find((x) => x.id === r.id);
-      return { id: r.id, cenas: v.cenas, final: path.join(pasta, `final_${r.id}.mp4`), folha: path.join(pasta, `folha_${r.id}.jpg`), duracao: [12, 15].includes(Number(v.duracao_seg)) ? Number(v.duracao_seg) : null };
+      return { id: r.id, cenas: v.cenas, final: path.join(pasta, `final_${r.id}.mp4`), trabalho: path.join(pasta, '_trabalho', r.id), folha: path.join(pasta, `folha_${r.id}.jpg`), duracao: [12, 15].includes(Number(v.duracao_seg)) ? Number(v.duracao_seg) : null };
     });
     try {
       aoProgresso({ produto: nomePasta, versao: feitas[0].id, etapa: 'render', progresso: 0.95, mensagem: 'revisando os vídeos' });

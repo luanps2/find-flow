@@ -132,6 +132,12 @@ export async function revisarProduto({ pasta, roteiro, versoes, cfg, log, foto, 
     } catch (e) {
       resultado[v.id] = { tecnica: { ok: false, problemas: [`checagem falhou: ${e.message.split('\n')[0]}`] } };
     }
+    // título sobre rosto (Parte A3): posições gravadas pela montagem (titulos.json) × rostos detectados
+    const titulos = v.trabalho ? lerJson(path.join(v.trabalho, 'titulos.json')) : null;
+    for (const t of Array.isArray(titulos) ? titulos : []) {
+      if (t.sobreposicao > 0) resultado[v.id].tecnica.problemas.push(`título sobre o rosto na cena ${t.cena}`);
+    }
+    resultado[v.id].tecnica.ok = !resultado[v.id].tecnica.problemas.length;
     if (!resultado[v.id].tecnica.ok) log?.aviso(`[${v.id}] revisão técnica: ${resultado[v.id].tecnica.problemas.join('; ')}`);
   }
   if (comClaude && foto) {
