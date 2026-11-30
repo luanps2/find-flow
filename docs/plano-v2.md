@@ -126,6 +126,17 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
     emoji 🗑️ virava quadrado (→ sem seletor U+FE0F). Pendentes: títulos do topo cobrem o rosto no formato "pessoa";
     `smoothleft` apontado como sobreposição; revisão do robô na 2ª rodada pulada (limite de 5 h do Claude);
     abertura automática do ComfyUI não sobe pelo terminal do Claude (pré-existente).
+- [ ] **R2. Etapa completa (aprovada em 2026-11-30): A decisões da Fase 5 → B mineração → C realismo**
+  Decisões: Wan 2.2 14B + ID-LoRA baixados (Wan sai se perder no A/B; C: sempre ≥ 30 GB livres); LTX-2.5 fora;
+  fadewhite antes do CTA mantido; B8 reaproveita o catálogo salvo (sem releitura); FLF2V montado por API no
+  checkpoint atual. A v2-1clique (tarefa agendada) só recebe junções com todos os testes passando.
+  - [x] **A1** voz só edge-tts (`voz_edge` nas folhas: Francisca casa/loira, Thalita ruiva/beleza/morena/fitness,
+    Antonio homens; sem pessoa Francisca); Qwen3-TTS/Kokoro removidos (README: reprovados; Base guardado p/ clonagem futura).
+  - [x] **A2** placa de ambiente (`storyboard/ambiente.png`, `ambiente_en`, juiz "vazia?" + 1 refação) no lugar da cena-mestre.
+  - [x] **A3** título fora do rosto (OpenCV YuNet, `scripts/edicao/rostos.py`; faixas topo/meio/meio-alto/topo reduzido;
+    revisão acusa título sobre rosto).
+  - [x] **A4** abertura com corte seco + whoosh.
+  - [ ] **A5** testes (unit 36, e2e produção 21/21, painel 24/24, 1 produto real) → juntar na v2-1clique.
 - [ ] **5. Interface nova (tela única)**
 - [ ] **6. Testes finais e entrega**
 

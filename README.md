@@ -55,6 +55,8 @@ python -m edge_tts --version # deve mostrar "edge-tts 7.x"
 | Node.js | baixe a versão LTS em https://nodejs.org |
 | Python | https://www.python.org (marque *"Add Python to PATH"* na instalação) |
 | edge-tts | `python -m pip install edge-tts` |
+| Gráficos e rostos (títulos com emoji, título fora do rosto) | `python -m pip install pillow numpy fonttools opencv-python-headless` |
+| Tempos das palavras (faster-whisper) | ambiente `C:\FindFlow\ia-venv` com `faster-whisper` (sem ele, a legenda usa a divisão proporcional) |
 | ffmpeg | `winget install Gyan.FFmpeg` e depois feche e abra o terminal |
 
 **1.4 — Instale as dependências do painel** (uma vez, na pasta do projeto):
@@ -113,8 +115,8 @@ depois do vídeo (ex.: o ComfyUI estava fechado e as imagens vieram depois), o v
 | Etapa | O que faz |
 |---|---|
 | **Minerar** | **Só lojas oficiais.** Usa os finalistas da mineração da noite (`dados/finalistas.json`, até 20 h); sem eles, faz uma rodada curta (30 min) antes. Os finalistas vêm do catálogo completo das lojas e do feed da Shopee (produtos **NOVOS**), com filtros (vendas ≤ 10, comissão ≥ 12%, nota ≥ 4,5 ou sem nota, categorias) e a **pontuação oportunidade** (0–100). **Produto já divulgado nunca se repete.** Baixa a foto e cria os produtos do dia; o link de afiliado é curto e tem **um por versão** (subId). **Sem a chave da Shopee**, entram só os produtos que você cadastrar (ou os de exemplo, no Modo teste). |
-| **Roteiros** | O Claude segue a skill **findflow-storyboard**: decide o **formato** de cada produto (pessoa usando, primeira pessoa/UGC ou só o produto) com o motivo, o público e o perfil da pessoa, escolhe a **folha de modelo** que combina, define **12 s** (produto simples) ou **15 s** (complexo), a **cena-mestre** (o ambiente) e o **estado do produto** em cada cena. 6 cenas (gancho, problema, detalhe, benefício, prova, CTA) e **2 versões** — o problema vem **sempre antes** da solução. Narração honesta (nada de "eu comprei"), CTA para o **carrinho** ("Toca no carrinho aqui embaixo"), título na tela diferente da fala, 1 emoji do produto por título, sem preço. Roteiro com erro: o Claude tenta mais uma vez; se continuar, o produto fica "precisa de roteiro". |
-| **Imagens** | **Primeiro todas as imagens** (só o modelo de imagem na GPU), em **1024×1792**, 2 variações por cena. **A cena-mestre sai primeiro** (o Claude escolhe a melhor) e vira referência das outras: mesmo cômodo, mesma luz, mesma pessoa. Referências enviadas: foto real do produto (`image_1`), **folha da modelo** quando há pessoa (`image_2`), cena-mestre (`image_3`). Prompts com realismo (foto de celular, casa real) e física (nada flutua, nada duplica, escala real). Depois o **Claude é o juiz** das variações (1 chamada por produto). Prancha `storyboard/prancha.jpg` com as 6 imagens numeradas e legendadas. |
+| **Roteiros** | O Claude segue a skill **findflow-storyboard**: decide o **formato** de cada produto (pessoa usando, primeira pessoa/UGC ou só o produto) com o motivo, o público e o perfil da pessoa, escolhe a **folha de modelo** que combina, define **12 s** (produto simples) ou **15 s** (complexo), o **ambiente** (`ambiente_en`, o cômodo vazio) e o **estado do produto** em cada cena. 6 cenas (gancho, problema, detalhe, benefício, prova, CTA) e **2 versões** — o problema vem **sempre antes** da solução. Narração honesta (nada de "eu comprei"), CTA para o **carrinho** ("Toca no carrinho aqui embaixo"), título na tela diferente da fala, 1 emoji do produto por título, sem preço. Roteiro com erro: o Claude tenta mais uma vez; se continuar, o produto fica "precisa de roteiro". |
+| **Imagens** | **Primeiro todas as imagens** (só o modelo de imagem na GPU), em **1024×1792**, 2 variações por cena. **A placa de ambiente sai primeiro** — o cômodo **vazio**, conferido pelo Claude — e vira referência de todas as cenas: mesmo cômodo e mesma luz, sem copiar pose nem enquadramento. Referências enviadas: foto real do produto (`image_1`), **folha da modelo** quando há pessoa (`image_2`), placa de ambiente (`image_3`). Prompts com realismo (foto de celular, casa real) e física (nada flutua, nada duplica, escala real). Depois o **Claude é o juiz** das variações (1 chamada por produto). Prancha `storyboard/prancha.jpg` com as 6 imagens numeradas e legendadas. |
 | **Clipes** | **Depois**, todos os clipes (só o modelo de vídeo na GPU): `clipes/cenaN.mp4` (sem áudio), com o estado do produto e as restrições de física no prompt. **Juiz de vídeo:** o Claude olha 3 quadros (início, meio, fim) de cada clipe contra a foto real e a folha da modelo — clipe com defeito é **refeito com outro seed**; reprovado de novo, a cena usa a imagem com zoom suave. Com **"Gerar trilha"**, a música é gerada aqui também (ACE-Step), antes da voz. |
 | **Montar / Postar** | Segue a skill **findflow-edicao**: voz da versão **numa passada só** (tempos das palavras pelo faster-whisper), duração **exata** de 12 ou 15 s, **títulos com emoji** (fonte arredondada, pop em cascata, linha-chave na cor do nicho), legenda karaokê de 1–3 palavras, **botão de compra** laranja (com "DESCONTO EXCLUSIVO" só se a Shopee mostrar desconto real), **cortes secos** com transição só entre blocos (nunca dissolve), efeitos (whoosh, pop, caixa), cor suave por nicho, master −14 LUFS, H.264 CRF 18. Gera **capa** (`capa_vN.jpg`) e **folha de contato** (`folha_vN.jpg`), que o **Claude revisa** (títulos, emoji, área do card) — erro conhecido é corrigido e exportado de novo. Vídeos no **HD externo** e `_PARA_POSTAR` (com a capa ao lado). O `post_vN.txt`: `🤖 Nome do anúncio 🧹 #hashtags #publi` + link. |
 
@@ -632,6 +634,16 @@ Este README é atualizado a cada etapa nova.
 ---
 
 ## Histórico de mudanças
+
+### 2026-11-30 — Fase 5, Parte A: decisões fechadas
+- **Voz só edge-tts**: Francisca (sem pessoa), e a voz da folha de modelo quando há pessoa (`voz_edge`: Francisca,
+  Thalita ou Antonio). Qwen3-TTS e Kokoro saem da esteira (soavam como português de Portugal).
+- **Placa de ambiente**: antes das cenas, o Qwen gera o cômodo **vazio** (`storyboard/ambiente.png`, campo
+  `ambiente_en` do roteiro); o Claude confere se ficou vazio (refaz 1 vez) e ela vira a referência de todas as cenas,
+  no lugar da cena-mestre (que fazia as cenas saírem quase iguais). Link "placa de ambiente" na aba Material.
+- **Título fora do rosto**: a montagem detecta rostos (OpenCV YuNet) em cada cena e escolhe a faixa livre do título
+  (topo, meio, meio-alto quando o botão está na tela, topo reduzido); a revisão acusa "título sobre o rosto".
+- **Abertura com corte seco + whoosh** (o `fadewhite` continua só antes do CTA).
 
 ### 2026-11-29 — Etapa R: realismo e edição profissional
 - Skills do projeto: **findflow-storyboard** (adaptação do /story) e **findflow-edicao** (adaptação do /edit).
