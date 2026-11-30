@@ -7,7 +7,7 @@
 //     produtos já divulgados (histórico) e ignorados no painel.
 import { listarLojasOficiais } from './lojas.js';
 import { rodadaCatalogo, lerCatalogo, resumoCatalogos, novosGuardados } from './catalogo.js';
-import { lerDeltaDoDia } from './feeds.js';
+import { lerDeltaDoDia, categoriasGuardadas } from './feeds.js';
 import { itensRecentes } from './minerar.js';
 import { lerDados, gravarDados } from './dados.js';
 import { ranquear } from './pontuacao.js';
@@ -56,6 +56,28 @@ export function motivoBloqueio(nome, cfg) {
   return null;
 }
 
+/**
+ * Bloqueio pela CATEGORIA: o nome de qualquer nível da cadeia (ex.: Health › Food Supplement › Weight Management)
+ * bate com cfg.mineracao.bloqueios_categorias. Retorna "promessa de saúde/estética (categoria Food Supplement)" ou null.
+ */
+export function motivoBloqueioCategoria(o, cfg, mapa = categoriasGuardadas().categorias) {
+  const listas = Object.entries(cfg.mineracao.bloqueios_categorias ?? {});
+  if (!listas.length) return null;
+  const nomes = new Set();
+  for (const id of [o.categoria, ...(o.categorias ?? [])].filter((c) => c && c !== '0')) {
+    let atual = mapa[String(id)];
+    for (let n = 0; atual && n < 4; n++) {
+      nomes.add(semAcento(atual.nome));
+      atual = atual.pai ? mapa[atual.pai] : null;
+    }
+  }
+  for (const [tipo, termos] of listas) {
+    const achado = (termos ?? []).find((t) => nomes.has(semAcento(t)));
+    if (achado) return `${TIPOS_BLOQUEIO[tipo] ?? tipo} (categoria ${achado})`;
+  }
+  return null;
+}
+
 /** Itens ignorados no painel ("Ignorar" = nunca mais aparece). */
 export const ignorados = () => new Set(lerDados('ignorados.json', { itens: [] }).itens.map((x) => String(x.item_id ?? x)));
 
@@ -63,6 +85,7 @@ export const ignorados = () => new Set(lerDados('ignorados.json', { itens: [] })
 export function filtrarOportunidades(produtos, cfg, { jaDivulgados = new Set(), ignorar = new Set() } = {}) {
   const op = cfg.mineracao.oportunidade;
   const bloqueadas = new Set((op.categorias_bloqueadas ?? []).map(String));
+  const mapaCategorias = categoriasGuardadas().categorias;
   const motivos = {};
   const exemplos = {};
   const aprovados = [];
@@ -77,7 +100,7 @@ export function filtrarOportunidades(produtos, cfg, { jaDivulgados = new Set(), 
     else if ([o.categoria, ...(o.categorias ?? [])].some((c) => bloqueadas.has(String(c)))) motivo = 'categoria bloqueada';
     else if (op.novidade_obrigatoria !== false && o.novo_dias == null && !(o.topo_pct <= (op.novidade_max_pct ?? 20))) {
       motivo = `sem novidade (fora do top ${op.novidade_max_pct ?? 20}% mais recentes da loja)`;
-    } else motivo = motivoTituloQuebrado(o.nome) ?? motivoBloqueio(o.nome, cfg);
+    } else motivo = motivoTituloQuebrado(o.nome) ?? motivoBloqueio(o.nome, cfg) ?? motivoBloqueioCategoria(o, cfg, mapaCategorias);
     if (motivo) {
       motivos[motivo] = (motivos[motivo] ?? 0) + 1;
       if ((exemplos[motivo] ??= []).length < 5) exemplos[motivo].push(o.nome);

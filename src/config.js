@@ -149,6 +149,10 @@ const PADRAO = {
         'queima gordura', 'celulite', 'estrias', 'rejuvenescedor', 'anti idade', 'antirrugas', 'anti rugas', 'minoxidil',
         'crescimento capilar'],
     },
+    // bloqueio por CATEGORIA (nome em qualquer nível da cadeia, então as subcategorias entram junto)
+    bloqueios_categorias: {
+      saude_estetica: ['Food Supplement', 'Vitamins & Supplements', 'Baby Vitamins & Supplements', 'Maternity Vitamins & Supplement'],
+    },
     // pontuação "oportunidade" 0–100 (src/pontuacao.js); os pesos somam 100
     pontuacao_oportunidade: {
       pesos: { comissao_rs: 30, extra_vendedor: 20, novo: 15, topo_loja: 5, vendas: 10, potencial: 20 },
@@ -157,7 +161,7 @@ const PADRAO = {
       faixa_preco: { min: 30, max: 200, fora: 0.85 }, // fora da faixa: penalidade suave
       categoria_preferida: 1.1,
       nota_loja: { minima: 4.5, fator: 0.9 }, // nota da LOJA (o produto novo costuma não ter nota)
-      potencial: { ativo: true, quantidade: 50, minimo: 6 }, // B2: nota mínima de potencial para o ranking final; // Claude dá 0–10 aos N melhores (1 chamada; até 3× max_por_loja de cada loja)
+      potencial: { ativo: true, quantidade: 50, minimo: 6, lote: 10 }, // B2: nota mínima de potencial para o ranking final; // Claude dá 0–10 aos N melhores (1 chamada; até 3× max_por_loja de cada loja)
       max_por_loja: 2, // finalistas: no máximo N produtos da mesma loja (o ranking não fica dominado por uma loja)
     },
   },

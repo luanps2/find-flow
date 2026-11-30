@@ -123,16 +123,34 @@ test('potencial: lê o JSON do Claude e usa no ranking', async () => {
   const { ranking, aviso } = await ranquear([cheio, prod(2, { preco: 50, comissao_rs: 5 })], cfg, {
     usarClaude: true, perguntar: async () => '[{"id":"1","d":10,"p":10,"i":10,"v":10,"motivo":"ok"}]',
   });
-  assert.equal(aviso, null);
+  assert.ok(aviso.startsWith('1 produto(s) ficaram sem nota')); // o 2 não veio na resposta (nem na 2ª tentativa): fica FORA
+  assert.equal(ranking.length, 1);
   assert.equal(ranking[0].item_id, '1');
   assert.equal(ranking[0].pontuacao, 100);
   assert.match(ranking[0].motivo, /potencial 10\/10/);
 });
 
-test('potencial: Claude falhou → ranking sem a nota, com aviso', async () => {
-  const { ranking, aviso } = await ranquear([cheio], cfg, { usarClaude: true, perguntar: async () => { throw new Error('fora'); } });
-  assert.equal(ranking[0].pontuacao, 80);
-  assert.match(aviso, /fora/);
+test('potencial: Claude falhou → produto FORA do ranking (nunca sem filtro), com aviso', async () => {
+  let chamadas = 0;
+  const { ranking, aviso } = await ranquear([cheio], cfg, { usarClaude: true, perguntar: async () => { chamadas++; throw new Error('fora'); } });
+  assert.equal(ranking.length, 0);
+  assert.equal(chamadas, 2, '1 lote + 1 nova tentativa');
+  assert.match(aviso, /FORA do ranking/);
+});
+
+test('potencial: lotes de 10, objeto quebrado não derruba os outros, 2ª tentativa só para quem faltou', async () => {
+  const lista = Array.from({ length: 12 }, (_, i) => prod(i + 1, { comissao_rs: 30 - i, loja_id: `L${i}` }));
+  const pedidos = [];
+  const perguntar = async ({ pedido }) => {
+    const ids = [...pedido.matchAll(/\[(\d+)\]/g)].map((m) => m[1]);
+    pedidos.push(ids.length);
+    // 1ª vez: o id 3 vem com JSON quebrado; na 2ª tentativa vem certo
+    return ids.map((id) => (id === '3' && pedidos.length <= 2 ? '{"id":"3","d":8,"p":' : `{"id":"${id}","d":8,"p":8,"i":8,"v":8,"motivo":"x"}`)).join(',');
+  };
+  const { ranking, aviso } = await ranquear(lista, cfg, { usarClaude: true, perguntar });
+  assert.deepEqual(pedidos, [10, 2, 1]);
+  assert.equal(aviso, null);
+  assert.ok(ranking.some((o) => o.item_id === '3'));
 });
 
 test('finalistas: no máximo N por loja', async () => {
@@ -233,7 +251,7 @@ test('B2: com a nota do Claude, potencial < 6 sai do ranking final', async () =>
   assert.deepEqual(r.ranking.map((o) => o.item_id), ['1']);
   assert.equal(r.abaixoPotencial, 2);
   const semClaude = await ranquear(lista, cfg, { usarClaude: true, perguntar: async () => { throw new Error('sem cota'); } });
-  assert.equal(semClaude.ranking.length, 3, 'sem a nota do Claude, não filtra (avisa)');
+  assert.equal(semClaude.ranking.length, 0, 'sem a nota do Claude, ninguém entra (avisa)');
 });
 
 test('B4: categoria sem o nível vazio (0)', () => {
@@ -255,4 +273,17 @@ test('B7: mesma folha em 2 produtos do dia, havendo outra do mesmo gênero para 
   assert.equal(a.length, 1);
   assert.match(a[0], /mulher-morena.*2 produtos/);
   assert.deepEqual(avisosRodizio(dia.slice(0, 1), cfg), []);
+});
+
+// ---------------- bloqueio por categoria (Health › Food Supplement e subcategorias) ----------------
+import { motivoBloqueioCategoria } from '../src/oportunidades.js';
+
+test('bloqueio por categoria: Food Supplement e as subcategorias (pela cadeia de pais)', () => {
+  const mapa = {
+    100001: { nome: 'Health', pai: null }, 100002: { nome: 'Food Supplement', pai: '100001' },
+    200001: { nome: 'Weight Management', pai: '100002' }, 300001: { nome: 'Home & Living', pai: null },
+  };
+  assert.equal(motivoBloqueioCategoria({ categoria: '100001', categorias: ['100001', '100002', '200001'] }, cfg, mapa), 'promessa de saúde/estética (categoria Food Supplement)');
+  assert.equal(motivoBloqueioCategoria({ categoria: '200001', categorias: ['200001'] }, cfg, mapa), 'promessa de saúde/estética (categoria Food Supplement)');
+  assert.equal(motivoBloqueioCategoria({ categoria: '300001', categorias: ['300001'] }, cfg, mapa), null);
 });

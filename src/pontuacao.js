@@ -74,21 +74,52 @@ export function pedidoPotencial(produtos) {
   ].join('\n');
 }
 
-/** Lê a resposta do Claude → { itemId: { potencial (média 0–10, 1 casa), notas, motivo } }. */
-export function lerRespostaPotencial(texto) {
-  const ini = texto.indexOf('[');
-  const fim = texto.lastIndexOf(']');
-  if (ini < 0 || fim < ini) throw new Error('resposta do Claude sem JSON');
+/**
+ * Lê a resposta do Claude → { itemId: { potencial (média 0–10, 1 casa), notas, motivo } }.
+ * Tolerante: lê objeto por objeto (um objeto quebrado não derruba os outros) e valida id e notas.
+ * ids: se informado, só aceita esses itemIds.
+ */
+export function lerRespostaPotencial(texto, ids = null) {
   const out = {};
-  for (const r of JSON.parse(texto.slice(ini, fim + 1))) {
-    const notas = ['d', 'p', 'i', 'v'].map((k) => Math.max(0, Math.min(10, Number(r[k]) || 0)));
-    out[String(r.id)] = {
+  const aceitos = ids ? new Set(ids.map(String)) : null;
+  for (const bruto of String(texto ?? '').match(/\{[^{}]*\}/g) ?? []) {
+    let r;
+    try { r = JSON.parse(bruto); } catch { continue; }
+    const id = String(r.id ?? '');
+    if (!id || (aceitos && !aceitos.has(id))) continue;
+    const notas = ['d', 'p', 'i', 'v'].map((k) => Number(r[k]));
+    if (notas.some((n) => !Number.isFinite(n) || n < 0 || n > 10)) continue; // nota faltando ou fora de 0–10
+    out[id] = {
       potencial: Math.round((notas.reduce((a, b) => a + b, 0) / 4) * 10) / 10,
       notas: { demonstrar: notas[0], problema: notas[1], impulso: notas[2], visual: notas[3] },
       motivo: String(r.motivo ?? '').slice(0, 120),
     };
   }
   return out;
+}
+
+/**
+ * Notas de potencial em LOTES (cfg …potencial.lote, padrão 10): cada lote é 1 chamada; os produtos que vierem sem
+ * nota válida ganham 1 nova tentativa (todos juntos). Quem continuar sem nota fica sem potencial (e fora do ranking).
+ * Retorna { notas: { itemId: … }, falhas: n }.
+ */
+export async function notasDePotencial(produtos, cfg, { perguntar = perguntarClaude, aoLinha = () => {} } = {}) {
+  const tam = Math.max(1, cfg.mineracao.pontuacao_oportunidade.potencial.lote ?? 10);
+  const notas = {};
+  const pedir = async (lista) => {
+    try {
+      Object.assign(notas, lerRespostaPotencial(await perguntar({ cfg, pedido: pedidoPotencial(lista) }), lista.map((o) => o.item_id)));
+    } catch (e) {
+      aoLinha(`Nota de potencial: lote de ${lista.length} falhou (${String(e.message).split(String.fromCharCode(10))[0]})`);
+    }
+  };
+  for (let i = 0; i < produtos.length; i += tam) await pedir(produtos.slice(i, i + tam));
+  const faltam = produtos.filter((o) => !notas[o.item_id]);
+  if (faltam.length) {
+    aoLinha(`Nota de potencial: tentando de novo ${faltam.length} produto(s) sem nota válida…`);
+    for (let i = 0; i < faltam.length; i += tam) await pedir(faltam.slice(i, i + tam));
+  }
+  return { notas, falhas: produtos.filter((o) => !notas[o.item_id]).length };
 }
 
 /**
@@ -102,27 +133,27 @@ export async function ranquear(aprovados, cfg, { usarClaude = cfg.mineracao.pont
   const n = cfg.mineracao.pontuacao_oportunidade.potencial.quantidade;
   if (usarClaude && pre.length) {
     const topo = variarLojas(pre, n, cfg.mineracao.pontuacao_oportunidade.max_por_loja * 3);
-    aoLinha(`Pedindo ao Claude a nota de potencial de vídeo dos ${topo.length} melhores…`);
-    try {
-      const notas = lerRespostaPotencial(await perguntar({ cfg, pedido: pedidoPotencial(topo) }));
-      for (const o of topo) {
-        const r = notas[o.item_id];
-        if (!r) continue;
-        o.potencial = r.potencial;
-        o.potencial_notas = r.notas;
-        o.potencial_motivo = r.motivo;
-        o.pontuacao = pontuar(o, cfg, r.potencial);
-      }
-    } catch (e) {
-      aviso = `Nota de potencial indisponível (${e.message}) — ranking sem ela.`;
+    aoLinha(`Pedindo ao Claude a nota de potencial de vídeo dos ${topo.length} melhores (lotes de ${cfg.mineracao.pontuacao_oportunidade.potencial.lote ?? 10})…`);
+    const { notas, falhas } = await notasDePotencial(topo, cfg, { perguntar, aoLinha });
+    for (const o of topo) {
+      const r = notas[o.item_id];
+      if (!r) continue;
+      o.potencial = r.potencial;
+      o.potencial_notas = r.notas;
+      o.potencial_motivo = r.motivo;
+      o.pontuacao = pontuar(o, cfg, r.potencial);
+    }
+    if (falhas) {
+      aviso = `${falhas} produto(s) ficaram sem nota de potencial válida (mesmo na 2ª tentativa) e ficaram FORA do ranking.`;
       aoLinha(aviso);
     }
   }
   let ranking = pre.sort((a, b) => b.pontuacao - a.pontuacao).map((o) => ({ ...o, motivo: motivoOportunidade(o) }));
-  // B2: com a nota do Claude, só fica no ranking final quem tem potencial ≥ mínimo (sem nota = não avaliado = fora)
+  // B2: com a nota do Claude, só fica no ranking final quem tem potencial ≥ mínimo. Sem nota (não avaliado, ou o
+  // Claude falhou mesmo na 2ª tentativa) = FORA — nunca entra "sem filtro".
   const minimo = cfg.mineracao.pontuacao_oportunidade.potencial.minimo ?? 0;
   let abaixoPotencial = 0;
-  if (usarClaude && !aviso && minimo > 0) {
+  if (usarClaude && minimo > 0) {
     const antes = ranking.length;
     ranking = ranking.filter((o) => o.potencial != null && o.potencial >= minimo);
     abaixoPotencial = antes - ranking.length;
