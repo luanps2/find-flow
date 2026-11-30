@@ -19,8 +19,10 @@ export function transicoesDosBlocos(n, cfg) {
   const t = cfg.edicao?.transicoes ?? {};
   if (t.ativo === false || n < 3) return {};
   // abertura (gancho → problema): corte seco + whoosh (Parte A4; o smoothleft foi apontado como cenas sobrepostas)
-  const out = { [n - 1]: t.cta ?? 'fadewhite' };
+  // antes do CTA: corte seco + caixa registradora (o fadewhite deixava duas cenas sobrepostas, segundo a revisão)
+  const out = {};
   if (t.entrada) out[1] = t.entrada;
+  if (t.cta) out[n - 1] = t.cta;
   return out;
 }
 
@@ -190,7 +192,7 @@ async function mixar({ trabalho, plano, voz, musica, cenas, cfg, trans, total })
     // whoosh no corte gancho → problema (pico no corte: começa 0,12 s antes)
     marcas.push({ nome: 'whoosh', t: Math.max(0, plano.cenas[1].inicio - 0.12), vol: 0.7 });
     if (iB > 0) marcas.push({ nome: 'pop', t: plano.cenas[iB].inicio + 0.05, vol: 0.6 });
-    marcas.push({ nome: 'caixa', t: plano.cenas.at(-1).inicio + 0.1, vol: 0.7 });
+    marcas.push({ nome: 'caixa', t: plano.cenas.at(-1).inicio, vol: 0.7 }); // no corte para o CTA
     let ultimo = -10;
     for (const m of marcas.sort((a, b) => a.t - b.t)) {
       if (m.t - ultimo < 1.5) continue;

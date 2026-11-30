@@ -18,6 +18,7 @@ import { dataLocal, criarLog } from './log.js';
 import { lerDados, gravarDados, esperar } from './dados.js';
 import { temShopee } from './env.js';
 import { minerarFinalistas } from './oportunidades.js';
+import { calibrarDosDados } from './calibracao.js';
 import { produzirDia, desligarAoTerminar } from './produzir.js';
 import { estimarNoite } from './tempos.js';
 
@@ -67,7 +68,7 @@ const hora = (ts) => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit',
 export function textoRelatorioNoite(r) {
   const l = [`Noite de ${r.dia}${r.teste ? ' (MODO TESTE)' : ''} — ${r.origem}`, ''];
   l.push(`PC acordado durante as tarefas: ${r.acordado ? 'sim' : 'não (fora do Windows)'}`);
-  l.push(`Janela da mineração: ${hora(r.janelas.mineracao.inicio)}–${hora(r.janelas.mineracao.fim)} · produção: ${hora(r.janelas.producao.inicio)}–${hora(r.janelas.producao.fim)}`);
+  l.push(`Janela da mineração: ${hora(r.janelas.mineracao.inicio)}–${hora(r.janelas.mineracao.fim)} · produção: ${r.producao?.pulada?.startsWith('produção noturna desligada') ? 'desligada' : `${hora(r.janelas.producao.inicio)}–${hora(r.janelas.producao.fim)}`}`);
   l.push('');
   const m = r.mineracao;
   if (m.pulada) l.push(`Mineração: não rodou (${m.pulada})`);
@@ -80,6 +81,10 @@ export function textoRelatorioNoite(r) {
       l.push(`  aprovados nos filtros: ${s.aprovados} · finalistas: ${m.finalistas}${s.falhas ? ` · ${s.falhas} página(s) com falha puladas` : ''}`);
       if (s.aviso) l.push(`  aviso: ${s.aviso}`);
     }
+  }
+  if (r.calibracao) {
+    l.push(r.calibracao.erro ? `Ranking da calibração: ERRO — ${r.calibracao.erro}`
+      : `Ranking da calibração: ${r.calibracao.top} produto(s) em docs/calibracao-fase2.md (${r.calibracao.aprovados} aprovados de ${r.calibracao.lidos} lidos)${r.calibracao.aviso ? ` · aviso: ${r.calibracao.aviso}` : ''}`);
   }
   const p = r.producao;
   l.push('');
@@ -119,7 +124,22 @@ export async function executarNoite({ cfg = carregarConfig(), dia = dataLocal(),
       }
       r.mineracao.fim = Date.now();
     }
+    // ---- 1b) ranking da calibração a partir da leitura que acabou de ser gravada (sem a API) ----
+    if (cfg.agenda.calibracao_apos_mineracao && r.mineracao.inicio && !r.mineracao.erro) {
+      try {
+        const c = await calibrarDosDados({ cfg, aoLinha });
+        r.calibracao = { arquivo: c.arquivo, top: c.top.length, aprovados: c.aprovados, lidos: c.lidos, aviso: c.aviso };
+        aoLinha(`Ranking da calibração gravado: ${c.arquivo} (${c.top.length} produtos)`);
+      } catch (e) {
+        r.calibracao = { erro: e.message };
+        aoLinha(`Ranking da calibração falhou: ${e.message}`);
+      }
+    }
     // ---- 2) produção (só depois da mineração: a GPU fica livre para o ComfyUI) ----
+    if (cfg.agenda.producao_ativa === false) {
+      r.producao.pulada = 'produção noturna desligada (agenda.producao_ativa)';
+      return r;
+    }
     if (esperarJanela && Date.now() < janelas.producao.inicio) {
       aoLinha(`Aguardando a janela da produção (${hora(janelas.producao.inicio)})…`);
       while (Date.now() < janelas.producao.inicio) await esperar(Math.min(60000, janelas.producao.inicio - Date.now()));

@@ -202,7 +202,7 @@ test('legendas: 1–3 palavras, ≤ 16 caracteres, sem terminar em preposição;
 });
 
 test('edição: transição só entre blocos; botão no meio e no fim; texto do botão pelo desconto real', () => {
-  assert.deepEqual(transicoesDosBlocos(6, cfg), { 5: 'fadewhite' }); // abertura: corte seco + whoosh
+  assert.deepEqual(transicoesDosBlocos(6, cfg), {}); // só cortes secos: whoosh na abertura, caixa no CTA
   const plano = { total: 15, cenas: [0, 2, 4.4, 7, 9.7, 12.9].map((inicio) => ({ inicio })) };
   const j = janelasDoBotao(plano, 3);
   assert.equal(j.length, 2);

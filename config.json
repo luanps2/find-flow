@@ -149,5 +149,18 @@
   "storyboard": {
     "cenas": 6
   },
-  "modo_teste": false
+  "modo_teste": false,
+  "agenda": {
+    "ativa": true,
+    "mineracao": {
+      "inicio": "02:00",
+      "fim": "05:00"
+    },
+    "producao": {
+      "inicio": "05:00",
+      "fim": "08:00"
+    },
+    "producao_ativa": false,
+    "calibracao_apos_mineracao": true
+  }
 }

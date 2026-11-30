@@ -28,8 +28,8 @@ invisível e produto visível; venda honesta; qualidade técnica inegociável (a
 - Nada parado por mais de 3 s sem mudança; plano parado > 1,5 s ganha push-in lento (3–6 %).
 
 ## 3. Cortes e motion (seções 6, 8, 9)
-- **Cortes secos.** Abertura (gancho→problema): **corte seco + whoosh** no corte. Só antes do CTA uma transição
-  `fadewhite` de 0,2 s. **Proibido `fade`/`dissolve`/`smoothleft`** (dupla exposição ou duas cenas na tela, "fantasma").
+- **Só cortes secos.** Abertura (gancho→problema): **corte seco + whoosh**; antes do CTA: **corte seco + caixa
+  registradora**. **Proibido `fade`/`dissolve`/`smoothleft`/`fadewhite`** (duas cenas na tela, "fantasma").
 - Zoom punch no gancho (108–120 %, ease-out em ~0,6 s). No máximo 1 zoom animado a cada 2–3 s.
 
 ## 4. Cor (seção 10)

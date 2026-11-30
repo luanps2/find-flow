@@ -635,6 +635,15 @@ Este README é atualizado a cada etapa nova.
 
 ## Histórico de mudanças
 
+### 2026-11-30 — Parte B (mineração) e agenda só de mineração
+- Ranking: só entra produto NOVO ou no top 20% mais recentes da loja; potencial ≥ 6/10; bloqueios no título
+  (personagens/marcas licenciadas, produtos infantis, promessas de saúde/estética — listas em `mineracao.bloqueios`);
+  categoria sem o "0"; páginas com "System Error" lidas de novo no fim da rodada; rodízio de modelos entre os produtos.
+- A leitura da mineração fica guardada em `dados/leitura.json`: `node src/calibracao.js --dos-dados` refaz o ranking sem a API.
+- Agenda noturna pode rodar **só a mineração** (`agenda.producao_ativa: false`) e, no fim, gravar o ranking em
+  `docs/calibracao-fase2.md` (`agenda.calibracao_apos_mineracao: true`). O relatório da noite registra os dois.
+- Edição: **só cortes secos** — whoosh na abertura e caixa registradora no corte para o CTA (sai o fadewhite).
+
 ### 2026-11-30 — Fase 5, Parte A: decisões fechadas
 - **Voz só edge-tts**: Francisca (sem pessoa), e a voz da folha de modelo quando há pessoa (`voz_edge`: Francisca,
   Thalita ou Antonio). Qwen3-TTS e Kokoro saem da esteira (soavam como português de Portugal).

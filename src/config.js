@@ -19,7 +19,7 @@ const PADRAO = {
   transicao: { tipo: 'corte', duracao_seg: 0, efeito_xfade: 'smoothleft', zoom_punch_intensidade: 0.12 },
   // edição no padrão da skill findflow-edicao (títulos com emoji, legendas Fredoka, botão de compra, efeitos, master)
   edicao: {
-    transicoes: { ativo: true, entrada: null, cta: 'fadewhite', duracao_seg: 0.2 }, // entrada: corte seco + whoosh; antes do CTA: fadewhite; nunca dissolve
+    transicoes: { ativo: true, entrada: null, cta: null, duracao_seg: 0.2 }, // corte seco + som (whoosh na abertura, caixa no CTA); nunca dissolve
     efeitos: true, // whoosh no gancho, pop no benefício, caixa no CTA
     exportacao: { preset: 'slow', crf: 18, maxrate: '14M', bufsize: '28M', audio_bitrate: '256k' },
     revisao: { ativo: true, claude: true, refazer: 1 }, // folha de contato revisada pelo Claude (1 chamada por produto)
@@ -176,6 +176,8 @@ const PADRAO = {
     ativa: false, // true = tarefa no Agendador do Windows (o painel registra ao salvar)
     mineracao: { inicio: '01:00', fim: '04:00' },
     producao: { inicio: '04:00', fim: '08:00' },
+    producao_ativa: true, // false = a noite só minera (a produção fica para o botão "Produzir")
+    calibracao_apos_mineracao: false, // true = depois da mineração, grava o ranking em docs/calibracao-fase2.md
   },
   noite: {
     ao_terminar: 'nada', // nada | hibernar | desligar (só no --noite)
