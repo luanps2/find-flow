@@ -132,14 +132,22 @@ a **foto do produto com Ken Burns** — o produto mostra o aviso e o lote **nunc
   **Qual nó recebe o quê** está em `comfy/mapa.json`. Template novo do ComfyUI → `node scripts/comfy/converter.mjs
   <template.json> comfy/<nome>_api.json` (converte o formato da interface, com subgrafos, para o formato API).
 - **Modelo dos clipes** (Configurações → "Modelo dos clipes"): Wan 2.2 (padrão — no A/B foi o único que mexeu
-  escovinha, bebida e tecido de forma coerente; ~60 s por clipe, 480×832, a montagem amplia) ou LTX-2.3 (704×1216).
+  escovinha, bebida e tecido de forma coerente; ~95 s por clipe em 576×1024) ou LTX-2.3 (704×1216). Todos os clipes
+  recebem o mesmo acabamento (leve nitidez + grão fino), para o clipe da fala não destoar.
   **Não apague os arquivos do LTX:** a fala com a boca sincronizada roda nele.
-- Qualidade: imagens 1024×1792 (padrão) ou 768×1344 (rápida); clipes Wan 480×832 / LTX 704×1216 (padrão) ou
-  384×672 / 512×896 (rápida), 2–3 s cada. **Cenas animadas:** todas ou só o gancho.
-- **O Claude confere os clipes:** nota de realismo de 1 a 10 olhando 8 quadros e um mapa de movimento (o que ficou
-  parado aparece preto). Abaixo de 7, o clipe é refeito (até 2 vezes); depois a cena usa uma foto real limpa do anúncio.
-- **Pessoa falando na câmera:** nos vídeos com pessoa, o gancho, a prova e o CTA em **plano médio** (rosto grande)
-  viram a modelo falando a narração, com a boca sincronizada com a voz (LTX IA2V). Em corpo inteiro fica o clipe normal.
+- Qualidade: imagens 1024×1792 (padrão) ou 768×1344 (rápida); clipes Wan 576×1024 / LTX 704×1216 (padrão) ou
+  480×832 / 512×896 (rápida), 2–3 s cada. **Cenas animadas:** todas ou só o gancho. Imagens e fotos entram sempre em
+  **tela cheia** (cortadas em 9:16), nunca "em quadro" com fundo desfocado.
+- **O Claude confere as imagens e os clipes:** nas imagens, refaz a cena quando a pessoa não é a da folha, a roupa foge
+  do figurino, o espelho é impossível, as mãos ficam "pairando" (POV) ou o produto sai errado. Nos clipes, dá nota de
+  realismo (1 a 10) olhando 8 quadros e um mapa de movimento; abaixo de 7 refaz — e, se o defeito já estava na imagem,
+  refaz a imagem e o clipe. Reprovado 3 vezes: **com pessoa, a cena sai do vídeo** (a fala vai para a cena vizinha,
+  no máximo 2 por vídeo); sem pessoa, entra a foto real limpa do anúncio em tela cheia (ou a imagem).
+- **Placa de ambiente** (o cômodo vazio que mantém a mesma sala em todas as cenas): feita só pelo texto do ambiente,
+  sem a foto do produto (antes o Qwen punha o produto no cômodo "vazio").
+- **Pessoa falando na câmera:** nos vídeos com pessoa (15 s), o gancho e a prova saem do peito para cima e a modelo
+  fala 3–4 s da narração, com a boca sincronizada com a voz (LTX IA2V, 576×1024). Em corpo inteiro (rosto menor que
+  14% da altura) fica o clipe normal. A roupa completa da modelo vem do campo `figurino_en` do roteiro.
 - **Animar até um quadro final** (aba Material, em cada cena): você escreve o que muda no fim ("o robô andou até a
   janela"); o Qwen faz o quadro final e o Wan anima de um ao outro. Use só quando o cenário fica igual.
 - Música gerada (opção "Gerar trilha"): workflow `comfy/ace_musica_api.json` com o **ACE-Step 1.5** (licença MIT,
@@ -677,6 +685,11 @@ Este README é atualizado a cada etapa nova.
   o juiz de imagens reprova móvel flutuando (causa dos pés surgindo no sofá do robô).
 - **Fala na câmera (C2)**, **Animar até um quadro final (C1)** e **Premium (Flow) (C7)** — ver "Seu PC (ComfyUI)" e
   "Premium (Google Flow)". O ID-LoRA foi avaliado e descartado (gera a própria fala; perderíamos a voz e as legendas).
+- **Correções do teste da C8 (2026-12-01):** juízes refazem a IMAGEM quando o defeito está nela; com pessoa a cena
+  reprovada sai do vídeo (nunca a foto do anúncio, que traz outra modelo); placa de ambiente sem a foto do produto;
+  `figurino_en`; mãos no POV só com contato; `produto_parado` (a câmera se move, o produto fica); fala de 3–4 s;
+  imagem sempre em tela cheia; Wan em 576×1024 e o mesmo acabamento em todos os clipes. `rostos.py` lê imagem parada
+  direto (o OpenCV tratava `cena1.png` como sequência e media o rosto errado).
 
 ### 2026-11-30 — Ajustes antes da Parte C
 - Nota de potencial em **lotes de 10**, resposta validada objeto por objeto e 1 nova tentativa; produto sem nota fica
