@@ -388,7 +388,6 @@ tr.clicavel:hover td { background: var(--cartao-2); }
 .cena-sb .quadro-final form { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
 .cena-sb .quadro-final label { display: flex; flex-direction: column; gap: 4px; }
 .cena-sb .quadro-final input { width: 100%; font-size: .8rem; }
-.cena-sb small.fraco a { color: var(--destaque); }
 
 /* C7: Premium (Flow) */
 .premium { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--borda); display: flex; flex-direction: column; gap: 10px; }
