@@ -245,7 +245,7 @@
     "inputs": {
       "cfg": 1,
       "model": [
-        "129:127",
+        "129:200",
         0
       ],
       "positive": [
@@ -350,7 +350,7 @@
         0
       ],
       "resize_type.crop": "center",
-      "scale_method": "nearest-exact",
+      "scale_method": "lanczos",
       "input": [
         "31",
         0
@@ -373,7 +373,7 @@
         0
       ],
       "resize_type.crop": "center",
-      "scale_method": "nearest-exact",
+      "scale_method": "lanczos",
       "input": [
         "39",
         0
@@ -386,7 +386,7 @@
   "129:113": {
     "class_type": "PrimitiveInt",
     "inputs": {
-      "value": 1280
+      "value": 704
     },
     "_meta": {
       "title": "Width"
@@ -395,7 +395,7 @@
   "129:98": {
     "class_type": "PrimitiveInt",
     "inputs": {
-      "value": 720
+      "value": 1216
     },
     "_meta": {
       "title": "height"
@@ -502,7 +502,7 @@
   "129:127": {
     "class_type": "CheckpointLoaderSimple",
     "inputs": {
-      "ckpt_name": "ltx-2.3-22b-distilled-fp8.safetensors"
+      "ckpt_name": "ltx-2.3-22b-dev-fp8.safetensors"
     },
     "_meta": {
       "title": "CheckpointLoaderSimple"
@@ -511,7 +511,7 @@
   "129:126": {
     "class_type": "LTXVAudioVAELoader",
     "inputs": {
-      "ckpt_name": "ltx-2.3-22b-distilled-fp8.safetensors"
+      "ckpt_name": "ltx-2.3-22b-dev-fp8.safetensors"
     },
     "_meta": {
       "title": "LTXVAudioVAELoader"
@@ -521,7 +521,7 @@
     "class_type": "LTXAVTextEncoderLoader",
     "inputs": {
       "text_encoder": "gemma_3_12B_it_fp4_mixed.safetensors",
-      "ckpt_name": "ltx-2.3-22b-distilled-fp8.safetensors",
+      "ckpt_name": "ltx-2.3-22b-dev-fp8.safetensors",
       "device": "default"
     },
     "_meta": {
@@ -543,6 +543,20 @@
     },
     "_meta": {
       "title": "ComfyMathExpression"
+    }
+  },
+  "129:200": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "ltx_2.3_22b_distilled_1.1_lora_dynamic_fro09_avg_rank_111_bf16.safetensors",
+      "strength_model": 0.5,
+      "model": [
+        "129:127",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "LoRA distilled (FindFlow: checkpoint dev + LoRA, sem o distilled de 29,5 GB)"
     }
   }
 }

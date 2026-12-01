@@ -635,6 +635,17 @@ Este README é atualizado a cada etapa nova.
 
 ## Histórico de mudanças
 
+### 2026-11-30 — Parte C (em andamento): realismo dos clipes
+- **Nota de realismo** (juiz de vídeo): cada clipe recebe de 1 a 10 (mínimo 7, `comfy.video.juiz.nota_minima`); abaixo
+  disso é refeito com outro seed até 2 vezes e, se continuar ruim, a cena usa uma **foto real limpa do anúncio** com zoom
+  suave (`comfy.video.juiz.reprovado: "foto"`). Clipe "congelado" é medido no PC (freezedetect) e avisado ao juiz.
+- **Fotos reais no vídeo**: o roteiro lista `fotos_limpas` (sem preço, %, selo ou texto) e pode pôr `"foto_real": N` em
+  até 2 cenas de detalhe/benefício/prova por versão.
+- **Prompt dos clipes** com câmera na mão, movimento contínuo, um só sujeito se mexendo e negativos de realismo.
+- **A/B de modelos de vídeo**: `node scripts/comfy/ab.mjs <imagem> <pasta> <prompt.txt> a,b,c,d` (LTX atual, LTX qualidade,
+  Wan 2.2 + Lightning, LTX first/last frame) → mp4 de cada, `lado_a_lado.mp4`, `folha_contato.jpg` e `ab.json` com os tempos.
+- Templates do ComfyUI viram workflow da esteira com `node scripts/comfy/converter.mjs <template.json> <saida.json>`.
+
 ### 2026-11-30 — Ajustes antes da Parte C
 - Nota de potencial em **lotes de 10**, resposta validada objeto por objeto e 1 nova tentativa; produto sem nota fica
   FORA do ranking. Bloqueio também pela **categoria** (Health › Food Supplement e subcategorias, vitaminas).

@@ -146,6 +146,19 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
   - [ ] **B8** a última leitura NÃO tinha guardado os dados dos produtos (só os itemIds) → agora a mineração grava
     `dados/leitura.json` e `node src/calibracao.js --dos-dados` refaz o ranking sem a API. Não há tarefa agendada no
     Windows (agenda desligada): falta decidir quando fazer a leitura que alimenta o ranking novo.
+  - [ ] **Parte C** (branch `v2-realismo`, worktree `C:FindFlowapp-fase5`; não juntado na v2-1clique ainda)
+    - [x] conversor de templates (`scripts/comfy/converter.mjs`: UI com subgrafos → API, dynamic combos, defaults);
+      workflows `comfy/ltx_flf2v_api.json` (dev-fp8 + LoRA distilled 0,5, 704x1216), `ltx_ia2v_api.json`,
+      `wan22_i2v_api.json`, `wan22_flf2v_api.json`; `workflowVideoFLF` + `mapa.video_flf`.
+    - [x] **C3** regras de cena no prompt do clipe (câmera na mão, contínuo, um sujeito, rodas girando) + negativo de realismo; skill.
+    - [x] **C5** nota de realismo 1–10 (mínima 7), freezedetect, 3 rodadas, depois foto real limpa com zoom suave.
+    - [x] **C6** `fotos_limpas` + `foto_real` (detalhe/benefício/prova, máx. 2 por versão).
+    - [x] **C4 A/B** (2026-11-30, `C:FindFlowabobo|camisa`): robô a/b/c nota 7, d (FLF2V) 4 — o quadro final do Qwen
+      mudou o sofá; camisa a/b 6 (calça e botões mudam no giro), c (Wan) 7 e a única meia-volta fiel, d 7 (giro de 360°
+      e espelho vazio que o juiz não viu). Tempos: LTX ~76–95 s, Wan+Lightning ~62 s, FLF2V 81–104 s (3 s de clipe).
+      **Aguardando a escolha do usuário** (padrão por tipo de cena).
+    - [ ] C1 no fluxo (quadro final), C2 IA2V (ID-LoRA avaliado: gera a própria fala → não serve; IA2V usa o nosso áudio),
+      C7 Premium (Flow), C8 robô + camisa completos.
 - [ ] **5. Interface nova (tela única)**
 - [ ] **6. Testes finais e entrega**
 

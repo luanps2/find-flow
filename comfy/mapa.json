@@ -187,5 +187,70 @@
       "no": "106",
       "_tipo": "SaveAudioAdvanced (flac)"
     }
+  },
+  "video_flf": {
+    "arquivo": "comfy/ltx_flf2v_api.json",
+    "descricao": "First/last frame (LTX-2.3, Parte C1): o clipe vai da imagem inicial à final. Checkpoint dev-fp8 + LoRA distilled 0,5 (montado pelo scripts/comfy/converter.mjs a partir do template video_ltx2_3_flf2v)",
+    "remover_nos": [],
+    "imagem_principal": {
+      "no": "31",
+      "campo": "image",
+      "_tipo": "LoadImage (primeiro quadro)"
+    },
+    "imagem_final": {
+      "no": "39",
+      "campo": "image",
+      "_tipo": "LoadImage (último quadro)"
+    },
+    "prompt": [
+      {
+        "no": "129:128",
+        "campo": "text",
+        "_tipo": "CLIPTextEncode (positivo)"
+      }
+    ],
+    "largura": {
+      "no": "129:113",
+      "campo": "value"
+    },
+    "altura": {
+      "no": "129:98",
+      "campo": "value"
+    },
+    "duracao_seg": {
+      "no": "129:102",
+      "campo": "value"
+    },
+    "fps": {
+      "no": "129:114",
+      "campo": "value"
+    },
+    "forca_guias": [
+      {
+        "no": "129:115",
+        "campo": "strength",
+        "_tipo": "LTXVAddGuide do 1º quadro"
+      },
+      {
+        "no": "129:111",
+        "campo": "strength",
+        "_tipo": "LTXVAddGuide do último quadro"
+      }
+    ],
+    "seed": [
+      {
+        "no": "129:100",
+        "campo": "noise_seed"
+      }
+    ],
+    "negativo": {
+      "no": "129:112",
+      "campo": "text",
+      "acrescentar": "text, captions, subtitles, letters, words, writing, typography, watermark, CGI, 3D render, plastic skin, morphing, warping, frozen person, static hands, floating objects, sliding without wheels turning, extra limbs"
+    },
+    "saida": {
+      "no": "68",
+      "_tipo": "SaveVideo"
+    }
   }
 }
