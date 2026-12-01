@@ -31,8 +31,8 @@ export function clipesNecessarios(roteiro, quais) {
 /** Clipes que ainda faltam. cfg pode ser o config ou direto "todas"/"gancho". */
 export function clipesFaltando(pasta, cfg, roteiro = lerRoteiro(pasta)) {
   const quais = typeof cfg === 'string' ? cfg : cenasAnimadas(cfg);
-  // cena reprovada pelo juiz de vídeo nas 2 rodadas: usa a imagem (Ken Burns), não gera de novo
-  const usarImagem = new Set(Object.entries(lerJson(path.join(pasta, 'clipes', 'juiz_video.json'))?.cenas ?? {}).filter(([, c]) => c.final === 'imagem').map(([n]) => Number(n)));
+  // cena reprovada pelo juiz de vídeo na última rodada: usa a foto real (ou a imagem), não gera de novo
+  const usarImagem = new Set(Object.entries(lerJson(path.join(pasta, 'clipes', 'juiz_video.json'))?.cenas ?? {}).filter(([, c]) => c.final === 'imagem' || c.final === 'foto').map(([n]) => Number(n)));
   return clipesNecessarios(roteiro, quais).filter((n) => !acharClipeCena(pasta, n) && !usarImagem.has(n));
 }
 

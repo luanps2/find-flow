@@ -15,6 +15,7 @@ import { atualizarStatus, atualizarMaterial, contarMaterial, temImagem, videosPr
 import { duracaoMidia, infoVideo } from './exec.js';
 import { criarLog } from './log.js';
 import { acharImagemCena, acharClipeCena } from './storyboard.js';
+import { lerJuizVideo } from './juiz_video.js';
 import { registrarTempo } from './tempos.js';
 
 const EXT_FONTE = new Set(['.ttf', '.otf', '.ttc']);
@@ -86,13 +87,17 @@ function resolverCenas(pasta, cenasRoteiro, material, log) {
   const proximaFoto = () => (material.foto.length ? material.foto[usadas++ % material.foto.length] : null);
   const resultado = [];
   const avisos = [];
+  const juizVideo = lerJuizVideo(pasta);
 
   cenasRoteiro.forEach((cena, i) => {
     const n = i + 1;
     const num = Number(cena.imagem);
     const clipe = acharClipeCena(pasta, num);
-    let caminho = clipe ?? acharImagemCena(pasta, num);
+    // C5: clipe reprovado no realismo → a FOTO REAL do anúncio com zoom suave (no lugar da imagem gerada)
+    const fotoReal = !clipe && juizVideo.cenas?.[num]?.final === 'foto' ? proximaFoto() : null;
+    let caminho = clipe ?? fotoReal ?? acharImagemCena(pasta, num);
     let tipo = clipe ? 'clipe' : 'foto';
+    if (fotoReal) avisos.push(`cena ${n}: clipe reprovado no realismo — usando a foto real ${path.basename(fotoReal)}`);
     if (!caminho) {
       caminho = proximaFoto() ?? material.melhorFoto;
       tipo = 'foto';

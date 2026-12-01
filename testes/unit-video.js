@@ -286,3 +286,31 @@ test('CTA: o clipe termina aberto (sem push-in) e o juiz lê o campo do espelho'
   assert.equal(j[5].espelho, 'impossivel');
   assert.match(promptImagem({ prompt_imagem: 'in front of the mirror', sem_espelho: true }, {}), /There is NO mirror/);
 });
+
+// ---------------- C5: nota de realismo do juiz de vídeo ----------------
+import { lerRespostaJuizVideo, segundosParado, notaMinima } from '../src/juiz_video.js';
+import { ffmpeg as rodarFfmpeg } from '../src/exec.js';
+
+test('C5: nota de realismo — abaixo da mínima reprova; sem nota vale o "ok" antigo', () => {
+  const r = lerRespostaJuizVideo('ok: [{"cena":1,"nota":8,"problema":""},{"cena":2,"nota":6.5,"problema":"mãos derretem"},{"cena":3,"ok":false,"problema":"x"},{"cena":4,"nota":"abc"}]', 7);
+  assert.deepEqual([r[1].ok, r[1].nota], [true, 8]);
+  assert.deepEqual([r[2].ok, r[2].nota], [false, 6.5]);
+  assert.equal(r[3].ok, false);
+  assert.deepEqual([r[4].ok, r[4].nota], [true, null]);
+  assert.equal(notaMinima({}), 7);
+  assert.equal(notaMinima({ comfy: { video: { juiz: { nota_minima: 8 } } } }), 8);
+});
+
+test('C5: clipe parado é medido (freezedetect) e o clipe em movimento não', async () => {
+  const pasta = mkdtempSync(path.join(os.tmpdir(), 'parado-'));
+  try {
+    const parado = path.join(pasta, 'parado.mp4');
+    const mexe = path.join(pasta, 'mexe.mp4');
+    await rodarFfmpeg(['-f', 'lavfi', '-i', 'color=c=gray:s=160x284:d=3:r=25', '-pix_fmt', 'yuv420p', parado]);
+    await rodarFfmpeg(['-f', 'lavfi', '-i', 'testsrc2=s=160x284:d=3:r=25', '-pix_fmt', 'yuv420p', mexe]);
+    assert.ok((await segundosParado(parado)) >= 2.4);
+    assert.ok((await segundosParado(mexe)) < 0.5);
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+});

@@ -361,15 +361,15 @@ export async function produzirDia({
     }
 
     // juiz de vídeo: 3 quadros de cada clipe contra a foto real (1 chamada por produto por rodada);
-    // reprovado → outro seed; reprovado de novo → a cena usa a imagem (Ken Burns)
+    // nota de realismo < mínima → outro seed (até 2 vezes); reprovado na última rodada → a foto real com zoom suave
     if (cfg.comfy.video.juiz?.ativo && localizarClaude(cfg)) {
-      const maxRodadas = Math.max(1, Number(cfg.comfy.video.juiz.rodadas) || 2);
+      const maxRodadas = Math.max(1, Number(cfg.comfy.video.juiz.rodadas) || 3);
       for (const p of ativos.filter((x) => !ehTeste(x))) {
         for (let rodada = 1; rodada <= maxRodadas; rodada++) {
           aoEvento({ tipo: 'etapa', etapa: 'clipes', estado: 'rodando', mensagem: `conferindo os clipes (rodada ${rodada})` });
           const j = await julgarClipes({ pasta: p, cfg, rodada, aoLinha: linha });
           if (j.erro) { falha(`${path.basename(p)}: juiz de vídeo — ${j.erro}`); break; }
-          if (j.trocadosPorImagem.length) linha(`${path.basename(p)}: cena(s) ${j.trocadosPorImagem.join(', ')} com a imagem (clipe reprovado 2 vezes)`);
+          if (j.trocadosPorImagem.length) linha(`${path.basename(p)}: cena(s) ${j.trocadosPorImagem.join(', ')} com a foto real (clipe reprovado ${maxRodadas} vezes)`);
           if (!j.reprovados.length) break;
           linha(`${path.basename(p)}: refazendo ${j.reprovados.length} clipe(s) reprovado(s) com outro seed`);
           const r = await gerarClipesProduto({ pasta: p, cfg, aoLinha: linha });

@@ -222,7 +222,9 @@ const PADRAO = {
       duracao_seg: 3,
       cenas_animadas: 'todas', // todas | gancho
       // juiz de vídeo: o Claude confere 3 quadros de cada clipe (1 chamada por rodada); reprovado → outro seed
-      juiz: { ativo: true, rodadas: 2, timeout_seg: 600 },
+      // C5: nota de realismo 1–10; abaixo de nota_minima → outro seed (até rodadas-1 vezes); depois → reprovado
+      // ('foto' = foto real do anúncio com zoom suave | 'imagem' = imagem da cena com Ken Burns)
+      juiz: { ativo: true, rodadas: 3, nota_minima: 7, reprovado: 'foto', timeout_seg: 600 },
     },
   },
 };
