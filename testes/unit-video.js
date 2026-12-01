@@ -314,3 +314,21 @@ test('C5: clipe parado é medido (freezedetect) e o clipe em movimento não', as
     rmSync(pasta, { recursive: true, force: true });
   }
 });
+
+// ---------------- C6: foto real do anúncio na cena ----------------
+import { validarRoteiro as validarC6 } from '../src/roteiro.js';
+import { clipesNecessarios as clipesC6 } from '../src/clipes.js';
+
+test('C6: foto_real só em detalhe/benefício/prova, só foto limpa e no máximo 2 por versão; sem clipe nessa cena', () => {
+  const sb = ['gancho', 'problema', 'detalhe', 'beneficio', 'prova', 'cta'].map((papel, i) => ({ cena: i + 1, papel, prompt_imagem: 'x', prompt_movimento: 'y', legenda_cena: 'z', estado_produto: 'w' }));
+  const cena = (imagem, extra = {}) => ({ imagem, texto_tela: `Título ${imagem}`, emoji: '🤖', narracao: `fala diferente número ${imagem}`, ...extra });
+  const rot = (cenas, limpas = [1, 2]) => ({ formato: 'produto', fotos_limpas: limpas, storyboard: sb, versoes: [{ id: 'v1', cenas }] });
+  const cfg = { bloqueio_valores: { acao: 'erro', padroes: [] }, post: {} };
+  const erros = (r) => validarC6(r, cfg).erros.filter((e) => /foto/.test(e));
+  assert.deepEqual(erros(rot([1, 2, cena(3, { foto_real: 1 }), cena(4, { foto_real: 2 }), 5, 6].map((c) => (typeof c === 'number' ? cena(c) : c)))), []);
+  assert.match(erros(rot([cena(1, { foto_real: 1 }), cena(2), cena(3), cena(4), cena(5), cena(6)])).join(), /só em detalhe/);
+  assert.match(erros(rot([cena(1), cena(2), cena(3, { foto_real: 3 }), cena(4), cena(5), cena(6)])).join(), /fotos_limpas/);
+  assert.match(erros(rot([cena(1), cena(2), cena(3, { foto_real: 1 }), cena(4, { foto_real: 2 }), cena(5, { foto_real: 1 }), cena(6)])).join(), /máx\. 2/);
+  const r = rot([cena(1), cena(2), cena(3, { foto_real: 1 }), cena(4), cena(5), cena(6)]);
+  assert.deepEqual(clipesC6(r, 'todas'), [1, 2, 4, 5, 6]);
+});

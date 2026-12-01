@@ -10,6 +10,11 @@ import { listarFolhas } from './modelos.js';
 
 /** Papéis fixos das 6 cenas do storyboard premium. */
 export const PAPEIS = ['gancho', 'problema', 'detalhe', 'beneficio', 'prova', 'cta'];
+/** C6: cenas que podem usar a foto real do anúncio (campo foto_real da cena da versão). */
+export const PAPEIS_FOTO_REAL = ['detalhe', 'beneficio', 'prova'];
+export const MAX_FOTO_REAL = 2;
+/** Fotos do anúncio conferidas como limpas (sem preço, %, selo, texto promocional ou colagem): números em fotos/. */
+export const fotosLimpas = (roteiro) => (Array.isArray(roteiro?.fotos_limpas) ? roteiro.fotos_limpas.map(Number).filter((n) => Number.isInteger(n) && n >= 1) : []);
 export const MAX_LEGENDA_CENA = 70; // caracteres (cabe em 3 linhas na prancha)
 export const FORMATOS = ['pessoa', 'ugc_pov', 'produto'];
 export const NICHOS = ['papelaria', 'infantil', 'beleza', 'moda', 'casa', 'organizacao', 'tech', 'fitness', 'pet', 'alimentos'];
@@ -165,6 +170,14 @@ export function validarRoteiro(roteiro, cfg, { folhas = null } = {}) {
         const img = Number(c.imagem);
         if (!Number.isInteger(img) || img < 1 || img > totalImagens) erros.push(`${p} cena ${n}: "imagem" ${c.imagem} não existe no storyboard (1 a ${totalImagens})`);
       }
+      // C6: foto real do anúncio no lugar da imagem gerada (só detalhe/benefício/prova; máx. MAX_FOTO_REAL por versão)
+      if (c.foto_real != null) {
+        const f = Number(c.foto_real);
+        const papel = PAPEIS[Number(c.imagem) - 1];
+        if (!Number.isInteger(f) || f < 1) erros.push(`${p} cena ${n}: "foto_real" ${c.foto_real} inválida (número da foto em fotos/, a partir de 1)`);
+        else if (!PAPEIS_FOTO_REAL.includes(papel)) erros.push(`${p} cena ${n}: foto real só em detalhe, benefício ou prova (esta é ${papel ?? '?'})`);
+        else if (!fotosLimpas(roteiro).includes(f)) erros.push(`${p} cena ${n}: a foto ${f} não está em "fotos_limpas" (só foto sem preço, %, selo ou texto promocional)`);
+      }
       const fala = String(c.narracao ?? '').trim();
       if (!fala) avisos.push(`${p} cena ${n}: sem narração`);
       if (PRIMEIRA_PESSOA.test(fala)) erros.push(`${p} cena ${n}: depoimento em 1ª pessoa ("${fala.match(PRIMEIRA_PESSOA)[0]}") — a voz é de IA, fale com o espectador`);
@@ -187,6 +200,8 @@ export function validarRoteiro(roteiro, cfg, { folhas = null } = {}) {
         erros.push(`${p} cena ${n}: emoji genérico "${c.emoji}" no título (use um ligado ao produto)`);
       }
     });
+    const comFoto = v.cenas.filter((c) => c.foto_real != null).length;
+    if (comFoto > MAX_FOTO_REAL) erros.push(`${p}: ${comFoto} cenas com foto real (máx. ${MAX_FOTO_REAL} por versão)`);
     // ordem: gancho abre, problema em 2º (antes da solução), CTA fecha
     const ordem = v.cenas.map((c) => Number(c.imagem));
     if (esperadas === PAPEIS.length && ordem.length === esperadas) {

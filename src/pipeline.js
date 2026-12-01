@@ -10,7 +10,7 @@ import { escolherMusica } from './musica.js';
 import { revisarProduto, aplicarCorrecoes } from './revisao.js';
 import { localizarClaude } from './claude.js';
 import { gerarPost, validarTextoPost } from './post.js';
-import { validarRoteiro, PAPEIS } from './roteiro.js';
+import { validarRoteiro, PAPEIS, fotosLimpas } from './roteiro.js';
 import { atualizarStatus, atualizarMaterial, contarMaterial, temImagem, videosProntos, lerStatus, EXT_IMAGEM } from './status.js';
 import { duracaoMidia, infoVideo } from './exec.js';
 import { criarLog } from './log.js';
@@ -88,13 +88,24 @@ function resolverCenas(pasta, cenasRoteiro, material, log) {
   const resultado = [];
   const avisos = [];
   const juizVideo = lerJuizVideo(pasta);
+  const limpas = fotosLimpas(lerJson(path.join(pasta, 'roteiro.json'), false)).map((k) => material.foto[k - 1]).filter(Boolean);
+  let usadasLimpas = 0;
+  const proximaLimpa = () => (limpas.length ? limpas[usadasLimpas++ % limpas.length] : null);
 
   cenasRoteiro.forEach((cena, i) => {
     const n = i + 1;
     const num = Number(cena.imagem);
+    // C6: a versão pediu a foto real do anúncio nesta cena (zoom suave, sem clipe)
+    const pedida = cena.foto_real != null ? material.foto[Number(cena.foto_real) - 1] : null;
+    if (cena.foto_real != null && !pedida) avisos.push(`cena ${n}: foto_real ${cena.foto_real} não existe em fotos/ — usando a cena do storyboard`);
+    if (pedida) {
+      resultado.push({ ...cena, tipo: 'foto', caminho: pedida, numero: n, papel: PAPEIS[num - 1] ?? null, foto_real: true });
+      return;
+    }
     const clipe = acharClipeCena(pasta, num);
     // C5: clipe reprovado no realismo → a FOTO REAL do anúncio com zoom suave (no lugar da imagem gerada)
-    const fotoReal = !clipe && juizVideo.cenas?.[num]?.final === 'foto' ? proximaFoto() : null;
+    // (só foto limpa — sem preço, %, selo —, conferida no roteiro; sem nenhuma, fica a imagem da cena)
+    const fotoReal = !clipe && juizVideo.cenas?.[num]?.final === 'foto' ? proximaLimpa() : null;
     let caminho = clipe ?? fotoReal ?? acharImagemCena(pasta, num);
     let tipo = clipe ? 'clipe' : 'foto';
     if (fotoReal) avisos.push(`cena ${n}: clipe reprovado no realismo — usando a foto real ${path.basename(fotoReal)}`);

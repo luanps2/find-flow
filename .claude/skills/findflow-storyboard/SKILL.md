@@ -89,6 +89,11 @@ Campos de cada item: `cena`, `papel`, `estado_produto`, `prompt_imagem`, `prompt
   its exact shape, nothing appears or disappears". Movimentos bons: deslocamento curto, mão que aperta/abre/vira,
   câmera com push-in lento, órbita lenta, pan curto. Nada de cortes, zoom exagerado, troca de cenário, pessoa
   falando para a câmera, objetos atravessando superfícies, duplicando ou mudando de forma.
+  **Regras de cena (Parte C3):** escreva em ordem cronológica (o que acontece primeiro, depois) e inclua o SOM da
+  ação ("a soft electric hum", "the rustle of fabric"); movimento natural e CONTÍNUO do 1º ao último quadro — pessoa
+  respira, pisca e se mexe, nada congela; **um só sujeito se mexe** (o robô anda e a mão fica quase parada, ou a mão
+  mexe e o produto fica); nada de objeto complexo na mão (várias peças, cabos, embalagens abrindo); o que rola tem as
+  rodas girando; sensação de celular na mão (leve balanço), não câmera de cinema.
 - `legenda_cena` (português, até 70 caracteres, obrigatória): o que a cena mostra ("Robô idali Life limpando
   debaixo do sofá"). É o texto técnico da prancha; **nunca é desenhado na imagem**.
 
@@ -104,6 +109,15 @@ Campos de cada item: `cena`, `papel`, `estado_produto`, `prompt_imagem`, `prompt
   "cabelo liso para sempre", antes/depois) — nem na narração, nem no título, nem nas imagens.
 - Espelho: só use quando o reflexo for simples e fisicamente possível (a pessoa diante do espelho, refletida do lado
   certo). O juiz reprova reflexo impossível; na 2ª reprovação a esteira troca a cena por um enquadramento sem espelho.
+
+### Fotos reais do anúncio (`fotos_limpas`, `foto_real`) — Parte C6
+- Olhe as fotos em `fotos/` e liste em `fotos_limpas` (números, a partir de 1, na ordem dos nomes) só as **limpas**:
+  foto de verdade do produto, sem preço, "%", selo, faixa, carimbo, texto promocional, colagem ou montagem.
+  Nenhuma limpa → `"fotos_limpas": []`.
+- Numa versão, uma cena de **detalhe, benefício ou prova** pode usar a foto real no lugar da imagem gerada: `"foto_real": 2`
+  na cena (a foto entra com zoom suave, sem clipe). **No máximo 2 por versão**, e só foto de `fotos_limpas`. Use quando
+  a foto mostra melhor o detalhe (textura, botões, etiqueta de tamanho) do que a imagem gerada.
+- Quando um clipe é reprovado no realismo 3 vezes, a esteira também usa uma foto de `fotos_limpas`.
 
 ## 3. Versões (o pedido diz quantas; sem indicação, 2)
 Cada versão: `id`, `cenas` (6 itens `{imagem, texto_tela, emoji, narracao}`) e `post`. Não ponha `voz` nem
@@ -153,6 +167,7 @@ Cada versão: `id`, `cenas` (6 itens `{imagem, texto_tela, emoji, narracao}`) e 
   "objecao": "Funciona mesmo debaixo dos móveis?",
   "ambiente_en": "bright living room with a beige fabric sofa, light wooden floor, white walls, window with soft daylight",
   "cena_mestre": 4,
+  "fotos_limpas": [1, 3],
   "storyboard": [
     { "cena": 1, "papel": "gancho", "estado_produto": "out of the dock, driving under the sofa",
       "prompt_imagem": "low angle photorealistic smartphone photo of the robot vacuum driving out from under a beige sofa on a light wooden floor, natural window light, real lived-in living room; realistic scale, nothing floating",
@@ -163,6 +178,7 @@ Cada versão: `id`, `cenas` (6 itens `{imagem, texto_tela, emoji, narracao}`) e 
     { "id": "v1",
       "cenas": [
         { "imagem": 1, "texto_tela": "Limpa até debaixo do sofá", "emoji": "🤖", "narracao": "Olha onde esse robô chega." },
+        { "imagem": 3, "foto_real": 3, "texto_tela": "Sensor a laser no topo", "emoji": "🤖", "narracao": "Ele mapeia a casa sozinho." },
         { "imagem": 6, "texto_tela": "PEGA O SEU NO CARRINHO", "emoji": "🧹", "narracao": "Toca no carrinho aqui embaixo!" }
       ],
       "post": { "emojis": ["🤖", "🧹"], "hashtags": ["#roboaspirador", "#limpezadacasa", "#casainteligente"] } }

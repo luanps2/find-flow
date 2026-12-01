@@ -23,7 +23,8 @@ export function clipesNecessarios(roteiro, quais) {
   if (!ehStoryboard(roteiro)) return [];
   const nums = new Set();
   for (const v of lerVersoes(roteiro)) {
-    for (const c of quais === 'gancho' ? v.cenas.slice(0, 1) : v.cenas) if (c.imagem != null) nums.add(Number(c.imagem));
+    // C6: cena com foto_real usa a foto do anúncio (sem clipe)
+    for (const c of quais === 'gancho' ? v.cenas.slice(0, 1) : v.cenas) if (c.imagem != null && c.foto_real == null) nums.add(Number(c.imagem));
   }
   return [...nums].sort((a, b) => a - b);
 }
