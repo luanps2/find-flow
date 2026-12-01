@@ -100,14 +100,22 @@ async function cenaClipe({ arquivo, quadros, duracao, saida, cfg, punch, abertur
   const { largura: L, altura: A, fps } = cfg.video;
   // clipe mais curto que a cena: desacelera até 1,3× (nunca quadro congelado, regra do editor); só passa disso congela
   let lento = 1;
+  let sobra = 0;
   try {
     const d = await duracaoMidia(arquivo);
     if (d > 0 && d < duracao) lento = Math.min(1.3, duracao / d);
+    sobra = d > 0 ? duracao - d * lento : 0;
   } catch { /* sem duração: segue sem desacelerar */ }
+  // cena mais longa que o clipe (ex.: herdou a fala de uma cena removida): o trecho além do clipe ganha um push-in
+  // lento sobre o último quadro (Ken Burns), em vez de ficar congelado — "nada parado por mais de 3 s"
+  const T0 = Math.max(0, duracao - sobra);
+  const empurra = sobra > 0.15
+    ? `,zoompan=z='if(lt(ot,${T0.toFixed(3)}),1,1+0.06*(ot-${T0.toFixed(3)})/${sobra.toFixed(3)})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${L}x${A}:fps=${fps}`
+    : '';
   const filtro =
     `[0:v]${lento > 1.001 ? `setpts=${lento.toFixed(4)}*PTS,` : ''}fps=${fps},scale=${L}:${A}:force_original_aspect_ratio=increase:flags=lanczos,crop=${L}:${A},` +
-    // tpad congela o último quadro caso o clipe seja mais curto que a narração
-    `tpad=stop_mode=clone:stop_duration=${(duracao + 1).toFixed(3)}` +
+    // tpad estende o último quadro caso o clipe seja mais curto que a narração (com o push-in acima, não fica parado)
+    `tpad=stop_mode=clone:stop_duration=${(duracao + 1).toFixed(3)}${empurra}` +
     `${filtroZoomPunch(cfg, punch, abertura)}${look ? `,${look}` : ''},setsar=1,format=yuv420p[v]`;
 
   await ffmpeg(['-i', arquivo, '-filter_complex', filtro, '-map', '[v]', '-frames:v', String(quadros),
