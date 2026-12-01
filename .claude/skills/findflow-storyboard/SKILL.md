@@ -115,8 +115,9 @@ Campos de cada item: `cena`, `papel`, `estado_produto`, `prompt_imagem`, `prompt
 ### Fala na câmera (Parte C2)
 - Nos formatos `pessoa` e `ugc_pov`, as cenas de **gancho e prova** (e o CTA, quando não for roupa) podem ter a modelo
   FALANDO a narração para a câmera: a esteira sincroniza a boca com a voz (LTX IA2V). Isso só acontece em **plano médio**
-  (do peito para cima, rosto grande, olhando para a câmera): escreva esses `prompt_imagem` como "medium shot … looking
-  at the camera". Em corpo inteiro a cena fica com o clipe normal (a boca não sincroniza com o rosto pequeno).
+  (do peito para cima, rosto grande, olhando para a câmera): escreva esses `prompt_imagem` como "medium close-up from
+  the chest up … looking at the camera" (a esteira reforça o enquadramento no gancho e na prova do formato `pessoa`;
+  "medium shot" sozinho saiu dos joelhos para cima). Em corpo inteiro a cena fica com o clipe normal.
 - Roupa: o CTA continua aberto, com o look inteiro (sem fala). Narração dessas cenas em 2ª pessoa, como uma conversa
   ("olha essa camisa…"), nunca depoimento ("eu comprei").
 

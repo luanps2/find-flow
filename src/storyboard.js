@@ -179,6 +179,11 @@ export function montarPrompt(item, roteiro = {}, refs = {}) {
     `Keep the product exactly identical to image 1: same shape, colors, ${logo ? `logo "${logo}", ` : 'logo, '}textures, details and proportions. Do not add, remove or redesign any part of the product.`,
     r.detalhe ? `Image ${r.detalhe} is a close-up of the same product: use it only as reference for the logo and fine details.` : null,
     item.sem_espelho ? 'There is NO mirror and no reflective surface in this shot: frame it differently, without any mirror.' : null,
+    // C2: cena em que a pessoa FALA (boca sincronizada) precisa de rosto grande — "medium shot" sozinho virou joelhos
+    // para cima no teste de 2026-12-01 (rosto com 9% da altura) e a fala não entrou
+    formato === 'pessoa' && ['gancho', 'prova'].includes(item.papel)
+      ? 'Framing: medium close-up from the chest up, the face large and sharp in the upper third of the frame, looking into the camera, mouth relaxed and visible; the product still clearly visible on the body.'
+      : null,
     'Natural light, real lived-in place, subtle natural imperfections; realistic scale and physics: nothing floating, no duplicated parts, plausible hand contact, coherent shadows and reflections.',
     'Any person must be a generic anonymous adult, never a real or famous person.',
     'Single photo, no text, no captions, no watermark, no price tags. Keep the top and bottom of the frame free of important details.',
