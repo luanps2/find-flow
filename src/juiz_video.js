@@ -13,6 +13,7 @@ import { lerJson } from './dados.js';
 import { criarLog } from './log.js';
 import { acharClipeCena, fotosDoProduto, lerRoteiro } from './storyboard.js';
 import { referenciaFolha } from './modelos.js';
+import { fotosLimpas } from './roteiro.js';
 
 export const CRITERIO_VIDEO = [
   'o produto continua igual à foto real em todos os quadros (forma, cores, logo, número de peças)',
@@ -172,12 +173,13 @@ export async function julgarClipes({ pasta, cfg, rodada = 1, perguntar = pergunt
     out.julgados++;
     if (r.ok) {
       j.cenas[n] = { ok: true, nota: r.nota, problema: r.problema, rodada, final: 'clipe', mtime: Math.round(statSync(clipe).mtimeMs) };
+      log.info(`Juiz de vídeo cena ${n}: nota ${r.nota ?? '?'} — aprovado${r.problema ? ` (${r.problema})` : ''}`);
       continue;
     }
     // reprovado: tira o clipe de clipes/ (a geração faz outro com seed novo) ou, na última rodada, usa a foto real
     renameSync(clipe, path.join(path.dirname(clipe), `cena${n}.reprovado${rodada}.mp4`));
     const ultima = rodada >= maxRodadas;
-    const final = ultima ? (cfg.comfy.video.juiz?.reprovado === 'imagem' ? 'imagem' : 'foto') : 'refazer';
+    const final = ultima ? (cfg.comfy.video.juiz?.reprovado === 'imagem' || !fotosLimpas(roteiro).length ? 'imagem' : 'foto') : 'refazer';
     j.cenas[n] = { ok: false, nota: r.nota, problema: r.problema, rodada, final };
     (ultima ? out.trocadosPorImagem : out.reprovados).push(n);
     log.info(`Juiz de vídeo cena ${n}: nota ${r.nota ?? '?'} — ${r.problema}${ultima ? (final === 'foto' ? ' (fica a foto real com zoom suave)' : ' (fica a imagem com Ken Burns)') : ' (gerando de novo)'}`);

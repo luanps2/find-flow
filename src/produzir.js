@@ -383,7 +383,7 @@ export async function produzirDia({
           aoEvento({ tipo: 'etapa', etapa: 'clipes', estado: 'rodando', mensagem: `conferindo os clipes (rodada ${rodada})` });
           const j = await julgarClipes({ pasta: p, cfg, rodada, aoLinha: linha });
           if (j.erro) { falha(`${path.basename(p)}: juiz de vídeo — ${j.erro}`); break; }
-          if (j.trocadosPorImagem.length) linha(`${path.basename(p)}: cena(s) ${j.trocadosPorImagem.join(', ')} com a foto real (clipe reprovado ${maxRodadas} vezes)`);
+          if (j.trocadosPorImagem.length) linha(`${path.basename(p)}: cena(s) ${j.trocadosPorImagem.join(', ')} com a foto real ou a imagem (clipe reprovado ${maxRodadas} vezes)`);
           if (!j.reprovados.length) break;
           linha(`${path.basename(p)}: refazendo ${j.reprovados.length} clipe(s) reprovado(s) com outro seed`);
           const r = await gerarClipesProduto({ pasta: p, cfg, aoLinha: linha });
