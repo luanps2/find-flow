@@ -17,7 +17,6 @@ export const NEGATIVO_REALISMO = 'CGI, 3D render, plastic skin, morphing, warpin
 
 const SIGMAS_16 = '1.0, 0.996, 0.993, 0.99, 0.986, 0.981, 0.975, 0.965, 0.95, 0.925, 0.89, 0.84, 0.76, 0.64, 0.47, 0.25, 0.0';
 
-const lerWf = (arq) => JSON.parse(fs.readFileSync(path.join(RAIZ, 'comfy', arq), 'utf8'));
 
 export function variante(letra, { imagem, imagemFinal, prompt, segundos, seed }) {
   if (letra === 'd') {
@@ -35,16 +34,9 @@ export function variante(letra, { imagem, imagemFinal, prompt, segundos, seed })
     return { wf, no_saida };
   }
   if (letra === 'c') {
-    const wf = lerWf('wan22_i2v_api.json');
-    wf['97'].inputs.image = imagem;
-    wf['129:93'].inputs.text = prompt;
-    wf['129:89'].inputs.text = `${wf['129:89'].inputs.text}, ${NEGATIVO_REALISMO}`;
-    wf['129:98'].inputs.width = 480;
-    wf['129:98'].inputs.height = 832;
-    wf['129:161'].inputs.value = segundos;
-    wf['129:131'].inputs.value = true; // Lightning (4 passos)
-    wf['129:86'].inputs.noise_seed = seed;
-    return { wf, no_saida: '108' };
+    // o mesmo caminho da esteira (mapa.video_wan: Lightning ligado, negativo de realismo)
+    const { workflow: wf, no_saida } = workflowVideo({ imagem, prompt, largura: 480, altura: 832, duracao: segundos, fps: 16, seed, modelo: 'wan' });
+    return { wf, no_saida };
   }
   throw new Error(`variante desconhecida: ${letra}`);
 }

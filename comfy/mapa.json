@@ -78,7 +78,7 @@
     "negativo": {
       "no": "459:474",
       "campo": "negative_prompt",
-      "acrescentar": "white studio backdrop, seamless background, duplicated product, extra parts, floating objects, deformed hands, extra fingers, wrong scale, product in the middle of the room, letters, captions",
+      "acrescentar": "white studio backdrop, seamless background, duplicated product, extra parts, floating objects, deformed hands, extra fingers, wrong scale, product in the middle of the room, letters, captions, floating furniture, sofa part hovering without support, furniture without legs or base",
       "_tipo": "TextEncodeQwenImage21 — o FindFlow acrescenta isto ao negativo do workflow (realismo, Etapa R)"
     }
   },
@@ -134,7 +134,7 @@
     "negativo": {
       "no": "320:313",
       "campo": "text",
-      "acrescentar": "text, captions, subtitles, letters, words, writing, typography, watermark, CGI, 3D render, plastic skin, morphing, warping, frozen person, static hands, floating objects, sliding without wheels turning, extra limbs",
+      "acrescentar": "text, captions, subtitles, letters, words, writing, typography, watermark, CGI, 3D render, plastic skin, morphing, warping, frozen person, static hands, floating objects, sliding without wheels turning, extra limbs, furniture changing shape, furniture legs appearing, sofa legs appearing, objects changing shape, empty mirror, wrong reflection",
       "_tipo": "CLIPTextEncode (prompt negativo) — o FindFlow acrescenta isto ao texto do workflow"
     },
     "saida": {
@@ -246,10 +246,68 @@
     "negativo": {
       "no": "129:112",
       "campo": "text",
-      "acrescentar": "text, captions, subtitles, letters, words, writing, typography, watermark, CGI, 3D render, plastic skin, morphing, warping, frozen person, static hands, floating objects, sliding without wheels turning, extra limbs"
+      "acrescentar": "text, captions, subtitles, letters, words, writing, typography, watermark, CGI, 3D render, plastic skin, morphing, warping, frozen person, static hands, floating objects, sliding without wheels turning, extra limbs, furniture changing shape, furniture legs appearing, sofa legs appearing, objects changing shape, empty mirror, wrong reflection"
     },
     "saida": {
       "no": "68",
+      "_tipo": "SaveVideo"
+    }
+  },
+  "video_wan": {
+    "arquivo": "comfy/wan22_i2v_api.json",
+    "descricao": "Image to Video (Wan 2.2 14B I2V fp8 + Lightning 4 passos) — PADRÃO dos clipes desde a decisão do A/B (2026-11-30): pessoa e produto em movimento. Montado pelo scripts/comfy/converter.mjs a partir do template video_wan2_2_14B_i2v",
+    "remover_nos": [],
+    "imagem_principal": {
+      "no": "97",
+      "campo": "image",
+      "_tipo": "LoadImage"
+    },
+    "prompt": [
+      {
+        "no": "129:93",
+        "campo": "text",
+        "_tipo": "CLIPTextEncode (positivo)"
+      }
+    ],
+    "largura": {
+      "no": "129:98",
+      "campo": "width",
+      "_tipo": "WanImageToVideo"
+    },
+    "altura": {
+      "no": "129:98",
+      "campo": "height"
+    },
+    "duracao_seg": {
+      "no": "129:161",
+      "campo": "value",
+      "_tipo": "PrimitiveFloat (segundos; quadros = segundos × fps + 1)"
+    },
+    "fps": {
+      "no": "129:162",
+      "campo": "value",
+      "_tipo": "PrimitiveFloat"
+    },
+    "lightning": {
+      "no": "129:131",
+      "campo": "value",
+      "padrao": true,
+      "_tipo": "PrimitiveBoolean: true = LoRA Lightning 4 passos (false = 20 passos, ~5x mais lento)"
+    },
+    "seed": [
+      {
+        "no": "129:86",
+        "campo": "noise_seed",
+        "_tipo": "KSamplerAdvanced (1ª passada, high noise)"
+      }
+    ],
+    "negativo": {
+      "no": "129:89",
+      "campo": "text",
+      "acrescentar": "text, captions, subtitles, letters, words, writing, typography, watermark, CGI, 3D render, plastic skin, morphing, warping, frozen person, static hands, floating objects, sliding without wheels turning, extra limbs, furniture changing shape, furniture legs appearing, sofa legs appearing, objects changing shape, empty mirror, wrong reflection"
+    },
+    "saida": {
+      "no": "108",
       "_tipo": "SaveVideo"
     }
   }

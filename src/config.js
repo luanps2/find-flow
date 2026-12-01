@@ -216,9 +216,13 @@ const PADRAO = {
       max_referencias: 2, // foto principal (image_1) + um close de logo/detalhe (image_2)
     },
     video: {
+      // modelo dos clipes (decisão do A/B de 2026-11-30): 'wan' = Wan 2.2 14B + Lightning (padrão: pessoa e produto;
+      // único que mexeu escovinha, bebida e tecido de forma coerente) | 'ltx' = LTX-2.3 (fica para a fala com lip-sync, IA2V)
+      modelo: 'wan',
+      wan: { resolucoes: { padrao: [480, 832], rapida: [384, 672] }, fps: 16 },
       qualidade: 'padrao', // padrao | rapida
-      resolucoes: { padrao: [704, 1216], rapida: [512, 896] },
-      fps: 25,
+      resolucoes: { padrao: [704, 1216], rapida: [512, 896] }, // LTX
+      fps: 25, // LTX
       duracao_seg: 3,
       cenas_animadas: 'todas', // todas | gancho
       // juiz de vídeo: o Claude confere 3 quadros de cada clipe (1 chamada por rodada); reprovado → outro seed

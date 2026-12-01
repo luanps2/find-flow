@@ -18,6 +18,16 @@ import { lerJson } from './dados.js';
 /** Quais cenas viram clipe: "todas" | "gancho". */
 export const cenasAnimadas = (cfg) => (cfg.comfy.video.cenas_animadas === 'gancho' ? 'gancho' : 'todas');
 
+/** Modelo dos clipes: 'wan' (padrão) | 'ltx'. */
+export const modeloVideo = (cfg) => (cfg.comfy.video.modelo === 'ltx' ? 'ltx' : 'wan');
+
+/** Resolução e fps do modelo escolhido. */
+export function parametrosVideo(cfg) {
+  const v = cfg.comfy.video;
+  const m = modeloVideo(cfg) === 'wan' ? { resolucoes: v.wan?.resolucoes ?? { padrao: [480, 832] }, fps: v.wan?.fps ?? 16 } : v;
+  return { resolucao: m.resolucoes[v.qualidade] ?? m.resolucoes.padrao, fps: m.fps };
+}
+
 /** Números das imagens que viram clipe. */
 export function clipesNecessarios(roteiro, quais) {
   if (!ehStoryboard(roteiro)) return [];
@@ -102,8 +112,10 @@ export async function gerarClipesProduto({ pasta, cfg, teste = false, aoLinha = 
     out.falhas.push(`ComfyUI ${st.erro ?? 'indisponível'} — cenas com Ken Burns`);
     return out;
   }
-  const [largura, altura] = v.resolucoes[v.qualidade] ?? v.resolucoes.padrao;
-  aoLinha(`${nome}: ${faltam.length} clipe(s) no ComfyUI (${largura}x${altura}, ${v.duracao_seg}s)`);
+  const modelo = modeloVideo(cfg);
+  const pv = parametrosVideo(cfg);
+  const [largura, altura] = pv.resolucao;
+  aoLinha(`${nome}: ${faltam.length} clipe(s) no ComfyUI (${modelo === 'wan' ? 'Wan 2.2' : 'LTX-2.3'}, ${largura}x${altura}, ${v.duracao_seg}s)`);
   for (const n of faltam) {
     const imagem = acharImagemCena(pasta, n);
     const destino = path.join(pastaClipes, `cena${n}.mp4`);
@@ -113,7 +125,7 @@ export async function gerarClipesProduto({ pasta, cfg, teste = false, aoLinha = 
       const enviada = await enviarImagem(cfg, imagem, nomeUpload);
       const { workflow, seed, no_saida } = workflowVideo({
         imagem: enviada, prompt: montarPromptMovimento(roteiro.storyboard[n - 1], roteiro),
-        largura, altura, duracao: v.duracao_seg, fps: v.fps,
+        largura, altura, duracao: v.duracao_seg, fps: pv.fps, modelo,
       });
       const r = await executarWorkflow(cfg, workflow, { tipo: 'video', aoLinha });
       const saida = r.saidas.find((x) => x.no === no_saida) ?? r.saidas[0];

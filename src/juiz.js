@@ -19,6 +19,7 @@ export const CRITERIO_JUIZ = [
   'produto sem deformação (partes faltando, derretidas, duplicadas ou tortas)',
   'sem objetos estranhos e sem textos, letras ou marcas d\'água inventados',
   'cena coerente com a descrição pedida',
+  'móveis apoiados de verdade: sofá, mesa, cama e estante com pés ou base visível, nenhuma parte flutuando no ar (no vídeo a IA "conserta" e faz pés surgirem do nada)',
   'se há ESPELHO, o reflexo é fisicamente possível (a pessoa/objeto refletido do lado certo, ninguém "dentro" do espelho, reflexo que não falta)',
   'cena visualmente diferente das outras do storyboard (ângulo, enquadramento e ação próprios; não uma cópia de outra cena)',
 ];

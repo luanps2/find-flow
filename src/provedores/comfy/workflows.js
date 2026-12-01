@@ -85,16 +85,22 @@ export function workflowImagem({ fotos, prompt, largura, altura, seed = novaSeed
   return { workflow: wf, seed, no_saida: def.saida?.no };
 }
 
-/** Workflow de VÍDEO (image-to-video). imagem: valor de LoadImage já enviado. */
-export function workflowVideo({ imagem, prompt, largura, altura, duracao, fps, seed = novaSeed() }) {
+/**
+ * Workflow de VÍDEO (image-to-video). imagem: valor de LoadImage já enviado.
+ * modelo: 'wan' (Wan 2.2 + Lightning, padrão desde o A/B de 2026-11-30) | 'ltx' (LTX-2.3).
+ */
+export function workflowVideo({ imagem, prompt, largura, altura, duracao, fps, seed = novaSeed(), modelo = 'ltx' }) {
   const mapa = carregarMapa();
-  const def = mapa.video;
+  const def = modelo === 'wan' ? mapa.video_wan : mapa.video;
+  if (!def) throw new Error(`mapa.json sem o workflow de vídeo "${modelo}"`);
   const wf = base(def);
   definir(wf, def.imagem_principal, imagem);
   definir(wf, def.prompt, prompt);
   definir(wf, def.largura, largura);
   definir(wf, def.altura, altura);
-  definir(wf, def.duracao_seg, Math.max(1, Math.round(duracao)));
+  // LTX: segundos inteiros; Wan: segundos com casas (quadros = segundos × fps + 1)
+  definir(wf, def.duracao_seg, modelo === 'wan' ? Math.max(1, Math.round(duracao * 10) / 10) : Math.max(1, Math.round(duracao)));
+  if (def.lightning) definir(wf, def.lightning, def.lightning.padrao ?? true);
   definir(wf, def.fps, fps);
   if (def.melhorar_prompt) definir(wf, def.melhorar_prompt, def.melhorar_prompt.padrao ?? false);
   // prompt negativo: acrescenta "sem texto" ao que o workflow já tem (o LTX às vezes escreve legendas na tela)

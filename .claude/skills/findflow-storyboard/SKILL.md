@@ -98,6 +98,8 @@ Campos de cada item: `cena`, `papel`, `estado_produto`, `prompt_imagem`, `prompt
   debaixo do sofá"). É o texto técnico da prancha; **nunca é desenhado na imagem**.
 
 ### Física, escala e continuidade (vale para imagem e movimento)
+- Móveis sempre apoiados de verdade (sofá/mesa/cama com pés ou base visível). Parte de móvel "flutuando" na imagem vira
+  pés surgindo do nada no clipe (A/B do robô, 2026-11-30).
 - Mesma posição, orientação, escala, cor e estado do produto entre cenas que se seguem; nada aparece/desaparece.
 - Gravidade, inércia, contato real das mãos (dedos apoiando, segurando com força plausível), sombras e reflexos
   coerentes com a luz; o produto em tamanho real em relação à pessoa e aos móveis.

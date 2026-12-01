@@ -24,6 +24,8 @@ export const CRITERIO_VIDEO = [
   'movimento natural e contínuo: nada congelado (pessoa parada como estátua, mãos imóveis) e nada deslizando sem física (robô ou carrinho sem as rodas girarem)',
   'sem morphing/warping: rosto, mãos, tecido e produto não derretem nem mudam de forma entre os quadros',
   'mãos corretas (5 dedos, pegada plausível) e, quando a pessoa fala, boca coerente com a fala (lip-sync)',
+  'partes pequenas se mexem de forma coerente: escovas e rodas girando, líquidos balançando, tecido e cabelo acompanhando o movimento (no MAPA DE MOVIMENTO elas aparecem claras; pretas = paradas)',
+  'móveis e cenário não mudam de forma (sofá não ganha pés, parede/janela não se deslocam) e espelho mostra sempre o reflexo certo (nunca vazio ou diferente da pessoa)',
 ];
 /** Nota mínima de realismo (1–10) para o clipe ficar. */
 export const notaMinima = (cfg) => Number(cfg?.comfy?.video?.juiz?.nota_minima) || 7;
@@ -47,17 +49,20 @@ export function clipesParaJulgar(pasta, roteiro = lerRoteiro(pasta)) {
   return out;
 }
 
-/** 3 quadros (10 %, 50 %, 90 %) de um clipe, pequenos, para o Claude ver. */
-async function extrairQuadros(clipe, pastaQuadros, n) {
+/**
+ * Para o Claude ver (C5): uma FOLHA com 8 quadros em ordem (4x2, da esquerda para a direita, de cima para baixo) e um
+ * MAPA DE MOVIMENTO (média das diferenças entre quadros seguidos, amplificada: claro = mexeu, preto = parado). O mapa
+ * mostra o que 3 quadros soltos escondiam (no A/B de 2026-11-30 o juiz deu a mesma nota para clipes em que a escovinha
+ * e a bebida ficavam paradas).
+ */
+export async function extrairQuadros(clipe, pastaQuadros, n) {
   mkdirSync(pastaQuadros, { recursive: true });
   const d = await duracaoMidia(clipe).catch(() => 3);
-  const out = [];
-  for (const [i, f] of [0.1, 0.5, 0.9].entries()) {
-    const arq = path.join(pastaQuadros, `cena${n}_${'abc'[i]}.jpg`);
-    await ffmpeg(['-ss', (d * f).toFixed(2), '-i', clipe, '-frames:v', '1', '-vf', 'scale=432:-2', '-q:v', '4', arq]);
-    out.push(arq);
-  }
-  return out;
+  const folha = path.join(pastaQuadros, `cena${n}_quadros.jpg`);
+  const mapa = path.join(pastaQuadros, `cena${n}_movimento.jpg`);
+  await ffmpeg(['-i', clipe, '-vf', `fps=8/${d.toFixed(3)},scale=360:640:force_original_aspect_ratio=decrease,pad=360:640:(ow-iw)/2:(oh-ih)/2,setsar=1,tile=4x2:padding=4:color=white`, '-frames:v', '1', '-q:v', '3', folha]);
+  await ffmpeg(['-i', clipe, '-vf', "scale=432:-2,format=gray,tblend=all_mode=difference,tmix=frames=60,lutyuv=y='min(val*12,255)'", '-update', '1', '-q:v', '3', mapa]);
+  return [folha, mapa];
 }
 
 /** Segundos em que o clipe fica parado (freezedetect; só uma pista para o juiz). */
@@ -84,7 +89,9 @@ export function pedidoJuizVideo({ fotos, folha, cenas, roteiro, minimo = 7 }) {
     'Você é o juiz de qualidade de clipes de vídeo gerados por IA (image-to-video) para um anúncio de produto.',
     `Abra com a ferramenta Read a(s) foto(s) REAL(is) do produto: ${fotos.map((f) => `"${f}"`).join(', ')}.`,
     ...(folha ? [`Abra também a folha da modelo (a pessoa tem de ser ESTA): "${folha}".`] : []),
-    'Para cada cena abaixo, abra os 3 quadros (início, meio e fim do clipe) e dê uma NOTA DE REALISMO de 1 a 10',
+    'Para cada cena abaixo, abra a FOLHA de 8 quadros (ordem: esquerda→direita, cima→baixo) e o MAPA DE MOVIMENTO',
+    '(cinza: claro = mexeu durante o clipe, preto = ficou parado). Compare os quadros com atenção aos detalhes pequenos',
+    '(escovas, rodas, líquido, tecido, cabelo, dedos, pés de móveis, reflexo do espelho) e dê uma NOTA DE REALISMO de 1 a 10',
     `(10 = parece filmado com celular de verdade; ${minimo} = aceitável; abaixo de ${minimo} = um comprador perceberia que é IA ou defeito).`,
     'Dê nota abaixo do mínimo se QUALQUER item falhar:',
     ...CRITERIO_VIDEO.map((c, i) => `  ${i + 1}. ${c}`),
