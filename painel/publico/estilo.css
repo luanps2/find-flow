@@ -389,3 +389,14 @@ tr.clicavel:hover td { background: var(--cartao-2); }
 .cena-sb .quadro-final label { display: flex; flex-direction: column; gap: 4px; }
 .cena-sb .quadro-final input { width: 100%; font-size: .8rem; }
 .cena-sb small.fraco a { color: var(--destaque); }
+
+/* C7: Premium (Flow) */
+.premium { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--borda); display: flex; flex-direction: column; gap: 10px; }
+.premium .passos-premium { margin: 0; padding-left: 20px; color: var(--texto-2); font-size: .85rem; display: grid; gap: 2px; }
+.premium .rotulo-prompt { font-size: .8rem; color: var(--texto-2); }
+.premium .prompt-flow { width: 100%; font-family: inherit; font-size: .8rem; line-height: 1.45; resize: vertical; background: var(--fundo); color: var(--texto); border: 1px solid var(--borda); border-radius: 8px; padding: 10px; }
+.premium .acoes-premium { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.premium .cenas-premium { font-size: .8rem; color: var(--texto-2); }
+.premium .cenas-premium summary { cursor: pointer; }
+.premium .cenas-premium ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.premium .final-premium video { width: 220px; aspect-ratio: 9 / 16; border-radius: 12px; border: 1px solid var(--borda); background: #000; display: block; }

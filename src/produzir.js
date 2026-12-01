@@ -38,6 +38,7 @@ import { gerarParaPostar } from './postagem.js';
 import { executarMontagem } from './montagem.js';
 import { atualizarDesconto } from './desconto.js';
 import { julgarClipes } from './juiz_video.js';
+import { premiumAtivo, escolherPremium, estadoPremium, gerarFlow, montarPremium } from './premium.js';
 import { gerarTrilhasProduto, trilhasFaltando } from './musica.js';
 
 const log = criarLog('produzir');
@@ -328,6 +329,19 @@ export async function produzirDia({
       }
     }
 
+    // Premium (Flow, C7): prompt do Flow para os melhores produtos (desligado por padrão)
+    if (premiumAtivo(cfg) && localizarClaude(cfg)) {
+      for (const p of escolherPremium(ativos.filter((x) => !ehTeste(x)), cfg).filter((x) => !estadoPremium(x))) {
+        aoEvento({ tipo: 'etapa', etapa: 'imagens', estado: 'rodando', mensagem: `prompt do Flow (Premium): ${path.basename(p)}` });
+        try {
+          await gerarFlow({ pasta: p, cfg });
+          linha(`${path.basename(p)}: prompt do Flow pronto (aba Material → Premium)`);
+        } catch (e) {
+          falha(`${path.basename(p)}: Premium (Flow) — ${e.message}`);
+        }
+      }
+    }
+
     // pausa opcional para revisar a prancha antes dos clipes (que demoram mais)
     if (cfg.produzir.pausar_no_storyboard && !auto && !estado.revisado) {
       estado.estado = 'pausado';
@@ -393,6 +407,14 @@ export async function produzirDia({
         await atualizarDesconto(p);
       } catch (e) {
         log.aviso(`${path.basename(p)}: desconto não consultado (${e.message.split(/\r?\n/)[0]}) — botão "COMPRE AQUI"`);
+      }
+    }
+    // vídeos do Flow já soltos no painel e ainda não editados (Premium)
+    for (const p of ativos.filter((x) => estadoPremium(x)?.video && !estadoPremium(x).final)) {
+      try {
+        await montarPremium({ pasta: p, cfg });
+      } catch (e) {
+        falha(`${path.basename(p)}: Premium (Flow) — ${e.message}`);
       }
     }
     try {

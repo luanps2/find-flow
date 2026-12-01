@@ -79,6 +79,9 @@ const PADRAO = {
   // Modo teste: produtos de exemplo, roteiro pronto e imagens/clipes de mentira (sem GPU, rápido);
   // não grava no histórico da mineração. Serve para conferir a esteira inteira em poucos minutos.
   modo_teste: false,
+  // Parte C7 — modo Premium (Google Flow): para os melhores produtos do dia, o Claude escreve o prompt do Flow
+  // (Veo 3.1 Lite, 8 s); você gera o vídeo no Flow e solta o mp4 no painel; a esteira edita no padrão do FindFlow.
+  premium: { ativo: false, quantidade: 2 },
   mineracao: {
     quantidade: 10,
     palavras_chave: ['cozinha', 'organização', 'casa', 'beleza', 'pet', 'eletrônicos'],

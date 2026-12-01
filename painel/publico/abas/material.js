@@ -118,7 +118,7 @@ function htmlMusica(mu, biblioteca) {
     </div>`;
 }
 
-function htmlCartao(ctx, p, m, sb, mu = null, biblioteca = { musicas: [], estilos: [] }) {
+function htmlCartao(ctx, p, m, sb, mu = null, biblioteca = { musicas: [], estilos: [] }, pr = null) {
   return `
     <h3>
       <span class="mono fraco">${esc(p.numero)}</span> ${esc(p.nome)}
@@ -136,7 +136,115 @@ function htmlCartao(ctx, p, m, sb, mu = null, biblioteca = { musicas: [], estilo
           <div class="enviando"></div>
         </div>`).join('')}
     </div>
-    ${htmlStoryboard(ctx, p, sb)}`;
+    ${htmlStoryboard(ctx, p, sb)}
+    ${htmlPremium(ctx, p, sb, pr, m)}`;
+}
+
+/**
+ * Premium (Flow), C7: prompt para copiar no Google Flow + as cenas do vídeo + área para soltar o vídeo que o Flow fez.
+ * Aparece quando o modo Premium está ligado (ou o produto já tem prompt).
+ */
+function htmlPremium(ctx, p, sb, pr, m) {
+  if (!pr || (!pr.ativo && !pr.premium)) return '';
+  const f = pr.premium;
+  const v = Date.now();
+  if (!f) {
+    return `
+      <section class="premium" aria-label="Premium (Flow)">
+        <div class="titulo-zona"><span>Premium (Flow)</span></div>
+        <p class="fraco">Um prompt pronto para o Google Flow (Veo 3.1 Lite, 8 s) a partir do storyboard deste produto.</p>
+        <button class="btn secundario" data-premium-gerar ${sb?.existe ? '' : 'disabled'}>Gerar prompt do Flow</button>
+      </section>`;
+  }
+  return `
+    <section class="premium" aria-label="Premium (Flow)">
+      <div class="titulo-zona"><span>Premium (Flow) <span class="fraco">${esc(f.modelo)} · ${f.duracao_seg} s</span></span>
+        ${sb?.prancha ? `<a href="/api/prancha/${url(ctx.dia, p.pasta)}?v=${v}" target="_blank" rel="noopener">abrir storyboard ↗</a>` : ''}</div>
+      <ol class="passos-premium">
+        <li>Copie o prompt e cole no Google Flow. Anexe como referência:
+          ${m?.arquivos?.fotos?.[0] ? `<a href="/api/arquivo/${url(ctx.dia, p.pasta, 'fotos', m.arquivos.fotos[0].nome)}" download>a foto do produto</a> (imagem 1)` : 'a foto do produto (imagem 1)'}${sb?.decisao?.folha
+            ? ` e <a href="/api/folha/${encodeURIComponent(sb.decisao.folha)}" download>a folha da modelo</a> (imagem 2)` : ''}.</li>
+        <li>Baixe o vídeo que o Flow gerar e solte aqui embaixo.</li>
+        <li>O FindFlow edita no padrão dos outros vídeos e coloca em "Prontos para postar".</li>
+      </ol>
+      <label class="rotulo-prompt" for="prompt-${esc(p.pasta)}">Prompt do vídeo</label>
+      <textarea id="prompt-${esc(p.pasta)}" class="prompt-flow" readonly rows="8">${esc(f.prompt)}</textarea>
+      <div class="acoes-premium">
+        <button class="btn primario" data-premium-copiar>Copiar prompt</button>
+        <button class="btn fantasma pequeno" data-premium-gerar title="Escreve o prompt de novo">Gerar de novo</button>
+      </div>
+      <details class="cenas-premium"><summary>Cenas do vídeo (${f.beats.length})</summary>
+        <ul>${f.beats.map((b) => `<li><span class="mono">${b.ini.toFixed(1)}–${b.fim.toFixed(1)} s</span> ${esc(b.acao)} <small class="fraco">“${esc(b.narracao)}”</small></li>`).join('')}</ul>
+      </details>
+      ${f.final ? `
+        <div class="final-premium">
+          <video src="/api/produto/${url(ctx.dia, p.pasta)}/premium/final?v=${v}" controls preload="metadata" playsinline></video>
+          <p class="fraco">✔ Vídeo Premium editado — já está em "Prontos para postar". Solte outro vídeo para trocar.</p>
+        </div>` : ''}
+      <div class="zona" data-zona-premium>
+        <div class="dica" role="button" tabindex="0">${f.video ? 'Trocar o vídeo do Flow' : 'Solte aqui o vídeo do Flow'}<br><small>mp4</small></div>
+        <input type="file" accept=".mp4,video/mp4" class="oculto" data-entrada-premium aria-label="Vídeo do Flow">
+        <div class="enviando"></div>
+      </div>
+    </section>`;
+}
+
+function ligarPremium(ctx, p, cartao) {
+  const base = `produto/${url(ctx.dia, p.pasta)}/premium`;
+  $$('[data-premium-gerar]', cartao).forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    b.textContent = 'Escrevendo o prompt…';
+    enviando++;
+    try {
+      await api(`${base}/gerar`, { metodo: 'POST', corpo: {} });
+      avisar('Prompt do Flow pronto', 'ok');
+    } catch (e) {
+      avisar(e.message, 'erro', 7000);
+    } finally {
+      enviando--;
+      await atualizarCartao(ctx, p.pasta, cartao);
+    }
+  }));
+  const copiar = $('[data-premium-copiar]', cartao);
+  copiar?.addEventListener('click', async () => {
+    const texto = $('.prompt-flow', cartao).value;
+    try {
+      await navigator.clipboard.writeText(texto);
+    } catch {
+      $('.prompt-flow', cartao).select();
+      document.execCommand('copy');
+    }
+    copiar.textContent = 'Copiado ✓';
+    avisar('Prompt copiado — cole no Google Flow', 'ok');
+    setTimeout(() => { copiar.textContent = 'Copiar prompt'; }, 2000);
+  });
+  const zona = $('[data-zona-premium]', cartao);
+  if (!zona) return;
+  const entrada = $('[data-entrada-premium]', zona);
+  const dica = $('.dica', zona);
+  const status = $('.enviando', zona);
+  const enviarVideo = async (arq) => {
+    if (!arq) return;
+    if (!/\.mp4$/i.test(arq.name)) { avisar('Envie o vídeo do Flow em mp4', 'aviso', 6000); return; }
+    enviando++;
+    status.textContent = 'Enviando e editando o vídeo (cerca de 1 minuto)…';
+    try {
+      await api(`${base}/video`, { metodo: 'PUT', bruto: arq });
+      avisar('Vídeo Premium editado e pronto para postar', 'ok', 6000);
+    } catch (e) {
+      avisar(e.message, 'erro', 8000);
+    } finally {
+      enviando--;
+      status.textContent = '';
+      await atualizarCartao(ctx, p.pasta, cartao);
+    }
+  };
+  dica.addEventListener('click', () => entrada.click());
+  dica.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); entrada.click(); } });
+  entrada.addEventListener('change', () => enviarVideo(entrada.files[0]));
+  zona.addEventListener('dragover', (ev) => { ev.preventDefault(); zona.classList.add('arrastando'); });
+  zona.addEventListener('dragleave', () => zona.classList.remove('arrastando'));
+  zona.addEventListener('drop', (ev) => { ev.preventDefault(); zona.classList.remove('arrastando'); enviarVideo(ev.dataTransfer.files[0]); });
 }
 
 async function enviar(ctx, pasta, sub, arquivos, cartao) {
@@ -168,13 +276,15 @@ async function carregarDados(ctx, pasta) {
     api(`produto/${url(ctx.dia, pasta)}/material`),
     api(`produto/${url(ctx.dia, pasta)}/storyboard`).catch(() => null),
     api(`produto/${url(ctx.dia, pasta)}/musica`).catch(() => null),
+    api(`produto/${url(ctx.dia, pasta)}/premium`).catch(() => null),
   ]);
 }
 
-function montarCartao(ctx, p, [m, sb, mu], cartao) {
-  cartao.innerHTML = htmlCartao(ctx, p, m, sb, mu, biblioteca);
+function montarCartao(ctx, p, [m, sb, mu, pr], cartao) {
+  cartao.innerHTML = htmlCartao(ctx, p, m, sb, mu, biblioteca, pr);
   ligarCartao(ctx, p, m, cartao);
   ligarMusica(ctx, p, cartao);
+  ligarPremium(ctx, p, cartao);
 }
 
 async function atualizarCartao(ctx, pasta, cartao) {

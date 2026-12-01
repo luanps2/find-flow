@@ -90,7 +90,7 @@ export function listarProdutosDoDia(pastaDia) {
  */
 export function videosProntos(pastaProduto) {
   if (!existsSync(pastaProduto)) return [];
-  const locais = readdirSync(pastaProduto).map((n) => n.match(/^final_(v\d+)\.mp4$/i)?.[1]).filter(Boolean);
+  const locais = readdirSync(pastaProduto).map((n) => n.match(/^final_(v\d+|premium)\.mp4$/i)?.[1]).filter(Boolean);
   const noHd = Object.keys(lerStatus(pastaProduto)?.finais ?? {});
   return [...new Set([...locais, ...noHd])].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
 }

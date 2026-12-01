@@ -354,3 +354,23 @@ test('C2: fala só nos formatos com pessoa, nos papéis configurados; trecho de 
     rmSync(pasta, { recursive: true, force: true });
   }
 });
+
+// ---------------- C7: Premium (Flow) ----------------
+import { lerRespostaFlow, planoPremium } from '../src/premium.js';
+
+test('C7: prompt do Flow — beats contíguos em 8 s, sem preço, sem emoji genérico, CTA no carrinho; plano segue os beats', () => {
+  const beat = (ini, fim, extra = {}) => ({ ini, fim, papel: 'x', acao: 'a', narracao: 'Olha esse detalhe da manga', texto_tela: 'Manga com babado', emoji: '👚', ...extra });
+  const ok = { modelo: 'Veo 3.1 Lite', duracao_seg: 8, prompt: '8-second vertical 9:16 video', legenda_shopee: 'Camisa #moda',
+    beats: [beat(0, 2), beat(2, 4), beat(4, 6), beat(6, 8, { narracao: 'Toca no carrinho aqui embaixo!', texto_tela: 'PEGA O SEU NO CARRINHO' })] };
+  const f = lerRespostaFlow(`aqui: ${JSON.stringify(ok)}`, { bloqueio_valores: { padroes: [] } });
+  assert.equal(f.beats.length, 4);
+  const recusa = (mud) => { const j = structuredClone(ok); mud(j); return assert.throws(() => lerRespostaFlow(JSON.stringify(j), {})); };
+  recusa((j) => { j.beats[1].narracao = 'Por apenas R$ 49'; });
+  recusa((j) => { j.beats[0].emoji = '⭐'; });
+  recusa((j) => { j.beats[2].ini = 4.5; });
+  recusa((j) => { j.beats[3].narracao = 'Corre que acaba!'; j.beats[3].texto_tela = 'Últimas unidades'; });
+  const p = planoPremium(f.beats, [{ ini: 0.1, fim: 0.4, texto: 'Olha' }, { ini: 6.2, fim: 6.6, texto: 'Toca' }], 30);
+  assert.equal(p.quadrosTotal, 240);
+  assert.deepEqual(p.cenas.map((c) => c.quadros), [60, 60, 60, 60]);
+  assert.deepEqual(p.palavras.map((w) => w.cena), [0, 3]);
+});

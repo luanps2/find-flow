@@ -1,6 +1,6 @@
 // Rotas /api do painel. Regra: aqui NÃO há lógica da esteira — só chamadas às funções de src/.
 import express from 'express';
-import { existsSync, readFileSync, writeFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, statSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { carregarConfig, RAIZ, pastaSaida } from '../src/config.js';
 import { dataLocal, criarLog } from '../src/log.js';
@@ -18,6 +18,7 @@ import { executarClaude, localizarClaude, pedidoRoteiros } from '../src/claude.j
 import { buscarCandidatos, criarProdutosMinerados } from '../src/minerar.js';
 import { produzirDia, estimarProducao, estadoProducao, lerProducao, ETAPAS_PRODUCAO } from '../src/produzir.js';
 import { gerarClipeQuadroFinal } from '../src/clipes.js';
+import { premiumAtivo, estadoPremium, gerarFlow, montarPremium, PASTA_PREMIUM, ARQ_VIDEO_FLOW } from '../src/premium.js';
 import { estadoStoryboard, refazerImagem, escolherVariacao, produtoDeTeste, ARQ_PRANCHA } from '../src/storyboard.js';
 import { estadoComfy } from '../src/provedores/comfy/cliente.js';
 import { espacoDisco } from '../src/disco.js';
@@ -514,6 +515,49 @@ export function criarApi() {
     } finally {
       avisarMudanca(req.params.dia);
     }
+  }));
+
+  // ---------- Premium (Flow), C7 ----------
+  api.get('/produto/:dia/:pasta/premium', rota((req) => {
+    const p = pastaDoProduto(req.params.dia, req.params.pasta);
+    return { ativo: premiumAtivo(carregarConfig()), premium: estadoPremium(p) };
+  }));
+  api.post('/produto/:dia/:pasta/premium/gerar', rota(async (req) => {
+    const p = pastaDoProduto(req.params.dia, req.params.pasta);
+    const cfg = carregarConfig();
+    if (!localizarClaude(cfg)) throw new ErroHttp(400, 'Claude Code não encontrado neste PC');
+    try {
+      await gerarFlow({ pasta: p, cfg });
+      return { ok: true, premium: estadoPremium(p) };
+    } catch (e) {
+      throw new ErroHttp(502, e.message);
+    } finally {
+      avisarMudanca(req.params.dia);
+    }
+  }));
+  api.put('/produto/:dia/:pasta/premium/video', express.raw({ type: () => true, limit: '1gb' }), rota(async (req) => {
+    const p = pastaDoProduto(req.params.dia, req.params.pasta);
+    if (!estadoPremium(p)) throw new ErroHttp(400, 'Gere o prompt do Flow primeiro');
+    if (!req.body?.length) throw new ErroHttp(400, 'Arquivo vazio');
+    if (estadoProducao().rodando) throw new ErroHttp(409, 'Há uma produção em andamento. Aguarde terminar.');
+    const cfg = carregarConfig();
+    mkdirSync(path.join(p, PASTA_PREMIUM), { recursive: true });
+    writeFileSync(path.join(p, ARQ_VIDEO_FLOW), req.body);
+    try {
+      await montarPremium({ pasta: p, cfg });
+      gerarParaPostar(validarDia(req.params.dia), cfg);
+      log.info(`Premium (Flow) editado pelo painel: ${req.params.pasta}`);
+      return { ok: true, premium: estadoPremium(p) };
+    } catch (e) {
+      throw new ErroHttp(502, `O vídeo foi salvo, mas a edição falhou: ${e.message}`);
+    } finally {
+      avisarMudanca(req.params.dia);
+    }
+  }));
+  api.get('/produto/:dia/:pasta/premium/final', rota((req, res) => {
+    const arq = path.join(pastaDoProduto(req.params.dia, req.params.pasta), 'final_premium.mp4');
+    if (!existsSync(arq)) throw new ErroHttp(404, 'Vídeo Premium ainda não editado');
+    res.sendFile(arq);
   }));
 
   // C1: clipe do quadro inicial ao final (opção manual, cena a cena)

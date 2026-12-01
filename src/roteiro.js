@@ -28,10 +28,10 @@ export const MAX_PALAVRAS_TITULO = 5;
 export const PALAVRAS_POR_SEGUNDO = 2.9;
 
 // depoimento em 1ª pessoa (a narração é de uma voz de IA: não pode fingir ser cliente)
-const PRIMEIRA_PESSOA = /\b(eu\s+(comprei|testei|uso|usei|amei|adorei|recomendo|indico|n[aã]o\s+sabia|tenho|ganhei|achei)|comprei|testei|recomendo|indico\s+demais|minha\s+(casa|vida|rotina|pele|filha)|meu\s+(filho|marido|cabelo|carro|quarto))\b/i;
+export const PRIMEIRA_PESSOA = /\b(eu\s+(comprei|testei|uso|usei|amei|adorei|recomendo|indico|n[aã]o\s+sabia|tenho|ganhei|achei)|comprei|testei|recomendo|indico\s+demais|minha\s+(casa|vida|rotina|pele|filha)|meu\s+(filho|marido|cabelo|carro|quarto))\b/i;
 // redirecionar para fora da Shopee é proibido (o CTA é o carrinho/card do produto)
 const PARA_FORA = /(\blink\b[^.!?]{0,25}(descri|bio)|\bna\s+(bio|descri[cç][aã]o)\b|\bwhats\s?app\b|\bzap\b|\bsite\b|\binstagram\b|@\w)/i;
-const PROMESSA = /\b(cura|100\s*%|garantid[oa]|milagr|nunca\s+mais|o\s+melhor\s+do\s+(brasil|mundo)|resultado\s+imediato)\b/i;
+export const PROMESSA = /\b(cura|100\s*%|garantid[oa]|milagr|nunca\s+mais|o\s+melhor\s+do\s+(brasil|mundo)|resultado\s+imediato)\b/i;
 const ESTUDIO = /\b(white|plain|seamless|infinite|studio)\s+(studio\s+)?(background|backdrop|sweep|cyclorama)\b|\bstudio\s+(shot|photo|lighting\s+on\s+white)\b/i;
 
 const STOP = new Set(['para', 'com', 'que', 'uma', 'umas', 'uns', 'dos', 'das', 'nos', 'nas', 'pelo', 'pela', 'esse', 'essa', 'isso', 'este', 'esta', 'isto', 'aqui', 'você', 'voce', 'seu', 'sua', 'seus', 'suas', 'mais', 'muito', 'muita', 'tudo', 'todo', 'toda', 'ele', 'ela', 'eles', 'elas', 'tem', 'são', 'sao', 'está', 'olha', 'até', 'ate', 'sem', 'por', 'como', 'quando', 'onde', 'bem', 'só', 'pra', 'pro']);
