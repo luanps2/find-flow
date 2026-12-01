@@ -31,7 +31,7 @@ export const papeisFala = (cfg) => (Array.isArray(cfg.comfy?.video?.fala?.papeis
  * Rosto grande o bastante para a boca aparecer? (YuNet na imagem da cena; altura do rosto ≥ minimo da imagem)
  * Devolve { ok, altura } — altura relativa do maior rosto (0–1).
  */
-export async function rostoParaFala(imagem, cfg, minimo = Number(cfg.comfy?.video?.fala?.rosto_minimo) || 0.18) {
+export async function rostoParaFala(imagem, cfg, minimo = Number(cfg.comfy?.video?.fala?.rosto_minimo) || 0.14) {
   const modelo = path.join(RAIZ, 'assets', 'modelos-visao', 'face_detection_yunet_2023mar.onnx');
   if (!existsSync(modelo) || !existsSync(imagem)) return { ok: false, altura: 0 };
   const pedido = path.join(path.dirname(imagem), `_rosto_${path.basename(imagem)}.json`);

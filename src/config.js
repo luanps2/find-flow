@@ -225,8 +225,9 @@ const PADRAO = {
       wan: { resolucoes: { padrao: [480, 832], rapida: [384, 672] }, fps: 16 },
       // C2: a pessoa FALA a narração olhando para a câmera (LTX IA2V, boca sincronizada com a voz edge-tts) nas cenas
       // destes papéis, nos formatos com pessoa, quando o rosto ocupa ao menos rosto_minimo da altura da imagem
-      // (rosto_minimo 0,18 = plano médio: no teste de 2026-12-01, em corpo inteiro (rosto 12%) a boca quase não mexeu)
-      fala: { ativa: true, papeis: ['gancho', 'prova', 'cta'], rosto_minimo: 0.18, resolucao: [704, 1216] },
+      // (rosto_minimo 0,14: do peito para cima o rosto mede ~15%, corpo inteiro 7–11% — no teste de 2026-12-01 a boca não
+      // mexeu em corpo inteiro e sincronizou em plano médio)
+      fala: { ativa: true, papeis: ['gancho', 'prova', 'cta'], rosto_minimo: 0.14, resolucao: [704, 1216] },
       qualidade: 'padrao', // padrao | rapida
       resolucoes: { padrao: [704, 1216], rapida: [512, 896] }, // LTX
       fps: 25, // LTX

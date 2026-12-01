@@ -6,8 +6,14 @@
 # (união de 3 quadros: 15 %, 50 % e 85 % da cena).
 import json, sys
 import cv2
+import numpy as np
 
 def quadros(video, duracao):
+    # imagem parada (cena do storyboard): lê direto — o VideoCapture abre "cena1.png" como SEQUÊNCIA de imagens
+    # (o número vira contador) e devolvia sempre o mesmo quadro
+    if video.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+        img = cv2.imdecode(np.fromfile(video, dtype=np.uint8), cv2.IMREAD_COLOR)
+        return [] if img is None else [img]
     cap = cv2.VideoCapture(video)
     out = []
     for f in (0.15, 0.5, 0.85):
