@@ -5,18 +5,12 @@
 import { ffmpeg, duracaoMidia } from './exec.js';
 
 /** Fundo desfocado (cover) + imagem inteira por cima (contain), em LxA. */
-function filtroComposicao(L, A, cfg) {
-  const { intensidade, brilho } = cfg.fundo_desfocado;
-  // O desfoque é feito em 1/4 da resolução (muito mais rápido) e depois ampliado.
-  const bl = Math.round(L / 4 / 2) * 2;
-  const ba = Math.round(A / 4 / 2) * 2;
-  return [
-    `split=2[bgin][fgin]`,
-    `[bgin]scale=${bl}:${ba}:force_original_aspect_ratio=increase,crop=${bl}:${ba},` +
-      `gblur=sigma=${intensidade},eq=brightness=${brilho}:saturation=1.15,scale=${L}:${A}[bg]`,
-    `[fgin]scale=${L}:${A}:force_original_aspect_ratio=decrease:force_divisible_by=2[fg]`,
-    `[bg][fg]overlay=(W-w)/2:(H-h)/2`,
-  ];
+/**
+ * Imagem em TELA CHEIA: amplia até cobrir 9:16 e corta o excesso (centro). Pedido do usuário (2026-12-01): nunca a
+ * foto "em quadro", pequena com fundo desfocado — parecia colagem.
+ */
+function filtroComposicao(L, A) {
+  return [`scale=${L}:${A}:force_original_aspect_ratio=increase:flags=lanczos,crop=${L}:${A}`];
 }
 
 /**
@@ -88,7 +82,7 @@ async function cenaImagem({ arquivo, indice, quadros, saida, cfg, punch, gancho,
   const L2 = L * 2;
   const A2 = A * 2;
   const m = gancho ? movimentoGancho(quadros, cfg) : final ? movimentoFinal(quadros) : movimentoKenBurns(indice, quadros, cfg.ken_burns.zoom_maximo);
-  const comp = filtroComposicao(L2, A2, cfg);
+  const comp = filtroComposicao(L2, A2);
   comp[0] = `[0:v]format=rgba,${comp[0]}`;
   const filtro = [
     ...comp.slice(0, -1),

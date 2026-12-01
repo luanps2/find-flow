@@ -14,6 +14,7 @@ import { criarLog } from './log.js';
 import { estadoComfy, enviarImagem, executarWorkflow, baixarSaida, apagarDoComfy, SUBPASTA_UPLOAD } from './provedores/comfy/cliente.js';
 import { workflowImagem } from './provedores/comfy/workflows.js';
 import { registrarTempo } from './tempos.js';
+import { ffmpeg } from './exec.js';
 import { referenciaFolha } from './modelos.js';
 
 export const PASTA = 'storyboard';
@@ -123,6 +124,16 @@ export function apagarCena(pasta, n) {
 /** Placa de ambiente: o cômodo vazio, referência de todas as cenas (storyboard/ambiente.png). */
 export const ARQ_AMBIENTE = 'ambiente.png';
 
+/** Tela neutra lisa (image_1 da placa de ambiente: o workflow do Qwen é de edição e exige uma imagem de entrada). */
+export async function telaNeutra(pasta) {
+  const arq = path.join(pasta, PASTA, '_ref', 'tela_neutra.png');
+  if (!existsSync(arq)) {
+    mkdirSync(path.dirname(arq), { recursive: true });
+    await ffmpeg(['-f', 'lavfi', '-i', 'color=c=0xD9D6D0:s=1024x1792', '-frames:v', '1', arq]);
+  }
+  return arq;
+}
+
 /**
  * Prompt da placa de ambiente: o cômodo da cena-mestre (ou "ambiente_en" do roteiro) em plano aberto, VAZIO —
  * sem pessoas, mãos nem o produto (o produto da image_1 só diz que tipo de lugar combina; não aparece).
@@ -134,8 +145,8 @@ export function promptAmbiente(roteiro = {}) {
   return [
     `Create a new vertical photorealistic smartphone photo of an EMPTY place: a wide establishing shot of the room where this scene happens: ${desc.replace(/\.?$/, '.')}`,
     `Show ONLY the room itself (walls, floor, furniture, decoration, windows) with natural light, real lived-in look, subtle natural imperfections.`,
-    `It must be empty: NO people, NO hands, NO body parts, NO ${produto}, no product from image 1, no pets, no text, no logos.`,
-    'Image 1 only tells which kind of product will be placed in this room later; do not show it.',
+    `It must be empty: NO people, NO hands, NO body parts, NO ${produto}, no appliance or gadget on the floor, no pets, no text, no logos.`,
+    'Image 1 is only a blank neutral canvas: ignore it completely and create the room from this description.',
   ].join(' ');
 }
 
@@ -161,14 +172,20 @@ export function montarPrompt(item, roteiro = {}, refs = {}) {
   const formato = roteiro.formato;
   const perfil = String(roteiro.perfil_en ?? '').trim();
   const pessoa = [];
+  const figurino = String(roteiro.figurino_en ?? '').trim();
   if (formato === 'pessoa') {
     pessoa.push(r.folha
       ? `The person in the photo is exactly the model from image ${r.folha}: same face, hair, skin tone and body (ignore the labels and the layout of image ${r.folha}).`
       : perfil ? `The person in the photo is ${perfil}, the same person in every shot.` : null);
+    // figurino fixo: a roupa completa é a mesma em todas as cenas (no teste a modelo trocou o jeans por um short branco)
+    if (figurino) pessoa.push(`Outfit, identical in every shot: ${figurino.replace(/\.?$/, '.')} Do not change any piece of clothing, shoes or accessories.`);
   } else if (formato === 'ugc_pov') {
     pessoa.push(r.folha
       ? `First-person point of view: only the hands and forearms of the person from image ${r.folha} appear (same skin tone and nails), no face.`
       : `First-person point of view: only the hands and forearms appear${perfil ? ` (${perfil})` : ''}, no face.`);
+    // mãos só com ação e contato real; senão fora do quadro (no teste ficaram "pairando" na base do quadro)
+    pessoa.push('Hands appear ONLY if they are doing the action described, with real contact (holding, pressing, pushing). If the shot has no hand action, keep the hands completely out of frame: never hovering, floating or resting idle at the edge of the frame.');
+    if (figurino) pessoa.push(`Sleeves and clothing visible on the arms: ${figurino.replace(/\.?$/, '.')}`);
   }
   return [
     `Place the ${produto} from image 1 into a new vertical photorealistic smartphone photo: ${cena}`,
@@ -331,7 +348,9 @@ async function gerarImagensLocal({ pasta, cfg, roteiro, faltam, refs, aoLinha, l
     while (!existsSync(arqAmbiente) && tentativa < 2) {
       tentativa++;
       try {
-        await gerarUma({ fotos: [fotoPrincipal], prompt: promptAmbiente(roteiro), destino: arqAmbiente, ref: { ambiente: true } });
+        // sem a foto do produto (ela fazia o Qwen pôr o produto no cômodo "vazio": placa do robô recusada 2× em 2026-12-01)
+        const tela = await enviar(await telaNeutra(pasta), `${nome}_tela.png`);
+        await gerarUma({ fotos: [tela], prompt: promptAmbiente(roteiro), destino: arqAmbiente, ref: { ambiente: true, sem_produto: true } });
       } catch (e) {
         log.aviso(`Placa de ambiente: ${e.message}`);
         break;

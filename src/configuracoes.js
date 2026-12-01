@@ -46,7 +46,7 @@ export const CAMPOS = [
   { grupo: 'Imagens e vídeo', caminho: 'comfy.video.modelo', tipo: 'opcao', opcoes: ['wan', 'ltx'], rotulo: 'Modelo dos clipes',
     rotulos: { wan: 'Wan 2.2 (padrão: movimento mais natural)', ltx: 'LTX-2.3' } },
   { grupo: 'Imagens e vídeo', caminho: 'comfy.video.qualidade', tipo: 'opcao', opcoes: ['padrao', 'rapida'], rotulo: 'Qualidade dos clipes',
-    rotulos: { padrao: 'Padrão (Wan 480×832 · LTX 704×1216)', rapida: 'Rápida (Wan 384×672 · LTX 512×896)' } },
+    rotulos: { padrao: 'Padrão (Wan 576×1024 · LTX 704×1216)', rapida: 'Rápida (Wan 480×832 · LTX 512×896)' } },
   { grupo: 'Imagens e vídeo', caminho: 'comfy.video.duracao_seg', tipo: 'int', min: 2, max: 6, rotulo: 'Duração de cada clipe (s)', ajuda: 'Clipes curtos (2–3 s) deixam o vídeo mais dinâmico.' },
   { grupo: 'Imagens e vídeo', caminho: 'comfy.imagem.variacoes_por_cena', tipo: 'int', min: 1, max: 3, rotulo: 'Opções de imagem por cena', ajuda: 'Com 2 ou 3, você escolhe a melhor na aba Material (leva mais tempo).' },
   { grupo: 'Imagens e vídeo', caminho: 'comfy.auto_iniciar', tipo: 'bool', rotulo: 'Abrir o ComfyUI sozinho quando estiver fechado' },

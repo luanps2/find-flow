@@ -33,6 +33,7 @@ export const ESTILOS_MUSICA = {
 };
 
 /** Look extra de todo clipe de IA (seção 10: "quase nada" + nitidez leve). */
-export const LOOK_IA = 'eq=contrast=1.03,cas=strength=0.3';
+// todos os clipes com o MESMO tratamento: leve nitidez + grão fino de câmera (o clipe falado não destoa dos do Wan)
+export const LOOK_IA = 'eq=contrast=1.03,cas=strength=0.3,noise=c0s=4:c0f=t+u';
 
 export const dadosNicho = (nicho) => NICHOS[nicho] ?? NICHOS.casa;

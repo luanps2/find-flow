@@ -311,12 +311,13 @@ export async function produzirDia({
       for (const [i, p] of paraJulgar.entries()) {
         aoEvento({ tipo: 'etapa', etapa: 'imagens', estado: 'rodando', mensagem: `escolhendo as melhores imagens ${i + 1}/${paraJulgar.length}` });
         let j = await julgarProduto({ pasta: p, cfg, teste: ehTeste(p) || !localizarClaude(cfg), aoLinha: linha });
-        // espelho com reflexo impossível: gera a cena de novo; se falhar outra vez, troca por um enquadramento sem espelho
-        for (let tentativa = 1; tentativa <= 2 && j.espelhoRuim?.length && !ehTeste(p); tentativa++) {
-          const cenasRuins = j.espelhoRuim;
-          linha(`${path.basename(p)}: reflexo impossível no espelho (cena(s) ${cenasRuins.join(', ')}) — ${tentativa === 1 ? 'gerando de novo' : 'trocando por enquadramento sem espelho'}`);
-          for (const n of cenasRuins) {
-            if (tentativa === 2) gravarAjuste(p, n, 'sem_espelho');
+        // imagem escolhida ainda com defeito (pessoa diferente, figurino, espelho, mãos no POV, produto): gera a cena de
+        // novo (até 2 vezes); espelho na 2ª vez troca por um enquadramento sem espelho
+        for (let tentativa = 1; tentativa <= 2 && j.refazer?.length && !ehTeste(p); tentativa++) {
+          const cenasRuins = j.refazer.map((x) => x.n);
+          linha(`${path.basename(p)}: imagem com defeito (${j.refazer.map((x) => `cena ${x.n}: ${x.tipo}`).join(', ')}) — gerando de novo`);
+          for (const { n, tipo } of j.refazer) {
+            if (tentativa === 2 && tipo === 'espelho') gravarAjuste(p, n, 'sem_espelho');
             apagarCena(p, n);
             esquecerJuiz(p, n);
           }
@@ -384,8 +385,16 @@ export async function produzirDia({
           const j = await julgarClipes({ pasta: p, cfg, rodada, aoLinha: linha });
           if (j.erro) { falha(`${path.basename(p)}: juiz de vídeo — ${j.erro}`); break; }
           if (j.trocadosPorImagem.length) linha(`${path.basename(p)}: cena(s) ${j.trocadosPorImagem.join(', ')} com a foto real ou a imagem (clipe reprovado ${maxRodadas} vezes)`);
-          if (!j.reprovados.length) break;
-          linha(`${path.basename(p)}: refazendo ${j.reprovados.length} clipe(s) reprovado(s) com outro seed`);
+          if (j.removidas.length) linha(`${path.basename(p)}: cena(s) ${j.removidas.join(', ')} removida(s) (reprovada(s) ${maxRodadas} vezes; a fala vai para a cena vizinha)`);
+          // o defeito estava na IMAGEM (pessoa, figurino, reflexo…): gera a imagem de novo antes do clipe
+          if (j.refazerImagem.length) {
+            linha(`${path.basename(p)}: refazendo a imagem da(s) cena(s) ${j.refazerImagem.join(', ')} (o defeito estava na imagem)`);
+            for (const n of j.refazerImagem) { apagarCena(p, n); esquecerJuiz(p, n); }
+            await gerarImagensProduto({ pasta: p, cfg, somente: j.refazerImagem, aoLinha: linha });
+            await julgarProduto({ pasta: p, cfg, somente: j.refazerImagem, aoLinha: linha });
+          }
+          if (!j.reprovados.length && !j.refazerImagem.length) break;
+          linha(`${path.basename(p)}: refazendo ${j.reprovados.length + j.refazerImagem.length} clipe(s) reprovado(s) com outro seed`);
           const r = await gerarClipesProduto({ pasta: p, cfg, aoLinha: linha });
           estado.contagem.clipes += r.gerados;
         }

@@ -79,7 +79,7 @@ import { julgarProduto, lerRespostaJuiz, cenasParaJulgar, jaJulgado, esquecerJui
 import { desenharCenaTeste, desenharFotoTeste } from '../src/imagens.js';
 
 test('juiz: lê a resposta, aplica a escolha (vira cenaN.png) e grava o motivo', async () => {
-  assert.deepEqual(lerRespostaJuiz('ok: [{"cena":1,"escolha":"C:/x/cena1_v2.png","motivo":"logo legível"}]'), { 1: { escolha: 'cena1_v2.png', motivo: 'logo legível', espelho: 'sem' } });
+  assert.deepEqual(lerRespostaJuiz('ok: [{"cena":1,"escolha":"C:/x/cena1_v2.png","motivo":"logo legível"}]'), { 1: { escolha: 'cena1_v2.png', motivo: 'logo legível', espelho: 'sem', refazer: '' } });
   const pasta = mkdtempSync(path.join(os.tmpdir(), 'juiz-'));
   try {
     mkdirSync(path.join(pasta, 'storyboard'), { recursive: true });
@@ -97,7 +97,7 @@ test('juiz: lê a resposta, aplica a escolha (vira cenaN.png) e grava o motivo',
       pasta, cfg,
       perguntar: async (o) => { pedido = o; return '[{"cena":1,"escolha":"cena1_v2.png","motivo":"cores iguais à foto"},{"cena":2,"escolha":"cena2.png","motivo":"sem deformação"}]'; },
     });
-    assert.deepEqual(r, { julgadas: 2, trocadas: 1, erro: null, espelhoRuim: [] });
+    assert.deepEqual(r, { julgadas: 2, trocadas: 1, erro: null, espelhoRuim: [], refazer: [] });
     assert.deepEqual(pedido.ferramentas, ['Read']);
     assert.match(pedido.pedido, /foto1\.jpg/);
     assert.equal(statSync(path.join(pasta, 'storyboard', 'cena1.png')).size, tamanhoV2); // a v2 virou a principal
@@ -108,7 +108,7 @@ test('juiz: lê a resposta, aplica a escolha (vira cenaN.png) e grava o motivo',
     assert.ok(existsSync(path.join(pasta, 'storyboard', 'prancha.jpg')));
     // cenas já resolvidas não são julgadas de novo (ex.: a cena-mestre, julgada antes das outras)
     const r1 = await julgarProduto({ pasta, cfg, perguntar: async () => { throw new Error('não deveria perguntar'); } });
-    assert.deepEqual(r1, { julgadas: 0, trocadas: 0, erro: null, espelhoRuim: [] });
+    assert.deepEqual(r1, { julgadas: 0, trocadas: 0, erro: null, espelhoRuim: [], refazer: [] });
     // imagem refeita → a escolha é esquecida; juiz falhou → fica a variação 1, com o erro registrado
     esquecerJuiz(pasta, 2);
     const r2 = await julgarProduto({ pasta, cfg, somente: [2], perguntar: async () => { throw new Error('sem cota'); } });
@@ -376,16 +376,56 @@ test('C7: prompt do Flow — beats contíguos em 8 s, sem preço, sem emoji gen�
 });
 
 // ---------------- C5: foto real só onde faz sentido ----------------
-import { podeUsarFotoReal } from '../src/juiz_video.js';
+import { podeUsarFotoReal, destinoReprovado } from '../src/juiz_video.js';
 
 test('C5: clipe reprovado só vira foto real fora do formato pessoa, com foto limpa, em detalhe/benefício/prova/CTA', () => {
   const sb = ['gancho', 'problema', 'detalhe', 'beneficio', 'prova', 'cta'].map((papel) => ({ papel }));
   const r = (formato, limpas = [1]) => ({ formato, fotos_limpas: limpas, storyboard: sb });
   assert.equal(podeUsarFotoReal(r('produto'), 3), true);
-  assert.equal(podeUsarFotoReal(r('ugc_pov'), 6), true);
+  assert.equal(podeUsarFotoReal(r('ugc_pov'), 6), false, 'POV tem mãos de uma pessoa');
+  assert.equal(podeUsarFotoReal(r('produto'), 6), true);
   assert.equal(podeUsarFotoReal(r('produto'), 1), false, 'gancho');
   assert.equal(podeUsarFotoReal(r('produto'), 2), false, 'problema');
   assert.equal(podeUsarFotoReal(r('pessoa'), 3), false, 'a foto do anúncio traz outra modelo');
   assert.equal(podeUsarFotoReal(r('produto', []), 3), false, 'sem foto limpa');
   assert.equal(podeUsarFotoReal(r('produto'), 3, { comfy: { video: { juiz: { reprovado: 'imagem' } } } }), false);
+});
+
+test('C5: reprovado de vez — com pessoa a cena é removida (máx. 2), sem pessoa vira foto real ou imagem', () => {
+  const sb = ['gancho', 'problema', 'detalhe', 'beneficio', 'prova', 'cta'].map((papel) => ({ papel }));
+  const pessoa = { formato: 'pessoa', fotos_limpas: [1], storyboard: sb };
+  assert.equal(destinoReprovado(pessoa, 2, {}, { cenas: {} }), 'remover');
+  assert.equal(destinoReprovado(pessoa, 6, {}, { cenas: { 2: { final: 'remover' }, 3: { final: 'remover' } } }), 'imagem');
+  assert.equal(destinoReprovado({ ...pessoa, formato: 'produto' }, 3), 'foto');
+  assert.equal(destinoReprovado({ ...pessoa, formato: 'produto' }, 2), 'imagem');
+  const r = lerRespostaJuizVideo('[{"cena":1,"nota":3,"problema":"modelo diferente","causa":"imagem"},{"cena":2,"nota":4,"problema":"derrete"}]', 7);
+  assert.deepEqual([r[1].causa, r[2].causa], ['imagem', 'clipe']);
+});
+
+// ---------------- cena removida: a fala vai para a vizinha ----------------
+import { removerCenas } from '../src/pipeline.js';
+
+test('cena reprovada de vez é removida e a fala vai para a vizinha (CTA passa o título)', () => {
+  const c = (n, papel, extra = {}) => ({ numero: n, imagem: n, papel, narracao: `fala ${n}`, texto_tela: `T${n}`, emoji: '👚', ...extra });
+  const base = [c(1, 'gancho'), c(2, 'problema'), c(3, 'detalhe'), c(4, 'beneficio'), c(5, 'prova'), c(6, 'cta', { texto_tela: 'PEGA O SEU NO CARRINHO' })];
+  const r = removerCenas(base, (x) => [2, 6].includes(x.imagem));
+  assert.deepEqual(r.removidas, [2, 6]);
+  assert.equal(r.cenas.length, 4);
+  assert.equal(r.cenas[0].narracao, 'fala 1 fala 2');
+  assert.equal(r.cenas[3].narracao, 'fala 5 fala 6');
+  assert.equal(r.cenas[3].texto_tela, 'PEGA O SEU NO CARRINHO');
+  assert.equal(r.cenas[3].papel, 'cta');
+  const g = removerCenas(base, (x) => x.imagem === 1);
+  assert.equal(g.cenas[0].narracao, 'fala 1 fala 2', 'a fala do gancho vai para a cena seguinte');
+});
+
+test('roteiro: foto_real só no formato produto; figurino cobrado com pessoa; fala de 3–4 s no gancho/prova', () => {
+  const sb = ['gancho', 'problema', 'detalhe', 'beneficio', 'prova', 'cta'].map((papel, i) => ({ cena: i + 1, papel, prompt_imagem: 'x', prompt_movimento: 'y', legenda_cena: 'z', estado_produto: 'w' }));
+  const cena = (imagem, extra = {}) => ({ imagem, texto_tela: `Título ${imagem}`, emoji: '👚', narracao: `fala curta ${imagem}`, ...extra });
+  const cenas = [1, 2, 3, 4, 5, 6].map((n) => cena(n, n === 3 ? { foto_real: 1 } : {}));
+  const cfg = { bloqueio_valores: { acao: 'erro', padroes: [] }, post: {} };
+  const r = validarC6({ formato: 'pessoa', folha: null, fotos_limpas: [1], storyboard: sb, versoes: [{ id: 'v1', cenas }] }, cfg);
+  assert.ok(r.erros.some((e) => /só no formato "produto"/.test(e)));
+  assert.ok(r.avisos.some((e) => /figurino_en/.test(e)));
+  assert.ok(r.avisos.some((e) => /gancho\): 3 palavras/.test(e)));
 });

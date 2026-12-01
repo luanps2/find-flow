@@ -45,7 +45,7 @@ export function clipesNecessarios(roteiro, quais) {
 export function clipesFaltando(pasta, cfg, roteiro = lerRoteiro(pasta)) {
   const quais = typeof cfg === 'string' ? cfg : cenasAnimadas(cfg);
   // cena reprovada pelo juiz de vídeo na última rodada: usa a foto real (ou a imagem), não gera de novo
-  const usarImagem = new Set(Object.entries(lerJson(path.join(pasta, 'clipes', 'juiz_video.json'))?.cenas ?? {}).filter(([, c]) => c.final === 'imagem' || c.final === 'foto').map(([n]) => Number(n)));
+  const usarImagem = new Set(Object.entries(lerJson(path.join(pasta, 'clipes', 'juiz_video.json'))?.cenas ?? {}).filter(([, c]) => ['imagem', 'foto', 'remover'].includes(c.final)).map(([n]) => Number(n)));
   return clipesNecessarios(roteiro, quais).filter((n) => !acharClipeCena(pasta, n) && !usarImagem.has(n));
 }
 
@@ -61,6 +61,9 @@ export function montarPromptMovimento(item, roteiro = {}) {
     // sem aspas: com a frase entre aspas o LTX tentou ESCREVER a legenda na tela (teste real de 2026-11-29)
     contexto ? `About this shot (for understanding only, never shown as text): ${contexto.replace(/["“”]/g, '').replace(/\.?$/, '.')}` : null,
     item.estado_produto ? `The product in this shot: ${String(item.estado_produto).trim().replace(/\.?$/, '.')}` : null,
+    // peças pequenas/móveis sem pessoa na cena: o produto fica PARADO e só a câmera se move (a torre do robô "derretia")
+    item.produto_parado ? 'The product stays completely still: it does not move and none of its parts move or change; only the camera moves slowly and smoothly around it.' : null,
+    roteiro.formato === 'pessoa' && roteiro.figurino_en ? `The person wears exactly: ${String(roteiro.figurino_en).trim().replace(/\.?$/, '.')} The clothes never change.` : null,
     `Realistic smartphone footage of the ${produto}; it keeps exactly the same shape, colors and logo the whole time.`,
     'Realistic physics: nothing appears, disappears, duplicates or passes through surfaces; hands keep plausible contact; coherent shadows.',
     item.papel === 'cta'

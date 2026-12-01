@@ -13,6 +13,8 @@ export const PAPEIS = ['gancho', 'problema', 'detalhe', 'beneficio', 'prova', 'c
 /** C6: cenas que podem usar a foto real do anúncio (campo foto_real da cena da versão). */
 export const PAPEIS_FOTO_REAL = ['detalhe', 'beneficio', 'prova'];
 export const MAX_FOTO_REAL = 2;
+/** Palavras da fala do gancho e da prova no formato pessoa (a modelo fala na câmera por 3–4 s). */
+export const FALA_CAMERA = [8, 12];
 /** Fotos do anúncio conferidas como limpas (sem preço, %, selo, texto promocional ou colagem): números em fotos/. */
 export const fotosLimpas = (roteiro) => (Array.isArray(roteiro?.fotos_limpas) ? roteiro.fotos_limpas.map(Number).filter((n) => Number.isInteger(n) && n >= 1) : []);
 export const MAX_LEGENDA_CENA = 70; // caracteres (cabe em 3 linhas na prancha)
@@ -152,6 +154,9 @@ export function validarRoteiro(roteiro, cfg, { folhas = null } = {}) {
     for (const campo of ['prompt_imagem', 'prompt_movimento', 'prompt_video', 'legenda_cena']) valores(`storyboard cena ${n} ${campo}`, img[campo]);
   });
   const imgProblema = PAPEIS.indexOf('problema') + 1;
+  if ((formato === 'pessoa' || formato === 'ugc_pov') && !String(roteiro.figurino_en ?? '').trim()) {
+    avisos.push(`formato "${formato}" sem "figurino_en" (a roupa completa da pessoa, igual em todas as cenas)`);
+  }
 
   for (const v of versoes) {
     const p = `versão ${v.id}`;
@@ -175,6 +180,7 @@ export function validarRoteiro(roteiro, cfg, { folhas = null } = {}) {
         const f = Number(c.foto_real);
         const papel = PAPEIS[Number(c.imagem) - 1];
         if (!Number.isInteger(f) || f < 1) erros.push(`${p} cena ${n}: "foto_real" ${c.foto_real} inválida (número da foto em fotos/, a partir de 1)`);
+        else if (formato !== 'produto') erros.push(`${p} cena ${n}: foto real só no formato "produto" (vídeo sem pessoa) — a foto do anúncio traz outra pessoa`);
         else if (!PAPEIS_FOTO_REAL.includes(papel)) erros.push(`${p} cena ${n}: foto real só em detalhe, benefício ou prova (esta é ${papel ?? '?'})`);
         else if (!fotosLimpas(roteiro).includes(f)) erros.push(`${p} cena ${n}: a foto ${f} não está em "fotos_limpas" (só foto sem preço, %, selo ou texto promocional)`);
       }
@@ -202,6 +208,16 @@ export function validarRoteiro(roteiro, cfg, { folhas = null } = {}) {
     });
     const comFoto = v.cenas.filter((c) => c.foto_real != null).length;
     if (comFoto > MAX_FOTO_REAL) erros.push(`${p}: ${comFoto} cenas com foto real (máx. ${MAX_FOTO_REAL} por versão)`);
+    // fala na câmera (C2): gancho e prova com 3–4 s de fala (≈ 8 a 12 palavras) no formato pessoa
+    if (formato === 'pessoa') {
+      for (const [k, c] of v.cenas.entries()) {
+        const papel = PAPEIS[Number(c.imagem) - 1];
+        const pal = palavrasDe(c.narracao).length;
+        if ((papel === 'gancho' || papel === 'prova') && pal < FALA_CAMERA[0]) {
+          avisos.push(`${p} cena ${k + 1} (${papel}): ${pal} palavras — a modelo fala esta cena na câmera, use ${FALA_CAMERA[0]} a ${FALA_CAMERA[1]} (3–4 s)`);
+        }
+      }
+    }
     // ordem: gancho abre, problema em 2º (antes da solução), CTA fecha
     const ordem = v.cenas.map((c) => Number(c.imagem));
     if (esperadas === PAPEIS.length && ordem.length === esperadas) {

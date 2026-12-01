@@ -26,6 +26,7 @@ export const CRITERIO_VIDEO = [
   'sem morphing/warping: rosto, mãos, tecido e produto não derretem nem mudam de forma entre os quadros',
   'mãos corretas (5 dedos, pegada plausível) e, quando a pessoa fala, boca coerente com a fala (lip-sync)',
   'partes pequenas se mexem de forma coerente: escovas e rodas girando, líquidos balançando, tecido e cabelo acompanhando o movimento (no MAPA DE MOVIMENTO elas aparecem claras; pretas = paradas)',
+  'a pessoa usa a roupa do figurino do roteiro do começo ao fim (roupa diferente reprova)',
   'móveis e cenário não mudam de forma (sofá não ganha pés, parede/janela não se deslocam) e espelho mostra sempre o reflexo certo (nunca vazio ou diferente da pessoa)',
 ];
 /**
@@ -35,9 +36,25 @@ export const CRITERIO_VIDEO = [
  */
 export function podeUsarFotoReal(roteiro, n, cfg = {}) {
   if (cfg.comfy?.video?.juiz?.reprovado === 'imagem') return false;
-  if (!fotosLimpas(roteiro).length || roteiro?.formato === 'pessoa') return false;
+  if (!fotosLimpas(roteiro).length || roteiro?.formato !== 'produto') return false;
   const papel = roteiro?.storyboard?.[n - 1]?.papel;
   return [...PAPEIS_FOTO_REAL, 'cta'].includes(papel);
+}
+
+/** Máximo de cenas removidas por vídeo (com pessoa); passou disso, a cena fica com a imagem. */
+export const MAX_REMOVIDAS = 2;
+
+/**
+ * Para onde vai a cena reprovada na última rodada: vídeo com pessoa → 'remover' (a fala vai para a cena vizinha; nunca
+ * foto do anúncio, que traz outra modelo); sem pessoa → 'foto' (foto real limpa em tela cheia) ou 'imagem'.
+ */
+export function destinoReprovado(roteiro, n, cfg = {}, j = { cenas: {} }) {
+  const comPessoa = roteiro?.formato === 'pessoa' || roteiro?.formato === 'ugc_pov';
+  if (comPessoa) {
+    const jaRemovidas = Object.entries(j.cenas ?? {}).filter(([k, c]) => Number(k) !== n && c.final === 'remover').length;
+    return jaRemovidas < MAX_REMOVIDAS ? 'remover' : 'imagem';
+  }
+  return podeUsarFotoReal(roteiro, n, cfg) ? 'foto' : 'imagem';
 }
 
 /** Nota mínima de realismo (1–10) para o clipe ficar. */
@@ -102,6 +119,7 @@ export function pedidoJuizVideo({ fotos, folha, cenas, roteiro, minimo = 7 }) {
     'Você é o juiz de qualidade de clipes de vídeo gerados por IA (image-to-video) para um anúncio de produto.',
     `Abra com a ferramenta Read a(s) foto(s) REAL(is) do produto: ${fotos.map((f) => `"${f}"`).join(', ')}.`,
     ...(folha ? [`Abra também a folha da modelo (a pessoa tem de ser ESTA): "${folha}".`] : []),
+    ...(roteiro?.figurino_en ? [`Figurino (a pessoa usa exatamente isto em todas as cenas): ${roteiro.figurino_en}`] : []),
     'Para cada cena abaixo, abra a FOLHA de 8 quadros (ordem: esquerda→direita, cima→baixo) e o MAPA DE MOVIMENTO',
     '(cinza: claro = mexeu durante o clipe, preto = ficou parado). Compare os quadros com atenção aos detalhes pequenos',
     '(escovas, rodas, líquido, tecido, cabelo, dedos, pés de móveis, reflexo do espelho) e dê uma NOTA DE REALISMO de 1 a 10',
@@ -119,7 +137,10 @@ export function pedidoJuizVideo({ fotos, folha, cenas, roteiro, minimo = 7 }) {
     }),
     '',
     'Responda APENAS com JSON, sem texto antes ou depois:',
-    '[{"cena":1,"nota":8,"problema":""},{"cena":2,"nota":5,"problema":"<até 15 palavras, em português>"}]',
+    'Em "causa": "imagem" quando o defeito JÁ ESTÁ no 1º quadro (pessoa diferente da folha, roupa diferente do figurino,',
+    'reflexo impossível, produto errado, mãos paradas no POV) — aí é a imagem da cena que precisa ser refeita; "clipe" quando',
+    'o defeito surge durante o movimento (deforma, derrete, some, desliza).',
+    '[{"cena":1,"nota":8,"problema":"","causa":""},{"cena":2,"nota":5,"problema":"<até 15 palavras, em português>","causa":"clipe"}]',
   ].join('\n');
 }
 
@@ -137,6 +158,7 @@ export function lerRespostaJuizVideo(texto, minimo = 7) {
       ok: temNota ? nota >= minimo : r.ok !== false,
       nota: temNota ? Math.round(nota * 10) / 10 : null,
       problema: String(r.problema ?? '').slice(0, 160),
+      causa: r.causa === 'imagem' ? 'imagem' : 'clipe',
     };
   }
   return out;
@@ -151,7 +173,7 @@ export async function julgarClipes({ pasta, cfg, rodada = 1, perguntar = pergunt
   const nome = path.basename(pasta);
   const log = criarLog(nome);
   const roteiro = lerRoteiro(pasta);
-  const out = { julgados: 0, reprovados: [], trocadosPorImagem: [], erro: null };
+  const out = { julgados: 0, reprovados: [], refazerImagem: [], trocadosPorImagem: [], removidas: [], erro: null };
   const pendentes = clipesParaJulgar(pasta, roteiro);
   if (!pendentes.length) return out;
   const maxRodadas = Math.max(1, Number(cfg.comfy.video.juiz?.rodadas) || 3);
@@ -191,10 +213,13 @@ export async function julgarClipes({ pasta, cfg, rodada = 1, perguntar = pergunt
     // reprovado: tira o clipe de clipes/ (a geração faz outro com seed novo) ou, na última rodada, usa a foto real
     renameSync(clipe, path.join(path.dirname(clipe), `cena${n}.reprovado${rodada}.mp4`));
     const ultima = rodada >= maxRodadas;
-    const final = ultima ? (podeUsarFotoReal(roteiro, n, cfg) ? 'foto' : 'imagem') : 'refazer';
-    j.cenas[n] = { ok: false, nota: r.nota, problema: r.problema, rodada, final };
-    (ultima ? out.trocadosPorImagem : out.reprovados).push(n);
-    log.info(`Juiz de vídeo cena ${n}: nota ${r.nota ?? '?'} — ${r.problema}${ultima ? (final === 'foto' ? ' (fica a foto real com zoom suave)' : ' (fica a imagem com Ken Burns)') : ' (gerando de novo)'}`);
+    const final = ultima ? destinoReprovado(roteiro, n, cfg, j) : r.causa === 'imagem' ? 'refazer_imagem' : 'refazer';
+    j.cenas[n] = { ok: false, nota: r.nota, problema: r.problema, causa: r.causa, rodada, final };
+    if (!ultima) (final === 'refazer_imagem' ? out.refazerImagem : out.reprovados).push(n);
+    else (final === 'remover' ? out.removidas : out.trocadosPorImagem).push(n);
+    const fim = { foto: ' (fica a foto real em tela cheia)', imagem: ' (fica a imagem com Ken Burns)', remover: ' (cena removida: a fala vai para a cena vizinha)',
+      refazer_imagem: ' (o defeito está na IMAGEM: gerando a imagem e o clipe de novo)', refazer: ' (gerando o clipe de novo)' }[final];
+    log.info(`Juiz de vídeo cena ${n}: nota ${r.nota ?? '?'} — ${r.problema}${fim}`);
   }
   j.criterio = CRITERIO_VIDEO;
   j.nota_minima = minimo;

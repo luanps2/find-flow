@@ -99,7 +99,7 @@ export async function garantirClipeFala({ pasta, versaoId, numeroImagem, imagem,
     await cortarTrechoFala({ wav, cenaPlano, atempo, saida: audio });
     const img = await enviarImagem(cfg, imagem, nomeImg);
     const aud = await enviarImagem(cfg, audio, nomeAud);
-    const [largura, altura] = cfg.comfy.video.fala?.resolucao ?? [704, 1216];
+    const [largura, altura] = cfg.comfy.video.fala?.resolucao ?? [576, 1024];
     const { workflow, no_saida, seed } = workflowFala({ imagem: img, audio: aud, prompt: promptFala(item, roteiro), largura, altura, duracao: cenaPlano.duracao, fps: 25 });
     const r = await executarWorkflow(cfg, workflow, { tipo: 'video' });
     const s = r.saidas.find((x) => x.no === no_saida) ?? r.saidas.at(-1);

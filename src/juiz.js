@@ -10,11 +10,16 @@ import { lerJson } from './dados.js';
 import { criarLog } from './log.js';
 import { referenciaFolha } from './modelos.js';
 
+/** Defeitos da imagem escolhida que exigem gerar a imagem de novo (não basta refazer o clipe). */
+export const DEFEITOS_IMAGEM = ['pessoa', 'figurino', 'espelho', 'maos', 'produto'];
+
 export const CRITERIO_JUIZ = [
   'mesmo formato e mesmas cores do produto da foto real',
   'realismo: foto de celular em ambiente real (nada de fundo de estúdio fora do formato "só produto"), escala e física plausíveis',
   'estado do produto coerente com a cena pedida (ex.: limpando = fora da base; base encostada na parede)',
   'pessoa igual à da folha de modelo, quando houver (rosto, cabelo, corpo, mãos)',
+  'figurino: a pessoa usa exatamente a roupa do figurino do roteiro (ex.: jeans no lugar de short branco reprova)',
+  'primeira pessoa (POV): mãos só aparecem fazendo a ação com contato real; mãos paradas ou "pairando" na borda reprovam',
   'logo/marca legível e igual ao da foto (quando houver)',
   'produto sem deformação (partes faltando, derretidas, duplicadas ou tortas)',
   'sem objetos estranhos e sem textos, letras ou marcas d\'água inventados',
@@ -42,6 +47,7 @@ export function pedidoJuiz({ fotos, cenas, roteiro, folha = null }) {
     'Você é o juiz de qualidade de imagens geradas por IA para um vídeo de produto.',
     `Abra com a ferramenta Read a(s) foto(s) REAL(is) do produto: ${fotos.map((f) => `"${f}"`).join(', ')}.`,
     ...(folha ? [`Abra também a folha da modelo (a pessoa das cenas tem de ser ESTA): "${folha}".`] : []),
+    ...(roteiro?.figurino_en ? [`Figurino (roupa completa da pessoa em TODAS as cenas): ${roteiro.figurino_en}`] : []),
     'Depois, para cada cena abaixo, abra TODAS as opções e escolha a que melhor respeita o critério, nesta ordem de importância:',
     ...CRITERIO_JUIZ.map((c, i) => `  ${i + 1}. ${c}`),
     '',
@@ -52,7 +58,10 @@ export function pedidoJuiz({ fotos, cenas, roteiro, folha = null }) {
     '',
     'Responda APENAS com JSON, sem texto antes ou depois:',
     'Em "espelho": "ok" (reflexo coerente), "impossivel" (reflexo errado na opção escolhida) ou "sem" (não há espelho na cena).',
-    '[{"cena":1,"escolha":"<nome do arquivo escolhido, ex.: cena1_v2.png>","motivo":"<até 15 palavras, em português>","espelho":"sem"}]',
+    'Em "refazer": "" se a opção escolhida está boa; ou o defeito que ELA ainda tem e que exige gerar a imagem de novo:',
+    '"pessoa" (não é a modelo da folha), "figurino" (roupa diferente do figurino), "espelho" (reflexo impossível), "maos" (mãos',
+    'paradas/pairando no POV) ou "produto" (produto deformado/diferente). Use "" quando o defeito for pequeno.',
+    '[{"cena":1,"escolha":"<nome do arquivo escolhido, ex.: cena1_v2.png>","motivo":"<até 15 palavras, em português>","espelho":"sem","refazer":""}]',
   ].join('\n');
 }
 
@@ -65,7 +74,11 @@ export function lerRespostaJuiz(texto) {
   for (const r of JSON.parse(texto.slice(ini, fim + 1))) {
     const n = Number(r.cena);
     if (Number.isInteger(n) && r.escolha) {
-      out[n] = { escolha: path.basename(String(r.escolha)), motivo: String(r.motivo ?? '').slice(0, 160), espelho: ['ok', 'impossivel', 'sem'].includes(r.espelho) ? r.espelho : 'sem' };
+      out[n] = {
+        escolha: path.basename(String(r.escolha)), motivo: String(r.motivo ?? '').slice(0, 160),
+        espelho: ['ok', 'impossivel', 'sem'].includes(r.espelho) ? r.espelho : 'sem',
+        refazer: DEFEITOS_IMAGEM.includes(r.refazer) ? r.refazer : (r.espelho === 'impossivel' ? 'espelho' : ''),
+      };
     }
   }
   return out;
@@ -85,7 +98,7 @@ export async function julgarProduto({ pasta, cfg, teste = false, perguntar = per
   // cenas já julgadas (ex.: a cena-mestre, julgada antes das outras) não são julgadas de novo
   const cenas = cenasParaJulgar(pasta, roteiro).filter(({ n, opcoes }) => (!somente || somente.includes(n))
     && !anterior?.cenas?.[n]?.aplicada);
-  const out = { julgadas: 0, trocadas: 0, erro: null, espelhoRuim: [] };
+  const out = { julgadas: 0, trocadas: 0, erro: null, espelhoRuim: [], refazer: [] };
   if (!cenas.length) return out;
   const registro = { quando: new Date().toISOString(), criterio: CRITERIO_JUIZ, cenas: { ...(anterior?.cenas ?? {}) } };
   let respostas = {};
@@ -114,6 +127,7 @@ export async function julgarProduto({ pasta, cfg, teste = false, perguntar = per
     const escolha = valida ? r.escolha : nomes[0];
     registro.cenas[n] = { opcoes: nomes, escolha, variacao: nomes.indexOf(escolha) + 1, motivo: valida ? r.motivo : (r ? 'resposta inválida — fica a variação 1' : 'sem resposta — fica a variação 1'), espelho: r?.espelho ?? 'sem', aplicada: true };
     if (valida && r.espelho === 'impossivel') out.espelhoRuim.push(n);
+    if (valida && r.refazer) { out.refazer.push({ n, tipo: r.refazer, motivo: r.motivo }); registro.cenas[n].refazer = r.refazer; }
     if (valida) out.julgadas++;
     if (escolha !== nomes[0]) {
       escolherVariacao(pasta, n, escolha); // a escolhida vira cenaN.png (a antiga vira a variação)

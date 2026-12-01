@@ -122,10 +122,37 @@ function resolverCenas(pasta, cenasRoteiro, material, log) {
     resultado.push({ ...cena, tipo, caminho, numero: n, papel: PAPEIS[num - 1] ?? null });
   });
 
+  // C5/item 9: cena reprovada de vez num vídeo com pessoa é REMOVIDA — a fala dela vai para a cena vizinha (a duração
+  // se redistribui sozinha, pelo plano da narração)
+  const finais = removerCenas(resultado, (c) => juizVideo.cenas?.[Number(c.imagem)]?.final === 'remover');
+  if (finais.removidas.length) avisos.push(`cena(s) removida(s) (clipe reprovado de vez): ${finais.removidas.join(', ')}`);
+  resultado.splice(0, resultado.length, ...finais.cenas);
   if (resultado.length) resultado[0].abertura = true; // texto forte + zoom punch (cfg.gancho)
   if (resultado.length && resultado[0].tipo !== 'clipe') resultado[0].gancho = true;
   for (const a of avisos) log.aviso(a);
   return { cenas: resultado, avisos };
+}
+
+/**
+ * Tira as cenas marcadas e junta a fala de cada uma na vizinha (a anterior; a do gancho vai para a seguinte).
+ * Se a removida é o CTA, a vizinha vira o CTA (título, emoji e papel). Nunca remove todas.
+ */
+export function removerCenas(cenas, remover) {
+  const out = cenas.map((c) => ({ ...c }));
+  const removidas = [];
+  for (let i = out.length - 1; i >= 0 && out.length > 1; i--) {
+    if (!remover(out[i])) continue;
+    const c = out[i];
+    const alvo = i > 0 ? i - 1 : 1;
+    const viz = out[alvo];
+    const falas = alvo < i ? [viz.narracao, c.narracao] : [c.narracao, viz.narracao];
+    viz.narracao = falas.map((x) => String(x ?? '').trim()).filter(Boolean).join(' ');
+    if (c.papel === 'cta') Object.assign(viz, { papel: 'cta', texto_tela: c.texto_tela, emoji: c.emoji });
+    removidas.push(c.numero ?? i + 1);
+    out.splice(i, 1);
+  }
+  out.forEach((c, k) => { c.numero = k + 1; });
+  return { cenas: out, removidas: removidas.reverse() };
 }
 
 /** Data (ms) do arquivo de material mais recente do produto. */

@@ -222,12 +222,13 @@ const PADRAO = {
       // modelo dos clipes (decisão do A/B de 2026-11-30): 'wan' = Wan 2.2 14B + Lightning (padrão: pessoa e produto;
       // único que mexeu escovinha, bebida e tecido de forma coerente) | 'ltx' = LTX-2.3 (fica para a fala com lip-sync, IA2V)
       modelo: 'wan',
-      wan: { resolucoes: { padrao: [480, 832], rapida: [384, 672] }, fps: 16 },
+      // 576x1024: visivelmente mais nítido que 480x832 (cabelo, botões) por ~+35 s por clipe (teste de 2026-12-01)
+      wan: { resolucoes: { padrao: [576, 1024], rapida: [480, 832] }, fps: 16 },
       // C2: a pessoa FALA a narração olhando para a câmera (LTX IA2V, boca sincronizada com a voz edge-tts) nas cenas
       // destes papéis, nos formatos com pessoa, quando o rosto ocupa ao menos rosto_minimo da altura da imagem
       // (rosto_minimo 0,14: do peito para cima o rosto mede ~15%, corpo inteiro 7–11% — no teste de 2026-12-01 a boca não
       // mexeu em corpo inteiro e sincronizou em plano médio)
-      fala: { ativa: true, papeis: ['gancho', 'prova', 'cta'], rosto_minimo: 0.14, resolucao: [704, 1216] },
+      fala: { ativa: true, papeis: ['gancho', 'prova', 'cta'], rosto_minimo: 0.14, resolucao: [576, 1024] }, // mesma resolução do Wan: o clipe falado não destoa
       qualidade: 'padrao', // padrao | rapida
       resolucoes: { padrao: [704, 1216], rapida: [512, 896] }, // LTX
       fps: 25, // LTX
