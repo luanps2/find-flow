@@ -128,7 +128,10 @@ Campos de cada item: `cena`, `papel`, `estado_produto`, `prompt_imagem`, `prompt
 - Numa versão, uma cena de **detalhe, benefício ou prova** pode usar a foto real no lugar da imagem gerada: `"foto_real": 2`
   na cena (a foto entra com zoom suave, sem clipe). **No máximo 2 por versão**, e só foto de `fotos_limpas`. Use quando
   a foto mostra melhor o detalhe (textura, botões, etiqueta de tamanho) do que a imagem gerada.
-- Quando um clipe é reprovado no realismo 3 vezes, a esteira também usa uma foto de `fotos_limpas`.
+- Quando um clipe é reprovado no realismo 3 vezes, a esteira usa uma foto de `fotos_limpas` — só em detalhe, benefício,
+  prova ou CTA e nunca no formato `pessoa` (a foto do anúncio traz outra modelo); senão fica a imagem da cena.
+- No formato `pessoa`, não use `foto_real` em cena em que a modelo aparece (a do anúncio é outra pessoa); só em close
+  do produto sem rosto (etiqueta, tecido, botões).
 
 ## 3. Versões (o pedido diz quantas; sem indicação, 2)
 Cada versão: `id`, `cenas` (6 itens `{imagem, texto_tela, emoji, narracao}`) e `post`. Não ponha `voz` nem

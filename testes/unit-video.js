@@ -374,3 +374,18 @@ test('C7: prompt do Flow — beats contíguos em 8 s, sem preço, sem emoji gen�
   assert.deepEqual(p.cenas.map((c) => c.quadros), [60, 60, 60, 60]);
   assert.deepEqual(p.palavras.map((w) => w.cena), [0, 3]);
 });
+
+// ---------------- C5: foto real só onde faz sentido ----------------
+import { podeUsarFotoReal } from '../src/juiz_video.js';
+
+test('C5: clipe reprovado só vira foto real fora do formato pessoa, com foto limpa, em detalhe/benefício/prova/CTA', () => {
+  const sb = ['gancho', 'problema', 'detalhe', 'beneficio', 'prova', 'cta'].map((papel) => ({ papel }));
+  const r = (formato, limpas = [1]) => ({ formato, fotos_limpas: limpas, storyboard: sb });
+  assert.equal(podeUsarFotoReal(r('produto'), 3), true);
+  assert.equal(podeUsarFotoReal(r('ugc_pov'), 6), true);
+  assert.equal(podeUsarFotoReal(r('produto'), 1), false, 'gancho');
+  assert.equal(podeUsarFotoReal(r('produto'), 2), false, 'problema');
+  assert.equal(podeUsarFotoReal(r('pessoa'), 3), false, 'a foto do anúncio traz outra modelo');
+  assert.equal(podeUsarFotoReal(r('produto', []), 3), false, 'sem foto limpa');
+  assert.equal(podeUsarFotoReal(r('produto'), 3, { comfy: { video: { juiz: { reprovado: 'imagem' } } } }), false);
+});

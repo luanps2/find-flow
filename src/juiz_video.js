@@ -13,7 +13,7 @@ import { lerJson } from './dados.js';
 import { criarLog } from './log.js';
 import { acharClipeCena, fotosDoProduto, lerRoteiro } from './storyboard.js';
 import { referenciaFolha } from './modelos.js';
-import { fotosLimpas } from './roteiro.js';
+import { fotosLimpas, PAPEIS_FOTO_REAL } from './roteiro.js';
 
 export const CRITERIO_VIDEO = [
   'o produto continua igual à foto real em todos os quadros (forma, cores, logo, número de peças)',
@@ -28,6 +28,18 @@ export const CRITERIO_VIDEO = [
   'partes pequenas se mexem de forma coerente: escovas e rodas girando, líquidos balançando, tecido e cabelo acompanhando o movimento (no MAPA DE MOVIMENTO elas aparecem claras; pretas = paradas)',
   'móveis e cenário não mudam de forma (sofá não ganha pés, parede/janela não se deslocam) e espelho mostra sempre o reflexo certo (nunca vazio ou diferente da pessoa)',
 ];
+/**
+ * O clipe reprovado de vez pode virar a FOTO REAL do anúncio? Só com foto limpa, fora do formato "pessoa" (a foto do
+ * anúncio traz OUTRA modelo — teste de 2026-12-01: a camisa ganhou uma pessoa diferente no problema e no CTA) e só em
+ * detalhe, benefício, prova ou CTA (no gancho e no problema a foto do produto pronto contaria a história errada).
+ */
+export function podeUsarFotoReal(roteiro, n, cfg = {}) {
+  if (cfg.comfy?.video?.juiz?.reprovado === 'imagem') return false;
+  if (!fotosLimpas(roteiro).length || roteiro?.formato === 'pessoa') return false;
+  const papel = roteiro?.storyboard?.[n - 1]?.papel;
+  return [...PAPEIS_FOTO_REAL, 'cta'].includes(papel);
+}
+
 /** Nota mínima de realismo (1–10) para o clipe ficar. */
 export const notaMinima = (cfg) => Number(cfg?.comfy?.video?.juiz?.nota_minima) || 7;
 // Calibração (teste real de 2026-11-29): ação/direção diferente da pedida NÃO reprova (só observação) — com ela,
@@ -179,7 +191,7 @@ export async function julgarClipes({ pasta, cfg, rodada = 1, perguntar = pergunt
     // reprovado: tira o clipe de clipes/ (a geração faz outro com seed novo) ou, na última rodada, usa a foto real
     renameSync(clipe, path.join(path.dirname(clipe), `cena${n}.reprovado${rodada}.mp4`));
     const ultima = rodada >= maxRodadas;
-    const final = ultima ? (cfg.comfy.video.juiz?.reprovado === 'imagem' || !fotosLimpas(roteiro).length ? 'imagem' : 'foto') : 'refazer';
+    const final = ultima ? (podeUsarFotoReal(roteiro, n, cfg) ? 'foto' : 'imagem') : 'refazer';
     j.cenas[n] = { ok: false, nota: r.nota, problema: r.problema, rodada, final };
     (ultima ? out.trocadosPorImagem : out.reprovados).push(n);
     log.info(`Juiz de vídeo cena ${n}: nota ${r.nota ?? '?'} — ${r.problema}${ultima ? (final === 'foto' ? ' (fica a foto real com zoom suave)' : ' (fica a imagem com Ken Burns)') : ' (gerando de novo)'}`);
