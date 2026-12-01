@@ -175,6 +175,13 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
       gancho/problema. Pendentes: placa de ambiente do robô recusada 2× (o Qwen põe o robô no cômodo "vazio"); juiz de
       vídeo não refaz a IMAGEM quando a pessoa já está errada nela; mãos "pairando" no POV do robô.
       **Não juntado na v2-1clique** (aguardando a conferência do usuário).
+    - [x] **Correções pedidas (2026-12-01, 10 itens)** e refação no dia 2030-03-09 (robô + camisa, 94,8 min os dois):
+      placa sem o produto (nome do produto só no negativo — "NO robot vacuum" desenhava um robô) → mesma sala nas 6 cenas;
+      figurino_en; juiz de imagem refaz pessoa/figurino/espelho/mãos; juiz de vídeo refaz a IMAGEM quando o defeito está
+      nela; com pessoa, cena reprovada 3× sai (camisa: cena 6 com outra modelo; robô: cena 5 fundindo na base); fala de
+      3–4 s (camisa falou 5 s no fecho; o gancho saiu em corpo inteiro e não falou); Wan 576x1024 (+~35 s/clipe, mais
+      nítido) e mesmo acabamento (nitidez + grão) em todos os clipes; tela cheia sempre; cena longa sem congelar.
+      **Aguardando aprovação do usuário para juntar.**
 - [ ] **5. Interface nova (tela única)**
 - [ ] **6. Testes finais e entrega**
 
