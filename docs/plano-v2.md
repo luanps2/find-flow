@@ -156,9 +156,17 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
     - [x] **C4 A/B** (2026-11-30, `C:FindFlowabobo|camisa`): robô a/b/c nota 7, d (FLF2V) 4 — o quadro final do Qwen
       mudou o sofá; camisa a/b 6 (calça e botões mudam no giro), c (Wan) 7 e a única meia-volta fiel, d 7 (giro de 360°
       e espelho vazio que o juiz não viu). Tempos: LTX ~76–95 s, Wan+Lightning ~62 s, FLF2V 81–104 s (3 s de clipe).
-      **Aguardando a escolha do usuário** (padrão por tipo de cena).
-    - [ ] C1 no fluxo (quadro final), C2 IA2V (ID-LoRA avaliado: gera a própria fala → não serve; IA2V usa o nosso áudio),
-      C7 Premium (Flow), C8 robô + camisa completos.
+      **Decisão do usuário (2026-12-01):** Wan 2.2 + Lightning padrão para pessoa E produto (só ele mexeu escovinha,
+      bebida e tecido); b descartada; d só manual; LTX fica (IA2V). Juiz: 8 quadros + mapa de movimento + critérios de
+      partes pequenas/móveis/espelho (re-julgado: pegou os pés do sofá e o espelho vazio). Negativo de móveis; juiz de
+      imagem reprova móvel flutuando (o negativo sozinho não tirou os pés: a causa é a imagem). Upscale Real-ESRGAN
+      testado (x2plus 21 s, general-x4v3 14 s por clipe): pele "plástica" → não adotado; modelos apagados.
+    - [x] **C1** quadro inicial→final como opção manual (Qwen edita a cena; Wan FLF2V + Lightning; aba Material). Teste: 108 s.
+    - [x] **C2** fala na câmera (LTX IA2V, trecho exato do plano da montagem; cache por cena). Teste: corpo inteiro (rosto
+      12%) a boca quase não mexeu; plano médio (22%) fala de verdade → `rosto_minimo` 0,18; skill pede plano médio.
+    - [x] **C7** Premium (Flow), desligado por padrão: prompt validado (sem preço/emoji genérico/urgência, CTA carrinho),
+      card na aba Material, edição do vídeo do Flow (voz = áudio do Flow) → final_premium.mp4 em Prontos para postar.
+    - [ ] **C8** robô + camisa completos (dia 2030-03-06) — em andamento.
 - [ ] **5. Interface nova (tela única)**
 - [ ] **6. Testes finais e entrega**
 

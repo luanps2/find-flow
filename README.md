@@ -126,13 +126,33 @@ a **foto do produto com Ken Burns** — o produto mostra o aviso e o lote **nunc
 ### Seu PC (ComfyUI)
 - O ComfyUI portátil fica em `C:\IA\ComfyUI_windows_portable` (`comfy.pasta`). Com **"Abrir o ComfyUI sozinho"**
   ligado, a produção abre o `run_nvidia_gpu.bat` se ele estiver fechado e espera ficar pronto.
-- Os workflows são os seus, exportados em formato API: `comfy/qwen_storyboard_api.json` e `comfy/ltx_i2v_api.json`.
-  **Qual nó recebe o quê** (prompt, imagem, tamanho, seed, duração) está em `comfy/mapa.json` — para trocar de
-  workflow, exporte o novo e atualize só o mapa.
-- Qualidade: imagens 1024×1792 (padrão) ou 768×1344 (rápida); clipes 704×1216 (padrão) ou 512×896 (rápida), 25 fps,
-  2–3 s cada (vídeos de 12–15 s ficam mais dinâmicos com 6 clipes curtos). **Cenas animadas:** todas ou só o gancho.
+- Workflows em formato API na pasta `comfy/`: imagens `qwen_storyboard_api.json`; clipes `wan22_i2v_api.json`
+  (**Wan 2.2 14B + Lightning, o padrão**) e `ltx_i2v_api.json` (LTX-2.3); fala com a boca sincronizada
+  `ltx_ia2v_api.json` (LTX); quadro inicial→final `wan22_flf2v_api.json` / `ltx_flf2v_api.json`.
+  **Qual nó recebe o quê** está em `comfy/mapa.json`. Template novo do ComfyUI → `node scripts/comfy/converter.mjs
+  <template.json> comfy/<nome>_api.json` (converte o formato da interface, com subgrafos, para o formato API).
+- **Modelo dos clipes** (Configurações → "Modelo dos clipes"): Wan 2.2 (padrão — no A/B foi o único que mexeu
+  escovinha, bebida e tecido de forma coerente; ~60 s por clipe, 480×832, a montagem amplia) ou LTX-2.3 (704×1216).
+  **Não apague os arquivos do LTX:** a fala com a boca sincronizada roda nele.
+- Qualidade: imagens 1024×1792 (padrão) ou 768×1344 (rápida); clipes Wan 480×832 / LTX 704×1216 (padrão) ou
+  384×672 / 512×896 (rápida), 2–3 s cada. **Cenas animadas:** todas ou só o gancho.
+- **O Claude confere os clipes:** nota de realismo de 1 a 10 olhando 8 quadros e um mapa de movimento (o que ficou
+  parado aparece preto). Abaixo de 7, o clipe é refeito (até 2 vezes); depois a cena usa uma foto real limpa do anúncio.
+- **Pessoa falando na câmera:** nos vídeos com pessoa, o gancho, a prova e o CTA em **plano médio** (rosto grande)
+  viram a modelo falando a narração, com a boca sincronizada com a voz (LTX IA2V). Em corpo inteiro fica o clipe normal.
+- **Animar até um quadro final** (aba Material, em cada cena): você escreve o que muda no fim ("o robô andou até a
+  janela"); o Qwen faz o quadro final e o Wan anima de um ao outro. Use só quando o cenário fica igual.
 - Música gerada (opção "Gerar trilha"): workflow `comfy/ace_musica_api.json` com o **ACE-Step 1.5** (licença MIT,
   modelo `ace_step_1.5_turbo_aio.safetensors` em `models/checkpoints`); ~10 s por trilha.
+
+### Premium (Google Flow) — opcional
+Desligado por padrão (`premium.ativo`). Ligado, a produção escreve para os 1–2 melhores produtos do dia um prompt
+pronto para o **Google Flow** (Veo 3.1 Lite, 8 s). Na aba **Material**, no card **Premium (Flow)**:
+1. **Copiar prompt** e colar no Flow, anexando a foto do produto (imagem 1) e a folha da modelo (imagem 2) — os links
+   estão no card;
+2. baixar o vídeo que o Flow gerar e **soltar no card**;
+3. o FindFlow edita no padrão dos outros vídeos (títulos, legendas, botão de compra, som) e coloca o
+   `final_premium.mp4` em **Prontos para postar**. Sem ligar o modo, o botão "Gerar prompt do Flow" não aparece.
 
 ### Voz, música e folhas de modelo
 - **Voz da narração: edge-tts (Microsoft, pt-BR).** Com pessoa no vídeo, a voz é a da **folha de modelo**
@@ -428,6 +448,10 @@ em `assets\fontes\` e escreva o nome da família em `"fonte"`.
 | Produto em **aguardando — sem imagens** | coloque ao menos uma foto em `fotos\` (ou pela aba Material) |
 | `roteiro.json inválido` | erro de digitação no JSON — rode `node src/validar.js` para ver onde |
 | `final_vN.mp4 reprovado na verificação` | o vídeo saiu com defeito e não foi salvo; rode de novo |
+| Cena com **pés surgindo no sofá** / móvel mudando no clipe | a imagem da cena tinha um móvel "flutuando": clique em **Refazer** na cena (o juiz de imagens agora reprova móvel sem apoio) |
+| A pessoa **não mexe a boca** | a cena estava em corpo inteiro (rosto pequeno): a fala só sincroniza em plano médio — peça o roteiro com gancho/prova em plano médio |
+| **Premium:** "prompt do Flow fora do padrão" | o Claude escreveu preço, emoji genérico ou urgência duas vezes: clique em "Gerar de novo" |
+| **Premium:** "o vídeo foi salvo, mas a edição falhou" | confira se o arquivo é o mp4 do Flow (com som) e solte de novo |
 | Computador muito lento durante a montagem | diminua `workers` para `1` |
 | Painel: `A porta 3333 já está em uso` | o painel já está aberto em outra janela; feche-a (ou mude `painel.porta`) |
 | Painel: página não abre | confira se o `npm run painel` está rodando; rode `npm install` se for a primeira vez |
@@ -645,6 +669,14 @@ Este README é atualizado a cada etapa nova.
 - **A/B de modelos de vídeo**: `node scripts/comfy/ab.mjs <imagem> <pasta> <prompt.txt> a,b,c,d` (LTX atual, LTX qualidade,
   Wan 2.2 + Lightning, LTX first/last frame) → mp4 de cada, `lado_a_lado.mp4`, `folha_contato.jpg` e `ab.json` com os tempos.
 - Templates do ComfyUI viram workflow da esteira com `node scripts/comfy/converter.mjs <template.json> <saida.json>`.
+- **Decisão do A/B (usuário):** Wan 2.2 + Lightning é o padrão dos clipes (pessoa e produto); LTX fica para a fala com
+  a boca sincronizada; LTX com mais passos descartado; quadro inicial→final só como opção manual. Upscale de vídeo
+  (Real-ESRGAN) testado e **não adotado**: deixa a pele lisa ("plástico"); fica a ampliação da montagem.
+- **Juiz de vídeo** olha 8 quadros + mapa de movimento e cobra partes pequenas se mexendo (escova, rodas, líquido,
+  tecido), móveis sem mudar de forma e espelho com reflexo certo. Negativo com "móveis mudando de forma, pés aparecendo";
+  o juiz de imagens reprova móvel flutuando (causa dos pés surgindo no sofá do robô).
+- **Fala na câmera (C2)**, **Animar até um quadro final (C1)** e **Premium (Flow) (C7)** — ver "Seu PC (ComfyUI)" e
+  "Premium (Google Flow)". O ID-LoRA foi avaliado e descartado (gera a própria fala; perderíamos a voz e as legendas).
 
 ### 2026-11-30 — Ajustes antes da Parte C
 - Nota de potencial em **lotes de 10**, resposta validada objeto por objeto e 1 nova tentativa; produto sem nota fica
