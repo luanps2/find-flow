@@ -112,6 +112,14 @@ Campos de cada item: `cena`, `papel`, `estado_produto`, `prompt_imagem`, `prompt
 - Espelho: só use quando o reflexo for simples e fisicamente possível (a pessoa diante do espelho, refletida do lado
   certo). O juiz reprova reflexo impossível; na 2ª reprovação a esteira troca a cena por um enquadramento sem espelho.
 
+### Fala na câmera (Parte C2)
+- Nos formatos `pessoa` e `ugc_pov`, as cenas de **gancho e prova** (e o CTA, quando não for roupa) podem ter a modelo
+  FALANDO a narração para a câmera: a esteira sincroniza a boca com a voz (LTX IA2V). Isso só acontece em **plano médio**
+  (do peito para cima, rosto grande, olhando para a câmera): escreva esses `prompt_imagem` como "medium shot … looking
+  at the camera". Em corpo inteiro a cena fica com o clipe normal (a boca não sincroniza com o rosto pequeno).
+- Roupa: o CTA continua aberto, com o look inteiro (sem fala). Narração dessas cenas em 2ª pessoa, como uma conversa
+  ("olha essa camisa…"), nunca depoimento ("eu comprei").
+
 ### Fotos reais do anúncio (`fotos_limpas`, `foto_real`) — Parte C6
 - Olhe as fotos em `fotos/` e liste em `fotos_limpas` (números, a partir de 1, na ordem dos nomes) só as **limpas**:
   foto de verdade do produto, sem preço, "%", selo, faixa, carimbo, texto promocional, colagem ou montagem.

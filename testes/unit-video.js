@@ -332,3 +332,25 @@ test('C6: foto_real só em detalhe/benefício/prova, só foto limpa e no máximo
   const r = rot([cena(1), cena(2), cena(3, { foto_real: 1 }), cena(4), cena(5), cena(6)]);
   assert.deepEqual(clipesC6(r, 'todas'), [1, 2, 4, 5, 6]);
 });
+
+// ---------------- C2: fala na câmera ----------------
+import { falaAtiva, papeisFala, promptFala, cortarTrechoFala } from '../src/fala.js';
+import { duracaoMidia as duracaoC2 } from '../src/exec.js';
+
+test('C2: fala só nos formatos com pessoa, nos papéis configurados; trecho de áudio igual ao da mixagem', async () => {
+  const cfg = { comfy: { video: { fala: { ativa: true, papeis: ['gancho', 'prova'] } } } };
+  assert.equal(falaAtiva({ formato: 'pessoa' }, cfg), true);
+  assert.equal(falaAtiva({ formato: 'produto' }, cfg), false);
+  assert.equal(falaAtiva({ formato: 'pessoa' }, { comfy: { video: { fala: { ativa: false } } } }), false);
+  assert.deepEqual(papeisFala(cfg), ['gancho', 'prova']);
+  assert.match(promptFala({}, { perfil_en: 'a 25-year-old woman' }), /talks naturally.*lips moving in sync/);
+  const pasta = mkdtempSync(path.join(os.tmpdir(), 'fala-'));
+  try {
+    const wav = path.join(pasta, 'voz.wav');
+    await rodarFfmpeg(['-f', 'lavfi', '-i', 'sine=f=300:d=4', '-ar', '48000', wav]);
+    const saida = await cortarTrechoFala({ wav, cenaPlano: { audio: { de: 1, ate: 2.2 }, duracao: 1.5 }, atempo: 1.2, saida: path.join(pasta, 't.wav') });
+    assert.ok(Math.abs((await duracaoC2(saida)) - 1.5) < 0.05, 'o trecho tem a duração da cena');
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+});

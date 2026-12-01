@@ -131,6 +131,27 @@ export function workflowVideoFLF({ imagem, imagemFinal, prompt, largura, altura,
   return { workflow: wf, seed, no_saida: def.saida?.no };
 }
 
+/**
+ * Workflow de FALA NA CÂMERA (C2, LTX-2.3 IA2V): imagem da cena + áudio (valores já enviados) → a pessoa fala com
+ * a boca sincronizada. duracao em segundos (com casas), igual à duração da cena.
+ */
+export function workflowFala({ imagem, audio, prompt, largura, altura, duracao, fps = 25, seed = novaSeed() }) {
+  const def = carregarMapa().fala;
+  if (!def) throw new Error('mapa.json sem o workflow de fala (fala)');
+  const wf = base(def);
+  definir(wf, def.imagem_principal, imagem);
+  definir(wf, def.audio, audio);
+  definir(wf, def.prompt, prompt);
+  if (def.melhorar_prompt) definir(wf, def.melhorar_prompt, def.melhorar_prompt.padrao ?? false);
+  definir(wf, def.largura, largura);
+  definir(wf, def.altura, altura);
+  definir(wf, def.duracao_seg, Math.round(duracao * 100) / 100);
+  definir(wf, def.fps, fps);
+  acrescentarNegativo(wf, def.negativo);
+  definir(wf, def.seed, seed);
+  return { workflow: wf, seed, no_saida: def.saida?.no };
+}
+
 /** Workflow de MÚSICA (ACE-Step 1.5): trilha instrumental no estilo pedido, na duração do vídeo. */
 export function workflowMusica({ tags, bpm, tom = 'C major', duracao, seed = novaSeed() }) {
   const mapa = carregarMapa();

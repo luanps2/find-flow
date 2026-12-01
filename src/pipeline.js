@@ -16,6 +16,7 @@ import { duracaoMidia, infoVideo } from './exec.js';
 import { criarLog } from './log.js';
 import { acharImagemCena, acharClipeCena } from './storyboard.js';
 import { lerJuizVideo } from './juiz_video.js';
+import { falaAtiva, papeisFala, rostoParaFala, garantirClipeFala } from './fala.js';
 import { registrarTempo } from './tempos.js';
 
 const EXT_FONTE = new Set(['.ttf', '.otf', '.ttc']);
@@ -160,6 +161,22 @@ async function montarVersao({ pasta, produto, roteiro, versao, narracao, musica,
   if (plano.excedeu) log.aviso(`[${id}] a fala não coube em ${alvo} s mesmo acelerada (${plano.total.toFixed(2)} s) — encurte a narração`);
   log.info(`[${id}] Voz: ${narracao.escolha.rotulo} · tempos: ${tempos.fonte} · atempo ${plano.atempo} · ${plano.total.toFixed(2)} s`);
   writeFileSync(path.join(trabalho, 'plano.json'), JSON.stringify(plano, null, 1), 'utf8');
+
+  // ---------- 1b) fala na câmera (C2): gancho/prova/CTA com a pessoa falando, boca sincronizada com ESTE plano ----------
+  if (falaAtiva(roteiro, cfg)) {
+    const papeis = papeisFala(cfg);
+    for (const [i, c] of cenas.entries()) {
+      if (!papeis.includes(c.papel) || c.foto_real || !plano.cenas[i] || plano.cenas[i].audio.ate - plano.cenas[i].audio.de < 0.3) continue;
+      const imagem = acharImagemCena(pasta, Number(c.imagem));
+      if (!imagem || !(await rostoParaFala(imagem, cfg)).ok) continue;
+      prog(0.2, 'narração', `fala na câmera (cena ${i + 1})`);
+      const clipe = await garantirClipeFala({
+        pasta, versaoId: id, numeroImagem: Number(c.imagem), imagem, item: roteiro.storyboard?.[Number(c.imagem) - 1],
+        roteiro, wav: narracao.wav, cenaPlano: plano.cenas[i], atempo: plano.atempo, cfg, log,
+      });
+      if (clipe) cenas[i] = { ...c, tipo: 'clipe', caminho: clipe, fala: true, gancho: false };
+    }
+  }
 
   // ---------- 2) montagem (skill findflow-edicao) ----------
   aoMudarEtapa('render');
