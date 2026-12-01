@@ -13,9 +13,9 @@
   "73": {
     "class_type": "ModelSamplingSD3",
     "inputs": {
-      "shift": 8.000000000000002,
+      "shift": 5,
       "model": [
-        "76",
+        "200",
         0
       ]
     },
@@ -26,9 +26,9 @@
   "74": {
     "class_type": "ModelSamplingSD3",
     "inputs": {
-      "shift": 8,
+      "shift": 5,
       "model": [
-        "77",
+        "201",
         0
       ]
     },
@@ -140,12 +140,12 @@
     "inputs": {
       "add_noise": "enable",
       "noise_seed": 984937593540091,
-      "steps": 20,
-      "cfg": 4,
+      "steps": 4,
+      "cfg": 1,
       "sampler_name": "euler",
       "scheduler": "simple",
       "start_at_step": 0,
-      "end_at_step": 10,
+      "end_at_step": 2,
       "return_with_leftover_noise": "enable",
       "model": [
         "73",
@@ -206,11 +206,11 @@
     "inputs": {
       "add_noise": "disable",
       "noise_seed": 0,
-      "steps": 20,
-      "cfg": 4,
+      "steps": 4,
+      "cfg": 1,
       "sampler_name": "euler",
       "scheduler": "simple",
-      "start_at_step": 10,
+      "start_at_step": 2,
       "end_at_step": 10000,
       "return_with_leftover_noise": "disable",
       "model": [
@@ -254,6 +254,34 @@
     },
     "_meta": {
       "title": "CLIP Text Encode (Positive Prompt)"
+    }
+  },
+  "200": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+      "strength_model": 1,
+      "model": [
+        "76",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Lightning high (FindFlow)"
+    }
+  },
+  "201": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+      "strength_model": 1,
+      "model": [
+        "77",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Lightning low (FindFlow)"
     }
   }
 }

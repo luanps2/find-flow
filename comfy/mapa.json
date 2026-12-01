@@ -310,5 +310,55 @@
       "no": "108",
       "_tipo": "SaveVideo"
     }
+  },
+  "video_flf_wan": {
+    "arquivo": "comfy/wan22_flf2v_api.json",
+    "descricao": "First/last frame no Wan 2.2 (C1, opção manual): template video_wan2_2_14B_flf2v + LoRAs Lightning (4 passos, cfg 1, shift 5, como o I2V)",
+    "remover_nos": [],
+    "imagem_principal": {
+      "no": "80",
+      "campo": "image"
+    },
+    "imagem_final": {
+      "no": "89",
+      "campo": "image"
+    },
+    "prompt": [
+      {
+        "no": "90",
+        "campo": "text"
+      }
+    ],
+    "largura": {
+      "no": "81",
+      "campo": "width"
+    },
+    "altura": {
+      "no": "81",
+      "campo": "height"
+    },
+    "quadros": {
+      "no": "81",
+      "campo": "length",
+      "_tipo": "quadros = segundos × fps + 1"
+    },
+    "fps": {
+      "no": "86",
+      "campo": "fps"
+    },
+    "seed": [
+      {
+        "no": "84",
+        "campo": "noise_seed"
+      }
+    ],
+    "negativo": {
+      "no": "78",
+      "campo": "text",
+      "acrescentar": "text, captions, subtitles, letters, words, writing, typography, watermark, CGI, 3D render, plastic skin, morphing, warping, frozen person, static hands, floating objects, sliding without wheels turning, extra limbs, furniture changing shape, furniture legs appearing, sofa legs appearing, objects changing shape, empty mirror, wrong reflection"
+    },
+    "saida": {
+      "no": "83"
+    }
   }
 }

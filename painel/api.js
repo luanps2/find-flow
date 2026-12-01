@@ -17,6 +17,7 @@ import { pastaPostar, entregarPendentes, produtosPendentes, hdDisponivel } from 
 import { executarClaude, localizarClaude, pedidoRoteiros } from '../src/claude.js';
 import { buscarCandidatos, criarProdutosMinerados } from '../src/minerar.js';
 import { produzirDia, estimarProducao, estadoProducao, lerProducao, ETAPAS_PRODUCAO } from '../src/produzir.js';
+import { gerarClipeQuadroFinal } from '../src/clipes.js';
 import { estadoStoryboard, refazerImagem, escolherVariacao, produtoDeTeste, ARQ_PRANCHA } from '../src/storyboard.js';
 import { estadoComfy } from '../src/provedores/comfy/cliente.js';
 import { espacoDisco } from '../src/disco.js';
@@ -510,6 +511,27 @@ export function criarApi() {
       return { ok: true, storyboard: estadoStoryboard(p) };
     } catch (e) {
       throw e.status ? e : new ErroHttp(400, e.message);
+    } finally {
+      avisarMudanca(req.params.dia);
+    }
+  }));
+
+  // C1: clipe do quadro inicial ao final (opção manual, cena a cena)
+  api.post('/produto/:dia/:pasta/clipe/:n/quadro-final', rota(async (req) => {
+    const p = pastaDoProduto(req.params.dia, req.params.pasta);
+    const n = parseInt(req.params.n, 10);
+    if (!Number.isInteger(n) || n < 1 || n > 20) throw new ErroHttp(400, 'Cena inválida');
+    const mudanca = String(req.body?.mudanca ?? '').trim().slice(0, 300);
+    if (!mudanca) throw new ErroHttp(400, 'Descreva o que muda no fim da cena');
+    if (estadoProducao().rodando) throw new ErroHttp(409, 'Há uma produção em andamento. Aguarde terminar.');
+    const cfg = carregarConfig();
+    if (cfg.modo_teste || produtoDeTeste(p)) throw new ErroHttp(400, 'No Modo teste não há clipes de verdade');
+    try {
+      const r = await gerarClipeQuadroFinal({ pasta: p, n, cfg, mudanca });
+      log.info(`Clipe com quadro final pelo painel: ${req.params.pasta} cena${n}`);
+      return { ok: true, segundos: r.segundos, storyboard: estadoStoryboard(p) };
+    } catch (e) {
+      throw e.status ? e : new ErroHttp(502, e.message);
     } finally {
       avisarMudanca(req.params.dia);
     }

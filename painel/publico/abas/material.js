@@ -48,8 +48,12 @@ function htmlStoryboard(ctx, p, sb) {
             <figcaption><b>${c.n}</b> ${esc(c.legenda_cena || c.texto_tela || c.papel)}</figcaption>
             ${c.juiz ? `<details class="juiz"><summary>Escolha do Claude</summary><small>Opção ${c.juiz.variacao}: ${esc(c.juiz.motivo)}</small></details>` : ''}
             ${c.juiz_video ? `<small class="juiz-video ${c.juiz_video.ok ? '' : 'reprovado'}">${c.juiz_video.ok
-              ? `✔ Clipe aprovado${c.juiz_video.rodada > 1 ? ' (refeito)' : ''}`
-              : c.juiz_video.final === 'imagem' ? `Clipe reprovado 2× (${esc(c.juiz_video.problema)}) — usa a imagem` : `Clipe reprovado: ${esc(c.juiz_video.problema)}`}</small>` : ''}
+              ? `✔ Clipe aprovado${c.juiz_video.nota ? ` (realismo ${c.juiz_video.nota}/10)` : ''}${c.juiz_video.rodada > 1 ? ' — refeito' : ''}`
+              : c.juiz_video.final === 'foto' ? `Clipe reprovado (${esc(c.juiz_video.problema)}) — usa a foto real do anúncio`
+              : c.juiz_video.final === 'imagem' ? `Clipe reprovado (${esc(c.juiz_video.problema)}) — usa a imagem`
+              : `Clipe reprovado${c.juiz_video.nota ? ` (realismo ${c.juiz_video.nota}/10)` : ''}: ${esc(c.juiz_video.problema)}`}</small>` : ''}
+            ${c.quadro_final ? `<small class="fraco">Animada até o quadro final: ${esc(c.quadro_final.mudanca)}${c.quadro_final.folha
+              ? ` · <a href="/api/arquivo/${url(ctx.dia, p.pasta, 'storyboard', c.quadro_final.folha)}?v=${versao}" target="_blank" rel="noopener">ver os quadros</a>` : ''}</small>` : ''}
             ${c.variacoes?.length ? `
               <div class="variacoes" role="group" aria-label="Outras opções da cena ${c.n}">
                 ${c.variacoes.map((v) => `
@@ -58,6 +62,17 @@ function htmlStoryboard(ctx, p, sb) {
                   </button>`).join('')}
               </div>` : ''}
             <button class="btn fantasma pequeno" data-refazer-cena="${c.n}">${c.imagem ? 'Refazer' : 'Gerar'}</button>
+            ${c.imagem ? `
+              <details class="quadro-final">
+                <summary>Animar até um quadro final</summary>
+                <form data-quadro-final="${c.n}">
+                  <label>O que muda no fim da cena?
+                    <input type="text" name="mudanca" maxlength="300" required placeholder="ex.: o robô andou até a janela">
+                  </label>
+                  <small class="fraco">Use só quando o cenário fica igual. Leva uns 2 minutos.</small>
+                  <button class="btn secundario pequeno" type="submit">Gerar clipe</button>
+                </form>
+              </details>` : ''}
           </figure>`).join('')}
       </div>
     </div>`;
@@ -222,6 +237,25 @@ function ligarCartao(ctx, p, m, cartao) {
     try {
       const r = await api(`produto/${url(ctx.dia, p.pasta)}/storyboard/${n}/refazer`, { metodo: 'POST', corpo: {} });
       if (r.ok) avisar(`Imagem ${n} gerada`, 'ok');
+    } catch (e) {
+      avisar(e.message, 'erro', 7000);
+    } finally {
+      enviando--;
+      await atualizarCartao(ctx, p.pasta, cartao);
+    }
+  }));
+  $$('[data-quadro-final]', cartao).forEach((f) => f.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const n = f.dataset.quadroFinal;
+    const mudanca = f.mudanca.value.trim();
+    if (!mudanca) return;
+    const b = $('button[type="submit"]', f);
+    b.disabled = true;
+    b.textContent = 'Gerando…';
+    enviando++;
+    try {
+      const r = await api(`produto/${url(ctx.dia, p.pasta)}/clipe/${n}/quadro-final`, { metodo: 'POST', corpo: { mudanca } });
+      if (r.ok) avisar(`Cena ${n}: clipe pronto (${r.segundos} s). Confira os quadros antes de montar.`, 'ok', 6000);
     } catch (e) {
       avisar(e.message, 'erro', 7000);
     } finally {

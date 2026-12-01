@@ -113,16 +113,17 @@ export function workflowVideo({ imagem, prompt, largura, altura, duracao, fps, s
  * Workflow de VÍDEO first/last frame (Parte C1, LTX-2.3 FLF2V): o clipe começa em `imagem` e termina em `imagemFinal`
  * (valores de LoadImage já enviados). forca: peso das duas guias (0–1; padrão do template 0,7).
  */
-export function workflowVideoFLF({ imagem, imagemFinal, prompt, largura, altura, duracao, fps, forca = null, seed = novaSeed() }) {
-  const def = carregarMapa().video_flf;
-  if (!def) throw new Error('mapa.json sem o workflow first/last frame (video_flf)');
+export function workflowVideoFLF({ imagem, imagemFinal, prompt, largura, altura, duracao, fps, forca = null, seed = novaSeed(), modelo = 'ltx' }) {
+  const def = modelo === 'wan' ? carregarMapa().video_flf_wan : carregarMapa().video_flf;
+  if (!def) throw new Error(`mapa.json sem o workflow first/last frame (${modelo})`);
   const wf = base(def);
   definir(wf, def.imagem_principal, imagem);
   definir(wf, def.imagem_final, imagemFinal);
   definir(wf, def.prompt, prompt);
   definir(wf, def.largura, largura);
   definir(wf, def.altura, altura);
-  definir(wf, def.duracao_seg, Math.max(1, Math.round(duracao)));
+  if (def.quadros) definir(wf, def.quadros, Math.round(duracao * fps) + 1);
+  else definir(wf, def.duracao_seg, Math.max(1, Math.round(duracao)));
   definir(wf, def.fps, fps);
   if (forca != null) definir(wf, def.forca_guias, forca);
   acrescentarNegativo(wf, def.negativo);

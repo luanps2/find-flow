@@ -3,7 +3,7 @@
 // Quais cenas: comfy.video.cenas_animadas ("todas" | "gancho").
 // Se um clipe falhar (ou o ComfyUI estiver fora do ar), a cena fica com Ken Burns — o vídeo nunca trava.
 // Modo teste: clipes de mentira (zoom lento sobre a imagem, sem GPU).
-import { renameSync, unlinkSync, existsSync, mkdirSync } from 'node:fs';
+import { renameSync, unlinkSync, existsSync, mkdirSync, copyFileSync } from 'node:fs';
 import path from 'node:path';
 import { ehStoryboard, lerVersoes } from './roteiro.js';
 import { acharImagemCena, acharClipeCena, lerRoteiro } from './storyboard.js';
@@ -11,7 +11,9 @@ import { desenharClipeTeste } from './imagens.js';
 import { criarLog } from './log.js';
 import { ffmpeg } from './exec.js';
 import { estadoComfy, enviarImagem, executarWorkflow, baixarSaida, apagarDoComfy, SUBPASTA_UPLOAD } from './provedores/comfy/cliente.js';
-import { workflowVideo } from './provedores/comfy/workflows.js';
+import { workflowVideo, workflowVideoFLF, workflowImagem } from './provedores/comfy/workflows.js';
+import { extrairQuadros } from './juiz_video.js';
+import { gravarJson } from './dados.js';
 import { registrarTempo } from './tempos.js';
 import { lerJson } from './dados.js';
 
@@ -146,4 +148,80 @@ export async function gerarClipesProduto({ pasta, cfg, teste = false, aoLinha = 
     }
   }
   return out;
+}
+
+/** Prompt do Qwen para o QUADRO FINAL: a mesma foto, só com a mudança pedida. */
+export function promptQuadroFinal(mudanca) {
+  return [
+    'Edit this exact photo. Keep everything identical: the same room and furniture, the same person (face, hair, body),',
+    'the same product (shape, color, logo), the same camera position, framing, light and colors.',
+    `The only change: ${String(mudanca).trim().replace(/\.?$/, '.')}`,
+    'Photorealistic smartphone photo; furniture stays supported on its legs; nothing appears or disappears; no text.',
+  ].join(' ');
+}
+
+/**
+ * C1 (opção manual): clipe "do quadro inicial ao final". O Qwen edita a imagem da cena só com a mudança pedida
+ * (storyboard/cenaN_fim.png) e o modelo de vídeo anima de um quadro ao outro (Wan FLF2V; LTX se comfy.video.modelo = ltx).
+ * Use só quando o quadro final NÃO muda o cenário (no A/B, o sofá mudou no quadro final e o clipe "derreteu" o móvel).
+ * O clipe novo substitui clipes/cenaN.mp4 e volta para o juiz de vídeo; devolve a folha de 8 quadros para conferir.
+ */
+export async function gerarClipeQuadroFinal({ pasta, n, cfg, mudanca, aoLinha = () => {} }) {
+  if (!String(mudanca ?? '').trim()) throw new Error('Descreva o que muda no fim da cena');
+  const roteiro = lerRoteiro(pasta);
+  const item = roteiro?.storyboard?.[n - 1];
+  const imagem = acharImagemCena(pasta, n);
+  if (!item || !imagem) throw new Error(`A cena ${n} ainda não tem imagem`);
+  const st = await estadoComfy(cfg);
+  if (!st.online) throw new Error(`ComfyUI ${st.erro ?? 'indisponível'}`);
+  const nome = path.basename(pasta);
+  const log = criarLog(nome);
+  const modelo = modeloVideo(cfg);
+  const pv = parametrosVideo(cfg);
+  const [largura, altura] = pv.resolucao;
+  const v = cfg.comfy.video;
+  const pastaClipes = path.join(pasta, 'clipes');
+  mkdirSync(pastaClipes, { recursive: true });
+  const enviados = [];
+  const enviar = async (arq, nomeUp) => { const r = await enviarImagem(cfg, arq, nomeUp); enviados.push(nomeUp); return r; };
+  try {
+    // 1) quadro final pelo Qwen (edita a própria imagem da cena)
+    aoLinha(`${nome}: quadro final da cena ${n} (Qwen)…`);
+    const inicio = await enviar(imagem, `${nome}_cena${n}_ini${path.extname(imagem)}`);
+    const [li, ai] = cfg.comfy.imagem.resolucoes[cfg.comfy.imagem.qualidade] ?? cfg.comfy.imagem.resolucoes.padrao;
+    const wi = workflowImagem({ fotos: [inicio], prompt: promptQuadroFinal(mudanca), largura: li, altura: ai });
+    const ri = await executarWorkflow(cfg, wi.workflow, { tipo: 'imagem', aoLinha });
+    const si = ri.saidas.find((x) => x.no === wi.no_saida) ?? ri.saidas[0];
+    const fim = path.join(pasta, 'storyboard', `cena${n}_fim.png`);
+    await baixarSaida(cfg, si, fim);
+    apagarDoComfy(cfg, si);
+    // 2) clipe do quadro inicial ao final
+    aoLinha(`${nome}: clipe da cena ${n} do quadro inicial ao final (${modelo === 'wan' ? 'Wan 2.2' : 'LTX-2.3'})…`);
+    const fimUp = await enviar(fim, `${nome}_cena${n}_fim.png`);
+    const prompt = `${montarPromptMovimento(item, roteiro)} By the end of the shot: ${String(mudanca).trim().replace(/\.?$/, '.')}`;
+    const wv = workflowVideoFLF({ imagem: inicio, imagemFinal: fimUp, prompt, largura, altura, duracao: v.duracao_seg, fps: pv.fps, modelo });
+    const rv = await executarWorkflow(cfg, wv.workflow, { tipo: 'video', aoLinha });
+    const sv = rv.saidas.find((x) => x.no === wv.no_saida) ?? rv.saidas.at(-1);
+    const destino = path.join(pastaClipes, `cena${n}.mp4`);
+    const bruto = path.join(pastaClipes, `cena${n}.bruto.mp4`);
+    await baixarSaida(cfg, sv, bruto);
+    apagarDoComfy(cfg, sv);
+    await semAudio(bruto, destino);
+    unlinkSync(bruto);
+    // registro + o juiz de vídeo confere de novo na próxima produção
+    const arqFlf = path.join(pastaClipes, 'quadro_final.json');
+    const reg = lerJson(arqFlf) ?? {};
+    reg[n] = { mudanca: String(mudanca).trim(), modelo, quando: new Date().toISOString(), segundos: ri.segundos + rv.segundos };
+    gravarJson(arqFlf, reg);
+    const arqJuiz = path.join(pastaClipes, 'juiz_video.json');
+    const j = lerJson(arqJuiz);
+    if (j?.cenas?.[n]) { delete j.cenas[n]; gravarJson(arqJuiz, j); }
+    const [quadros] = await extrairQuadros(destino, path.join(pastaClipes, '_quadros'), n);
+    const folha = path.join(pasta, 'storyboard', `cena${n}_fim_quadros.jpg`); // o painel mostra (aba Material)
+    copyFileSync(quadros, folha);
+    log.info(`Clipe com quadro final: cena${n}.mp4 (${Math.round(ri.segundos + rv.segundos)}s) — "${mudanca}"`);
+    return { clipe: destino, quadroFinal: fim, folha, segundos: Math.round(ri.segundos + rv.segundos) };
+  } finally {
+    for (const u of enviados) apagarDoComfy(cfg, { filename: u, subfolder: SUBPASTA_UPLOAD, type: 'input' });
+  }
 }

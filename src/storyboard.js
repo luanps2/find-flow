@@ -413,6 +413,7 @@ export function estadoStoryboard(pasta) {
   const st = lerJson(path.join(pasta, 'status.json')) ?? {};
   const juiz = lerJson(path.join(pasta, PASTA, 'juiz.json'));
   const juizVideo = lerJson(path.join(pasta, 'clipes', 'juiz_video.json'));
+  const quadroFinal = lerJson(path.join(pasta, 'clipes', 'quadro_final.json')) ?? {};
   const mestre = cenaMestre(roteiro);
   return {
     existe: true,
@@ -444,7 +445,12 @@ export function estadoStoryboard(pasta) {
         texto_tela: rotulos[n] ?? '',
         legenda_cena: item.legenda_cena ?? '',
         juiz: juiz?.cenas?.[n] ? { variacao: juiz.cenas[n].variacao, motivo: juiz.cenas[n].motivo } : null,
-        juiz_video: juizVideo?.cenas?.[n] ? { ok: juizVideo.cenas[n].ok, problema: juizVideo.cenas[n].problema, final: juizVideo.cenas[n].final, rodada: juizVideo.cenas[n].rodada } : null,
+        juiz_video: juizVideo?.cenas?.[n] ? { ok: juizVideo.cenas[n].ok, nota: juizVideo.cenas[n].nota ?? null, problema: juizVideo.cenas[n].problema, final: juizVideo.cenas[n].final, rodada: juizVideo.cenas[n].rodada } : null,
+        // C1: clipe feito do quadro inicial ao final (opção manual) + folha de 8 quadros para conferir
+        quadro_final: quadroFinal[n] && clipe ? {
+          mudanca: quadroFinal[n].mudanca,
+          folha: existsSync(path.join(pasta, PASTA, `cena${n}_fim_quadros.jpg`)) ? `cena${n}_fim_quadros.jpg` : null,
+        } : null,
         mestre: n === mestre,
         imagem: img ? path.basename(img) : null,
         variacoes: variacoesCena(pasta, n),
