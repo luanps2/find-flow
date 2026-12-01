@@ -166,7 +166,15 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
       12%) a boca quase não mexeu; plano médio (22%) fala de verdade → `rosto_minimo` 0,18; skill pede plano médio.
     - [x] **C7** Premium (Flow), desligado por padrão: prompt validado (sem preço/emoji genérico/urgência, CTA carrinho),
       card na aba Material, edição do vídeo do Flow (voz = áudio do Flow) → final_premium.mp4 em Prontos para postar.
-    - [ ] **C8** robô + camisa completos (dia 2030-03-06) — em andamento.
+    - [x] **C8** (2026-12-01) robô (2030-03-06, ugc_pov, folha homem-casual, 15 s) e camisa (2030-03-08, pessoa, folha
+      mulher-morena, 12 s), 54 min os dois + 16 min a camisa refeita. Juiz: robô cenas 1/4/6 aprovadas na 1ª, 2 na 3ª,
+      3 e 5 reprovadas (notas 3–5: torre do laser derrete, rampa preta surge) → imagem; camisa 1/3/4/5 nota 8, 2 (camisetas
+      derretem) e 6 (modelo diferente já na IMAGEM) reprovadas. Fala na câmera funcionando no gancho e na prova da camisa.
+      Achados e correções: `rostos.py` lia PNG como sequência (medida errada); rosto mínimo 0,14; enquadramento do
+      peito para cima no gancho/prova; foto real do anúncio trazia OUTRA modelo → nunca no formato pessoa nem em
+      gancho/problema. Pendentes: placa de ambiente do robô recusada 2× (o Qwen põe o robô no cômodo "vazio"); juiz de
+      vídeo não refaz a IMAGEM quando a pessoa já está errada nela; mãos "pairando" no POV do robô.
+      **Não juntado na v2-1clique** (aguardando a conferência do usuário).
 - [ ] **5. Interface nova (tela única)**
 - [ ] **6. Testes finais e entrega**
 
