@@ -129,7 +129,8 @@ export function validarRoteiro(roteiro, cfg, { folhas = null } = {}) {
   if (roteiro.nicho == null) avisos.push('sem "nicho" (cor dos títulos e look ficam no padrão "casa")');
   const duracao = Number(roteiro.duracao_seg);
   if (duracao !== 12 && duracao !== 15) erros.push(`"duracao_seg" deve ser 12 (produto simples) ou 15 (complexo) — veio ${roteiro.duracao_seg ?? 'vazio'}`);
-  else if (roteiro.complexidade && DURACOES[roteiro.complexidade] && DURACOES[roteiro.complexidade] !== duracao) {
+  else if (roteiro.formato === 'pessoa' && duracao !== 15) avisos.push('formato "pessoa" usa 15 s (gancho e prova com 3–4 s de fala na câmera)');
+  else if (roteiro.formato !== 'pessoa' && roteiro.complexidade && DURACOES[roteiro.complexidade] && DURACOES[roteiro.complexidade] !== duracao) {
     avisos.push(`complexidade "${roteiro.complexidade}" pede ${DURACOES[roteiro.complexidade]} s (o roteiro diz ${duracao} s)`);
   }
 
