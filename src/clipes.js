@@ -53,7 +53,10 @@ export function montarPromptMovimento(item, roteiro = {}) {
     item.papel === 'cta'
       ? 'Final shot: the camera stays wide and steady (at most a very slight pull-back); the whole outfit/product stays fully visible until the last frame. NO zoom in, NO push-in, never ends on a close-up of the body, neck or chest.'
       : null,
-    'Natural, smooth, continuous motion. No cuts, no text, no captions, nobody talking to the camera.',
+    // C3: câmera de celular na mão, movimento contínuo, nada congelado, um só sujeito se mexendo
+    'Handheld smartphone feel with a slight natural sway. Natural, smooth, continuous motion from the first to the last frame:',
+    'people keep breathing, blinking and moving, nothing freezes; only one subject moves at a time; anything that rolls has its wheels turning.',
+    'No cuts, no text, no captions, nobody talking to the camera.',
   ].filter(Boolean).join(' ');
 }
 

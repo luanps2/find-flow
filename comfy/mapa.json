@@ -134,7 +134,7 @@
     "negativo": {
       "no": "320:313",
       "campo": "text",
-      "acrescentar": "text, captions, subtitles, letters, words, writing, typography, watermark",
+      "acrescentar": "text, captions, subtitles, letters, words, writing, typography, watermark, CGI, 3D render, plastic skin, morphing, warping, frozen person, static hands, floating objects, sliding without wheels turning, extra limbs",
       "_tipo": "CLIPTextEncode (prompt negativo) — o FindFlow acrescenta isto ao texto do workflow"
     },
     "saida": {
