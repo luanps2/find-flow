@@ -124,6 +124,15 @@ export function apagarCena(pasta, n) {
 /** Placa de ambiente: o cômodo vazio, referência de todas as cenas (storyboard/ambiente.png). */
 export const ARQ_AMBIENTE = 'ambiente.png';
 
+/**
+ * Prompt NEGATIVO da placa: o produto e o que não pode aparecer no cômodo vazio (o nome do produto vai SÓ aqui —
+ * no prompt positivo, "NO robot vacuum" fez o Qwen desenhar um robô; teste de 2026-12-01).
+ */
+export function negativoAmbiente(roteiro = {}) {
+  const produto = String(roteiro.produto_en ?? '').trim();
+  return [produto, 'robot vacuum, appliance, gadget, device, product on the floor, person, people, hands, pet'].filter(Boolean).join(', ');
+}
+
 /** Tela neutra lisa (image_1 da placa de ambiente: o workflow do Qwen é de edição e exige uma imagem de entrada). */
 export async function telaNeutra(pasta) {
   const arq = path.join(pasta, PASTA, '_ref', 'tela_neutra.png');
@@ -141,11 +150,10 @@ export async function telaNeutra(pasta) {
 export function promptAmbiente(roteiro = {}) {
   const sb = roteiro.storyboard?.[cenaMestre(roteiro) - 1] ?? {};
   const desc = String(roteiro.ambiente_en ?? '').trim() || String(sb.prompt_imagem ?? '').trim();
-  const produto = String(roteiro.produto_en ?? '').trim() || 'product';
   return [
     `Create a new vertical photorealistic smartphone photo of an EMPTY place: a wide establishing shot of the room where this scene happens: ${desc.replace(/\.?$/, '.')}`,
     `Show ONLY the room itself (walls, floor, furniture, decoration, windows) with natural light, real lived-in look, subtle natural imperfections.`,
-    `It must be empty: NO people, NO hands, NO body parts, NO ${produto}, no appliance or gadget on the floor, no pets, no text, no logos.`,
+    'The floor and every surface are clear and bare: only the furniture and decoration described above.',
     'Image 1 is only a blank neutral canvas: ignore it completely and create the room from this description.',
   ].join(' ');
 }
@@ -327,8 +335,8 @@ async function gerarImagensLocal({ pasta, cfg, roteiro, faltam, refs, aoLinha, l
   if (roteiro.folha && comPessoa && !arqFolha) log.aviso(`Folha de modelo "${roteiro.folha}" não encontrada — a pessoa segue só o perfil em texto`);
   aoLinha(`${nome}: gerando ${faltam.length} imagem(ns) no ComfyUI (${largura}x${altura}${variacoes > 1 ? `, ${variacoes} variações` : ''}; placa de ambiente${folha ? `, folha ${roteiro.folha}` : ''})`);
 
-  const gerarUma = async ({ fotos, prompt, destino, ref }) => {
-    const { workflow, seed, no_saida } = workflowImagem({ fotos, prompt, largura, altura });
+  const gerarUma = async ({ fotos, prompt, destino, ref, negativoExtra = null }) => {
+    const { workflow, seed, no_saida } = workflowImagem({ fotos, prompt, largura, altura, negativoExtra });
     const r = await executarWorkflow(cfg, workflow, { tipo: 'imagem', aoLinha });
     const saida = r.saidas.find((x) => x.no === no_saida) ?? r.saidas[0];
     if (!saida) throw new Error('o ComfyUI não devolveu a imagem');
@@ -350,7 +358,7 @@ async function gerarImagensLocal({ pasta, cfg, roteiro, faltam, refs, aoLinha, l
       try {
         // sem a foto do produto (ela fazia o Qwen pôr o produto no cômodo "vazio": placa do robô recusada 2× em 2026-12-01)
         const tela = await enviar(await telaNeutra(pasta), `${nome}_tela.png`);
-        await gerarUma({ fotos: [tela], prompt: promptAmbiente(roteiro), destino: arqAmbiente, ref: { ambiente: true, sem_produto: true } });
+        await gerarUma({ fotos: [tela], prompt: promptAmbiente(roteiro), destino: arqAmbiente, ref: { ambiente: true, sem_produto: true }, negativoExtra: negativoAmbiente(roteiro) });
       } catch (e) {
         log.aviso(`Placa de ambiente: ${e.message}`);
         break;

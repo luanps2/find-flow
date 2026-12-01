@@ -59,7 +59,7 @@ function base(def) {
  * Workflow de IMAGEM (storyboard).
  * fotos: valores de LoadImage já enviados ("findflow/x.png"); a 1ª é a principal (image_1).
  */
-export function workflowImagem({ fotos, prompt, largura, altura, seed = novaSeed(), refine = null }) {
+export function workflowImagem({ fotos, prompt, largura, altura, seed = novaSeed(), refine = null, negativoExtra = null }) {
   const mapa = carregarMapa();
   const def = mapa.imagem;
   const wf = base(def);
@@ -77,6 +77,7 @@ export function workflowImagem({ fotos, prompt, largura, altura, seed = novaSeed
   });
   definir(wf, def.prompt, prompt);
   acrescentarNegativo(wf, def.negativo);
+  if (negativoExtra) acrescentarNegativo(wf, { ...def.negativo, acrescentar: negativoExtra });
   definir(wf, def.refine, refine ?? def.refine?.padrao ?? false);
   if (def.tamanho_personalizado) definir(wf, def.tamanho_personalizado, def.tamanho_personalizado.valor ?? true);
   definir(wf, def.largura, largura);

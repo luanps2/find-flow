@@ -236,8 +236,8 @@ test('placa de ambiente: cômodo vazio (sem pessoa nem produto) e as cenas a usa
   const r = { produto_en: 'robot vacuum', ambiente_en: 'living room with beige sofa', cena_mestre: 1, storyboard: [{ prompt_imagem: 'x' }] };
   const p = promptAmbiente(r);
   assert.match(p, /living room with beige sofa/);
-  assert.match(p, /NO people, NO hands/);
-  assert.match(p, /NO robot vacuum/);
+  assert.match(p, /clear and bare/);
+  assert.doesNotMatch(p, /robot vacuum/, 'o produto vai só no negativo');
   const c = promptCena({ prompt_imagem: 'robot leaving the dock' }, { ...r, formato: 'produto' }, { produto: 1, ambiente: 2 });
   assert.match(c, /Image 2 shows the empty room/);
   assert.match(c, /its own camera angle/);
@@ -428,4 +428,13 @@ test('roteiro: foto_real só no formato produto; figurino cobrado com pessoa; fa
   assert.ok(r.erros.some((e) => /só no formato "produto"/.test(e)));
   assert.ok(r.avisos.some((e) => /figurino_en/.test(e)));
   assert.ok(r.avisos.some((e) => /gancho\): 3 palavras/.test(e)));
+});
+
+// ---------------- placa de ambiente: produto só no negativo ----------------
+import { negativoAmbiente } from '../src/storyboard.js';
+
+test('placa de ambiente: o nome do produto não entra no prompt (só no negativo)', () => {
+  const r = { produto_en: 'black round robot vacuum cleaner', ambiente_en: 'bright living room with a beige sofa' };
+  assert.doesNotMatch(promptAmbiente(r), /robot|vacuum/i);
+  assert.match(negativoAmbiente(r), /black round robot vacuum cleaner/);
 });
