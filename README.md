@@ -373,6 +373,7 @@ Sem `--sem-claude`, o teste do painel usa o Claude de verdade para escrever o ro
 | Montar mais/menos vídeos ao mesmo tempo | `workers` (padrão `2`; cada worker usa bastante CPU) |
 | Vozes usadas nas versões (quando o roteiro não diz) | `vozes_variacao` |
 | Voz padrão (roteiro de 1 versão) | `voz_padrao` |
+| Modo **Por link** (em construção): modo, duração, resolução, narração, roteiro, fontes, Anti-ban, coleta | `link_video` — `modo` (`automatico`/`manual`), `duracao` (`auto` = 10/12/15 s pela complexidade, ou fixa), `resolucao` (`1080p`/`720p`), `roteiro` (`modelos`/`claude`), `antiban.tamanho` (P/M/G), `coleta.ritmo_seg` e `coleta.max_paginas_dia` (padrão 5–15 s e 60 páginas) |
 | Fala mais rápida/lenta | `velocidade_fala` (ex.: `"+15%"`, `"-5%"`) |
 | Texto do topo maior/menor | `texto_tela.tamanho` |
 | Legenda mais alta/baixa na tela | `legenda.margem_inferior` (maior = mais alto) |
@@ -418,6 +419,7 @@ em `assets\fontes\` e escreva o nome da família em `"fonte"`.
 | Mensagem | Solução |
 |---|---|
 | `Programa "ffmpeg" não encontrado no PATH` | instale o ffmpeg (passo 1.3) e reabra o terminal |
+| `link_video.<campo> inválido … usando …` | valor fora do permitido no `config.json` (ex.: `duracao: 20`): o modo Por link usa o padrão e avisa; corrija o valor |
 | `edge-tts falhou` / `Falha na narração` | verifique a internet; teste `python -m edge_tts --version` |
 | `Não consegui substituir final_v1.mp4: ele está aberto…` | feche o vídeo no player e rode de novo |
 | `Não consegui limpar _PARA_POSTAR/...` | feche os vídeos da pasta `_PARA_POSTAR` e rode de novo |
@@ -531,6 +533,8 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 | `node src/noite.js [--agora] [--teste]` | agenda noturna: mineração (feed + releitura) e depois a produção, com o PC acordado; relatório em `relatorio_noite.txt` |
 | `node --test testes/unit-mineracao.js` | testes unitários da mineração v2 (catálogo, NOVOS, rodízio, filtros, pontuação) — sem API |
 | `node --test testes/unit-video.js` | testes unitários do storyboard premium, do juiz e do post — sem GPU |
+| `npm run teste:unit` | todos os testes unitários (`testes/unit-*.js`) |
+| `npm run teste:link` | testes do modo Por link (contratos, config, Modo teste, pasta `_link` fora da esteira) |
 | `scripts\agendar.ps1 -Hora HH:MM [-Noite] [-Teste]` / `scripts\desagendar.ps1` | agenda / remove a produção diária no Windows |
 | `node src/novo.js [--dia D] [--arquivo X]` | produtos.txt → pastas dos produtos |
 | `node src/validar.js [--dia D \| <pasta>]` | confere roteiros (formato, preço, duração estimada) |
@@ -626,7 +630,7 @@ A v2 ("1 clique, tudo local") está em andamento na branch `v2-1clique`; o plano
 | v2 · Fase 1 — remoções (Gemini, Flow, custos, selo, formato antigo) e Modo teste | ✅ pronto |
 | v2 · Fase 2 — mineração de oportunidades (pouca concorrência, feeds, verificador opcional) | ⏳ próximo |
 | v2 · Fases 3–6 — storyboard premium, vídeo premium + post.txt, tela única, entrega | ⏳ depois |
-| **Link → Vídeo** — cola o link da Shopee, busca vídeos reais (anúncio, avaliações, YouTube), modo manual/automático, narração, Anti-ban, lote; depois produto web vendável (`docs/PLANO_LINK_VIDEO.md`) | 📝 planejado |
+| **Link → Vídeo** — cola o link da Shopee, busca vídeos reais (anúncio, avaliações, YouTube), modo manual/automático, narração, Anti-ban, lote; depois produto web vendável (`docs/PLANO_LINK_VIDEO.md`, branch `v2-link`) | 🔨 em construção (L0 pronta) |
 | Postagem automática na Shopee Vídeo / TikTok | 💡 ideia |
 | Relatório de vendas por versão (subIds) no painel | 💡 ideia |
 
@@ -635,6 +639,15 @@ Este README é atualizado a cada etapa nova.
 ---
 
 ## Histórico de mudanças
+
+### 2026-12-02 — Link → Vídeo, fase L0 (base)
+- Branch `v2-link`. Novo módulo `src/link/`: contratos (`Produto`, `Clipe`, `Roteiro`, `PlanoEdicao`, `ItemLote`)
+  com criação e validação, configuração `link_video` (padrões em `src/config.js`; valor inválido volta ao padrão com
+  aviso), duração pela complexidade (10/12/15 s), saída 1080p/720p e o Modo teste do módulo (produto de exemplo e
+  clipes falsos gerados pelo ffmpeg, sem rede nem GPU).
+- Trabalho do modo em `<dia>/_link/NNN_produto/`: a esteira, o painel, a montagem do dia e o arquivamento ignoram
+  pastas que começam com "_" (coberto em teste). Ainda não há tela nem vídeo; isso vem nas fases L1–L7.
+- Novos comandos: `npm run teste:unit` e `npm run teste:link`.
 
 ### 2026-12-01 — Plano do módulo Link → Vídeo
 - Novo `docs/PLANO_LINK_VIDEO.md` (fases L0–L10): link da Shopee → vídeo de 10–15 s com filmagem real,

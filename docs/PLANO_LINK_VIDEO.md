@@ -205,11 +205,17 @@ No FindFlow local, a revisão pela folha de contato do Claude continua valendo.
 
 ## 11. Fases
 
-- [ ] **L0 — Base:** branch `v2-link`; `src/link/` com os contratos (JSDoc), config `link_video` no `config.json`
-  (duração, resolução, modo, fontes, anti-ban); modo teste com clipes simulados; testes unitários.
+- [x] **L0 — Base** (2026-12-02): branch `v2-link`; `src/link/` (`tipos.js` contratos + validação, `config.js`,
+  `teste.js` Modo teste com clipes falsos do ffmpeg, `index.js`); padrões de `link_video` em `src/config.js` (sobrescrita
+  no `config.json`, como no resto do projeto): automático, duração auto, 1080p, narração, roteiro "modelos", Anti-ban M,
+  coleta 5–15 s e 60 páginas/dia. Pasta `<dia>/_link/NNN_produto/` ignorada pela esteira (teste). `testes/unit-link.js`
+  (6 testes) + `npm run teste:unit`. Testes: unit 52/52, produção 21/21, painel 24/24.
 - [ ] **L1 — Shopee:** link (curto, completo, afiliado) → `Produto` pela API; vídeo do vendedor e fotos pela página
   (regra do captcha); upload manual. Pronto quando 5 links reais resolvem ou dão erro claro.
-- [ ] **L2 — Montagem com filmagem real:** seção 7 + `findflow-edicao`, com clipes escolhidos à mão; 1080p e 720p;
+- [ ] **L2 — Montagem com filmagem real** — **pré-requisito:** quando a Parte C (branch `v2-realismo`) for
+  aprovada e entrar na `v2-1clique`, fazer merge da `v2-1clique` na `v2-link` ANTES de começar a L2 (traz imagem em
+  tela cheia, leitura de rosto em imagem parada e cena longa sem congelar). Os prontos de `_link/` passam a entrar no
+  mesmo `_PARA_POSTAR` (hoje o `gerarParaPostar` lista só os produtos da esteira). Escopo: seção 7 + `findflow-edicao`, com clipes escolhidos à mão; 1080p e 720p;
   revisão da seção 9. Pronto quando o vídeo do vendedor vira um vídeo de 10–15 s aprovado pelo Luan.
 - [ ] **L3 — Roteiro, narração e legendas:** provedores "modelos" e "claude", duração pela complexidade, `src/voz.js`,
   karaokê.

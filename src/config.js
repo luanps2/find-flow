@@ -79,6 +79,23 @@ const PADRAO = {
   // Modo teste: produtos de exemplo, roteiro pronto e imagens/clipes de mentira (sem GPU, rápido);
   // não grava no histórico da mineração. Serve para conferir a esteira inteira em poucos minutos.
   modo_teste: false,
+
+  // ---------------- modo "Por link" (docs/PLANO_LINK_VIDEO.md) ----------------
+  // Cola o link da Shopee → vídeo 9:16 de 10–15 s com vídeos reais do produto. Trabalho em <dia>/_link/NNN_produto/.
+  link_video: {
+    modo: 'automatico', // automatico (o sistema escolhe os clipes) | manual (grade para escolher)
+    duracao: 'auto', // auto (pela complexidade: 10 · 12 · 15 s) | 10 | 12 | 15
+    resolucao: '1080p', // 1080p (1080x1920) | 720p (720x1280)
+    narracao: true,
+    voz: null, // null = pelo nicho (Francisca padrão; Thalita/Antonio como na A1)
+    roteiro: 'modelos', // modelos (banco por nicho, sem IA) | claude (só no FindFlow local)
+    fontes: { anuncio: true, avaliacoes: true, youtube: true, upload: true },
+    antiban: { ativo: true, recortar_fundo: true, tamanho: 'M' }, // P | M | G
+    versao_som_app: false, // versão extra sem narração, para usar um som do app
+    // coleta na página da Shopee: perfil separado, sem login, ritmo baixo; captcha/bloqueio → parar
+    coleta: { ritmo_seg: [5, 15], max_paginas_dia: 60, perfil: 'C:/FindFlow/navegador-coleta' },
+  },
+
   mineracao: {
     quantidade: 10,
     palavras_chave: ['cozinha', 'organização', 'casa', 'beleza', 'pet', 'eletrônicos'],
