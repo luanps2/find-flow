@@ -210,8 +210,14 @@ No FindFlow local, a revisão pela folha de contato do Claude continua valendo.
   no `config.json`, como no resto do projeto): automático, duração auto, 1080p, narração, roteiro "modelos", Anti-ban M,
   coleta 5–15 s e 60 páginas/dia. Pasta `<dia>/_link/NNN_produto/` ignorada pela esteira (teste). `testes/unit-link.js`
   (6 testes) + `npm run teste:unit`. Testes: unit 52/52, produção 21/21, painel 24/24.
-- [ ] **L1 — Shopee:** link (curto, completo, afiliado) → `Produto` pela API; vídeo do vendedor e fotos pela página
-  (regra do captcha); upload manual. Pronto quando 5 links reais resolvem ou dão erro claro.
+- [x] **L1 — Shopee** (2026-12-02): `links.js` (lote, curto/completo/afiliado, redirecionamento até `/opaanlp/LOJA/ITEM`),
+  `fonte-shopee.js` (API; **link de afiliado sempre gerado do link limpo**, nunca o colado; fora do programa → página +
+  aviso "sem comissão"), `coleta.js` (Edge, perfil separado, sem login, 5–15 s, 60 páginas/dia, cache 7 dias, para em
+  login/captcha), `baixar.js` (HLS pelo ffmpeg + ffprobe), `fonte-upload.js`, `item.js`, `adicionar.js`, `cli.js`.
+  **Medido:** a Shopee exige login para abrir o produto ("Login Necessário", erro 90309999). **Decisão do usuário:
+  sem login** → `fontes.anuncio: false` (padrão); vídeo do vendedor pelo upload manual. 5 links reais (completo,
+  `-i.`, curto de afiliado, completo com rastreio de outro afiliado) resolvidos pela API, 1 foto cada; 5 páginas
+  consumidas (2 sondagem + 3 teste). Testes: unit 62/62 (16 do link), produção 21/21, painel 24/24.
 - [ ] **L2 — Montagem com filmagem real** — **pré-requisito:** quando a Parte C (branch `v2-realismo`) for
   aprovada e entrar na `v2-1clique`, fazer merge da `v2-1clique` na `v2-link` ANTES de começar a L2 (traz imagem em
   tela cheia, leitura de rosto em imagem parada e cena longa sem congelar). Os prontos de `_link/` passam a entrar no
@@ -220,7 +226,8 @@ No FindFlow local, a revisão pela folha de contato do Claude continua valendo.
 - [ ] **L3 — Roteiro, narração e legendas:** provedores "modelos" e "claude", duração pela complexidade, `src/voz.js`,
   karaokê.
 - [ ] **L4 — Anti-ban:** recorte, figurinha e posição conferida com a máscara do card (captura para o Luan aprovar).
-- [ ] **L5 — Avaliações e YouTube:** `fonte-avaliacoes`, `fonte-youtube` (Shorts → comuns, só trechos).
+- [ ] **L5 — Avaliações e YouTube** — atenção: as avaliações com mídia também ficam na página do produto, que exige
+  login; com a decisão "sem login" da L1, rever o escopo da `fonte-avaliacoes` antes de começar: `fonte-avaliacoes`, `fonte-youtube` (Shorts → comuns, só trechos).
 - [ ] **L6 — Análise e modo automático:** seção 6.2; comparação automático × escolha do Luan em 5 produtos.
 - [ ] **L7 — Painel (skill `findflow-ui`):** na tela única, controle segmentado **Minerar | Por link**; campo de
   link(s) com colar e lote; grade de clipes (Manual); roteiro editável; prontos com Baixar/Copiar legenda;

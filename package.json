@@ -22,6 +22,7 @@
     "teste:link": "node --test testes/unit-link.js"
   },
   "dependencies": {
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "playwright-core": "^1.65.2"
   }
 }

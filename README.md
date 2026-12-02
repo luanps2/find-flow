@@ -420,6 +420,9 @@ em `assets\fontes\` e escreva o nome da família em `"fonte"`.
 |---|---|
 | `Programa "ffmpeg" não encontrado no PATH` | instale o ffmpeg (passo 1.3) e reabra o terminal |
 | `link_video.<campo> inválido … usando …` | valor fora do permitido no `config.json` (ex.: `duracao: 20`): o modo Por link usa o padrão e avisa; corrija o valor |
+| Por link: "vídeo do vendedor: baixe pelo app da Shopee e envie no item" | normal: a Shopee exige login para abrir o produto e o FindFlow não faz login; salve o vídeo do anúncio pelo app e coloque em `<dia>/_link/NNN_produto/videos/` (o painel terá o botão na fase L7) |
+| Por link: "não consegui achar o produto no link curto" | abra o link no navegador, copie o link completo do produto e cole de novo |
+| Por link: "produto sem comissão de afiliado" | a API de afiliados não devolve o item (fora do programa): o vídeo pode ser feito, mas sem comissão |
 | `edge-tts falhou` / `Falha na narração` | verifique a internet; teste `python -m edge_tts --version` |
 | `Não consegui substituir final_v1.mp4: ele está aberto…` | feche o vídeo no player e rode de novo |
 | `Não consegui limpar _PARA_POSTAR/...` | feche os vídeos da pasta `_PARA_POSTAR` e rode de novo |
@@ -534,7 +537,8 @@ Os 15% inferiores da tela ficam cobertos pelos botões da Shopee/TikTok. A legen
 | `node --test testes/unit-mineracao.js` | testes unitários da mineração v2 (catálogo, NOVOS, rodízio, filtros, pontuação) — sem API |
 | `node --test testes/unit-video.js` | testes unitários do storyboard premium, do juiz e do post — sem GPU |
 | `npm run teste:unit` | todos os testes unitários (`testes/unit-*.js`) |
-| `npm run teste:link` | testes do modo Por link (contratos, config, Modo teste, pasta `_link` fora da esteira) |
+| `npm run teste:link` | testes do modo Por link (contratos, config, Modo teste, pasta `_link`, links, fonte Shopee, upload) |
+| `node src/link/cli.js [--dia D] [--teste] [--arquivo links.txt] <link> …` | modo Por link: lê o produto de cada link (curto, completo ou de afiliado) e cria `<dia>/_link/NNN_produto/` com `produto.json` e a foto; gera o SEU link de afiliado |
 | `scripts\agendar.ps1 -Hora HH:MM [-Noite] [-Teste]` / `scripts\desagendar.ps1` | agenda / remove a produção diária no Windows |
 | `node src/novo.js [--dia D] [--arquivo X]` | produtos.txt → pastas dos produtos |
 | `node src/validar.js [--dia D \| <pasta>]` | confere roteiros (formato, preço, duração estimada) |
@@ -630,7 +634,7 @@ A v2 ("1 clique, tudo local") está em andamento na branch `v2-1clique`; o plano
 | v2 · Fase 1 — remoções (Gemini, Flow, custos, selo, formato antigo) e Modo teste | ✅ pronto |
 | v2 · Fase 2 — mineração de oportunidades (pouca concorrência, feeds, verificador opcional) | ⏳ próximo |
 | v2 · Fases 3–6 — storyboard premium, vídeo premium + post.txt, tela única, entrega | ⏳ depois |
-| **Link → Vídeo** — cola o link da Shopee, busca vídeos reais (anúncio, avaliações, YouTube), modo manual/automático, narração, Anti-ban, lote; depois produto web vendável (`docs/PLANO_LINK_VIDEO.md`, branch `v2-link`) | 🔨 em construção (L0 pronta) |
+| **Link → Vídeo** — cola o link da Shopee, busca vídeos reais (anúncio, avaliações, YouTube), modo manual/automático, narração, Anti-ban, lote; depois produto web vendável (`docs/PLANO_LINK_VIDEO.md`, branch `v2-link`) | 🔨 em construção (L0 e L1 prontas) |
 | Postagem automática na Shopee Vídeo / TikTok | 💡 ideia |
 | Relatório de vendas por versão (subIds) no painel | 💡 ideia |
 
@@ -639,6 +643,16 @@ Este README é atualizado a cada etapa nova.
 ---
 
 ## Histórico de mudanças
+
+### 2026-12-02 — Link → Vídeo, fase L1 (Shopee)
+- Link (curto, completo ou de afiliado; vários de uma vez) → produto em `<dia>/_link/NNN_produto/`: dados pela API de
+  afiliados (nome, categoria → nicho, foto, desconto só para o texto do botão). **O link do vídeo é sempre o SEU**:
+  gerado do link limpo do produto, nunca o colado (que pode ser de outro afiliado).
+- A Shopee **exige login** para abrir a página do produto (medido: tela "Login Necessário"). Decisão: seguir **sem login**
+  — a busca na página fica desligada (`link_video.fontes.anuncio: false`) e o vídeo do vendedor entra pelo upload
+  (`src/link/fonte-upload.js`). A coleta (`src/link/coleta.js`: Edge com perfil separado, ritmo, limite diário, cache,
+  para no login/captcha) fica pronta, desligada. Vídeo em HLS (.m3u8) é baixado pelo ffmpeg e conferido no ffprobe.
+- Novo comando `node src/link/cli.js`; dependência nova `playwright-core` (usa o Edge instalado, não baixa navegador).
 
 ### 2026-12-02 — Link → Vídeo, fase L0 (base)
 - Branch `v2-link`. Novo módulo `src/link/`: contratos (`Produto`, `Clipe`, `Roteiro`, `PlanoEdicao`, `ItemLote`)

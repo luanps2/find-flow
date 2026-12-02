@@ -89,11 +89,13 @@ const PADRAO = {
     narracao: true,
     voz: null, // null = pelo nicho (Francisca padrão; Thalita/Antonio como na A1)
     roteiro: 'modelos', // modelos (banco por nicho, sem IA) | claude (só no FindFlow local)
-    fontes: { anuncio: true, avaliacoes: true, youtube: true, upload: true },
+    // anuncio = abrir a página do produto (vídeo do vendedor + fotos). DESLIGADO: a Shopee exige login para abrir o
+    // produto (medido em 2026-12-02) e a decisão foi seguir SEM login — o vídeo do vendedor entra pelo upload.
+    fontes: { anuncio: false, avaliacoes: true, youtube: true, upload: true },
     antiban: { ativo: true, recortar_fundo: true, tamanho: 'M' }, // P | M | G
     versao_som_app: false, // versão extra sem narração, para usar um som do app
     // coleta na página da Shopee: perfil separado, sem login, ritmo baixo; captcha/bloqueio → parar
-    coleta: { ritmo_seg: [5, 15], max_paginas_dia: 60, perfil: 'C:/FindFlow/navegador-coleta' },
+    coleta: { ritmo_seg: [5, 15], max_paginas_dia: 60, perfil: 'C:/FindFlow/navegador-coleta', janela: 'visivel', cache_dias: 7 },
   },
 
   mineracao: {

@@ -42,13 +42,15 @@ export function configLink(cfg) {
   c.narracao = c.narracao !== false;
   c.voz = c.voz || null;
   c.versao_som_app = !!c.versao_som_app;
-  c.fontes = { anuncio: true, avaliacoes: true, youtube: true, upload: true, ...(c.fontes ?? {}) };
+  c.fontes = { anuncio: false, avaliacoes: true, youtube: true, upload: true, ...(c.fontes ?? {}) };
   c.antiban = { ativo: true, recortar_fundo: true, tamanho: 'M', ...(c.antiban ?? {}) };
   if (!TAMANHOS_ANTIBAN.includes(c.antiban.tamanho)) {
     avisos.push(`link_video.antiban.tamanho inválido (${JSON.stringify(c.antiban.tamanho)}) — usando "M"`);
     c.antiban.tamanho = 'M';
   }
-  const col = { ritmo_seg: [5, 15], max_paginas_dia: 60, perfil: null, ...(c.coleta ?? {}) };
+  const col = { ritmo_seg: [5, 15], max_paginas_dia: 60, perfil: null, janela: 'visivel', cache_dias: 7, ...(c.coleta ?? {}) };
+  if (!['visivel', 'oculta'].includes(col.janela)) { avisos.push(`link_video.coleta.janela inválido (${JSON.stringify(col.janela)}) — usando "visivel"`); col.janela = 'visivel'; }
+  col.cache_dias = Math.max(0, Number(col.cache_dias) || 0);
   let [rMin, rMax] = Array.isArray(col.ritmo_seg) ? col.ritmo_seg.map(Number) : [5, 15];
   if (!(rMin >= 1) || !(rMax >= rMin)) { avisos.push('link_video.coleta.ritmo_seg inválido — usando [5, 15]'); [rMin, rMax] = [5, 15]; }
   col.ritmo_seg = [rMin, rMax];
