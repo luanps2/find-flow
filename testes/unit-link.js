@@ -288,3 +288,18 @@ test('L1 decisão "sem login": por padrão a página da Shopee nem é aberta e o
   assert.equal(r.origem, 'api');
   assert.equal(r.produto.fotos.length, 1, 'a foto da API');
 });
+
+test('nicho: "Personal Care" vai para casa; beleza só com subcategoria de beleza (maquiagem, skincare, cabelo, perfume)', () => {
+  const mapa = {
+    10: { nome: 'Health', pai: null }, 11: { nome: 'Personal Care', pai: '10' }, 12: { nome: 'Oral Care', pai: '11' },
+    20: { nome: 'Beauty', pai: null }, 21: { nome: 'Hair Care', pai: '20' }, 22: { nome: 'Shampoo', pai: '21' },
+    23: { nome: 'Skincare', pai: '20' }, 24: { nome: 'Makeup', pai: '20' }, 25: { nome: 'Fragrance', pai: '20' }, 26: { nome: 'Bath & Body', pai: '20' },
+  };
+  assert.equal(nichoDaCategoria(['12'], { mapa }), 'casa', 'palito/escova de dente');
+  assert.equal(nichoDaCategoria(['11'], { mapa }), 'casa');
+  assert.equal(nichoDaCategoria(['22'], { mapa }), 'beleza');
+  assert.equal(nichoDaCategoria(['23'], { mapa }), 'beleza');
+  assert.equal(nichoDaCategoria(['24'], { mapa }), 'beleza');
+  assert.equal(nichoDaCategoria(['25'], { mapa }), 'beleza');
+  assert.equal(nichoDaCategoria(['26'], { mapa }), 'casa', '"Beauty" genérico sem subcategoria de beleza');
+});
