@@ -626,6 +626,7 @@ A v2 ("1 clique, tudo local") está em andamento na branch `v2-1clique`; o plano
 | v2 · Fase 1 — remoções (Gemini, Flow, custos, selo, formato antigo) e Modo teste | ✅ pronto |
 | v2 · Fase 2 — mineração de oportunidades (pouca concorrência, feeds, verificador opcional) | ⏳ próximo |
 | v2 · Fases 3–6 — storyboard premium, vídeo premium + post.txt, tela única, entrega | ⏳ depois |
+| **Link → Vídeo** — cola o link da Shopee, busca vídeos reais (anúncio, avaliações, YouTube), modo manual/automático, narração, Anti-ban, lote; depois produto web vendável (`docs/PLANO_LINK_VIDEO.md`) | 📝 planejado |
 | Postagem automática na Shopee Vídeo / TikTok | 💡 ideia |
 | Relatório de vendas por versão (subIds) no painel | 💡 ideia |
 
@@ -634,6 +635,10 @@ Este README é atualizado a cada etapa nova.
 ---
 
 ## Histórico de mudanças
+
+### 2026-12-01 — Plano do módulo Link → Vídeo
+- Novo `docs/PLANO_LINK_VIDEO.md` (fases L0–L10): link da Shopee → vídeo de 10–15 s com filmagem real,
+  reaproveitando a montagem da v2; modo Anti-ban; lote; produto web vendável sem IA por API. Nenhum código alterado.
 
 ### 2026-11-30 — Ajustes antes da Parte C
 - Nota de potencial em **lotes de 10**, resposta validada objeto por objeto e 1 nova tentativa; produto sem nota fica

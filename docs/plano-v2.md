@@ -146,6 +146,8 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
   - [ ] **B8** a última leitura NÃO tinha guardado os dados dos produtos (só os itemIds) → agora a mineração grava
     `dados/leitura.json` e `node src/calibracao.js --dos-dados` refaz o ranking sem a API. Não há tarefa agendada no
     Windows (agenda desligada): falta decidir quando fazer a leitura que alimenta o ranking novo.
+- [ ] **L. Link → Vídeo** (plano aprovado em 2026-12-01): ver `docs/PLANO_LINK_VIDEO.md` (fases L0–L10, branch `v2-link`).
+  Na tela única (fase 5), o modo entra como controle segmentado **Minerar | Por link**.
 - [ ] **5. Interface nova (tela única)**
 - [ ] **6. Testes finais e entrega**
 
