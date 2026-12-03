@@ -206,7 +206,7 @@ export function coletarDaLeitura({ cfg, dia = dataLocal() }) {
  */
 export async function minerarFinalistas({ cfg, dia = dataLocal(), prazo = null, aoLinha = () => {} }) {
   const coleta = await coletarOportunidades({ cfg, dia, prazo, aoLinha });
-  const { finalistas, aviso } = await ranquear(coleta.aprovados, cfg, { aoLinha });
+  const { finalistas, aviso } = await ranquear(coleta.aprovados, cfg, { aoLinha, prazo });
   const resumo = {
     lojas: coleta.rodada.lojas.length, lojas_completas: coleta.rodada.lojas.filter((l) => l.completa).length,
     lidos: coleta.lidos, aprovados: coleta.aprovados.length, novos_releitura: coleta.rodada.novos,

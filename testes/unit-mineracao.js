@@ -287,3 +287,58 @@ test('bloqueio por categoria: Food Supplement e as subcategorias (pela cadeia de
   assert.equal(motivoBloqueioCategoria({ categoria: '200001', categorias: ['200001'] }, cfg, mapa), 'promessa de saúde/estética (categoria Food Supplement)');
   assert.equal(motivoBloqueioCategoria({ categoria: '300001', categorias: ['300001'] }, cfg, mapa), null);
 });
+
+// ---------------- nota de potencial × limite de uso do Claude (falha de 2026-12-01) ----------------
+import { limiteDoClaude, notasDePotencial } from '../src/pontuacao.js';
+
+const MSG_LIMITE = "Claude: You've hit your 5-hour limit · resets 4am (America/Sao_Paulo)";
+
+test('limite do Claude: reconhece a mensagem e a hora de volta; outras falhas não são limite', () => {
+  const agora = new Date(2026, 11, 1, 3, 38);
+  const l = limiteDoClaude(MSG_LIMITE, agora);
+  assert.equal(l.reset.getTime(), new Date(2026, 11, 1, 4, 0).getTime());
+  assert.equal(limiteDoClaude("You've hit your limit · resets 3am", agora).reset.getDate(), 2, 'já passou hoje → amanhã');
+  assert.equal(limiteDoClaude('resposta do Claude sem JSON'), null);
+  assert.equal(limiteDoClaude('sem cota'), null);
+});
+
+test('limite do Claude com volta DENTRO da janela: para, espera o reset e conclui a nota (sem gastar 40 chamadas)', async () => {
+  let relogio = new Date(2026, 11, 1, 3, 38).getTime();
+  let chamadas = 0;
+  const esperas = [];
+  const perguntar = async ({ pedido }) => {
+    chamadas++;
+    if (relogio < new Date(2026, 11, 1, 4, 0).getTime()) throw new Error(MSG_LIMITE);
+    const ids = [...pedido.matchAll(/\[(\d+)\]/g)].map((m) => m[1]);
+    return JSON.stringify(ids.map((id) => ({ id, d: 8, p: 8, i: 8, v: 8, motivo: 'ok' })));
+  };
+  const lista = Array.from({ length: 25 }, (_, i) => prod(i + 1, { comissao_rs: 30 - i }));
+  const r = await notasDePotencial(lista, cfg, {
+    perguntar, prazo: new Date(2026, 11, 1, 5, 0).getTime(), agora: () => new Date(relogio),
+    esperarMs: async (ms) => { esperas.push(ms); relogio += ms; },
+  });
+  assert.equal(esperas.length, 1, 'esperou o reset uma vez');
+  assert.ok(Math.abs(relogio - new Date(2026, 11, 1, 4, 2).getTime()) < 1000, 'reset + 2 min de folga');
+  assert.equal(r.falhas, 0);
+  assert.equal(chamadas, 4, '1 chamada barrada + 3 lotes depois do reset (antes eram 40 falhas)');
+  assert.deepEqual([r.limite.esperou, r.limite.ativo], [true, false]);
+});
+
+test('limite do Claude com volta FORA da janela: para no 1º pedido e o ranking sai PROVISÓRIO (não vazio)', async () => {
+  let chamadas = 0;
+  const perguntar = async () => { chamadas++; throw new Error(MSG_LIMITE); };
+  const lista = [prod(1, { comissao_rs: 30 }), prod(2, { comissao_rs: 20 }), prod(3, { comissao_rs: 10 })];
+  const agora = () => new Date(2026, 11, 1, 3, 38);
+  const r = await ranquear(lista, cfg, { usarClaude: true, perguntar, prazo: new Date(2026, 11, 1, 3, 50).getTime(), agora, esperarMs: async () => { throw new Error('não devia esperar'); } });
+  assert.equal(chamadas, 1, 'nenhum pedido depois do limite');
+  assert.equal(r.provisorio, true);
+  assert.equal(r.ranking.length, 3, 'por falta de cota o ranking não esvazia');
+  assert.match(r.aviso, /Limite de uso do Claude atingido às 03:38 \(volta às 04:00\).*PROVISÓRIO.*--dos-dados/);
+  // sem prazo (rodada manual) também não espera: provisório na hora
+  const r2 = await ranquear(lista, cfg, { usarClaude: true, perguntar, agora });
+  assert.equal(r2.provisorio, true);
+  // resposta inválida (não é limite) continua com a regra antiga: sem nota = fora
+  const r3 = await ranquear(lista, cfg, { usarClaude: true, perguntar: async () => 'sem json' });
+  assert.equal(r3.ranking.length, 0);
+  assert.equal(r3.provisorio, false);
+});

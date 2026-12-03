@@ -127,7 +127,7 @@ export async function executarNoite({ cfg = carregarConfig(), dia = dataLocal(),
     // ---- 1b) ranking da calibração a partir da leitura que acabou de ser gravada (sem a API) ----
     if (cfg.agenda.calibracao_apos_mineracao && r.mineracao.inicio && !r.mineracao.erro) {
       try {
-        const c = await calibrarDosDados({ cfg, aoLinha });
+        const c = await calibrarDosDados({ cfg, aoLinha, prazo: janelas.mineracao.fim });
         r.calibracao = { arquivo: c.arquivo, top: c.top.length, aprovados: c.aprovados, lidos: c.lidos, aviso: c.aviso };
         aoLinha(`Ranking da calibração gravado: ${c.arquivo} (${c.top.length} produtos)`);
       } catch (e) {

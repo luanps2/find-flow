@@ -636,6 +636,13 @@ Este README é atualizado a cada etapa nova.
 
 ## Histórico de mudanças
 
+### 2026-12-02 — Nota de potencial × limite de uso do Claude
+- Na noite de 01/12 o limite de 5 h do Claude estourou às 03:38: as 40 chamadas da nota de potencial falharam em
+  65 s e o ranking saiu vazio. Agora o limite ("hit your … limit · resets 4am") é reconhecido: os pedidos **param**
+  na hora; se a volta (+2 min) cabe na janela da mineração, a nota **espera e continua**; se não cabe, o ranking sai
+  **provisório** (não vazio) com o aviso "Limite de uso do Claude atingido às HH:MM (volta às HH:MM)" no relatório da
+  noite — refaça depois com `node src/calibracao.js --dos-dados`. Resposta inválida continua com a regra antiga.
+
 ### 2026-12-01 — Plano do módulo Link → Vídeo
 - Novo `docs/PLANO_LINK_VIDEO.md` (fases L0–L10): link da Shopee → vídeo de 10–15 s com filmagem real,
   reaproveitando a montagem da v2; modo Anti-ban; lote; produto web vendável sem IA por API. Nenhum código alterado.

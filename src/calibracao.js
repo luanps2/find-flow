@@ -89,10 +89,10 @@ export function tabelaCalibracao({ ranking, finalistas = ranking, coleta, cfg, a
  * Ranking a partir da última leitura guardada (sem a API; o Claude só dá o potencial) → docs/calibracao-fase2.md.
  * Usado pelo --dos-dados e pela agenda noturna (agenda.calibracao_apos_mineracao). Retorna { arquivo, top, aviso, aprovados }.
  */
-export async function calibrarDosDados({ cfg, quantidade = 20, usarClaude = true, aoLinha = () => {} }) {
+export async function calibrarDosDados({ cfg, quantidade = 20, usarClaude = true, aoLinha = () => {}, prazo = null }) {
   const coleta = coletarDaLeitura({ cfg });
   if (!coleta) throw new Error('Não há leitura guardada (dados/leitura.json)');
-  const { ranking, finalistas, aviso, abaixoPotencial } = await ranquear(coleta.aprovados, cfg, { usarClaude, aoLinha });
+  const { ranking, finalistas, aviso, abaixoPotencial } = await ranquear(coleta.aprovados, cfg, { usarClaude, aoLinha, prazo });
   const arquivo = path.join(RAIZ, 'docs', 'calibracao-fase2.md');
   writeFileSync(arquivo, tabelaCalibracao({ ranking, finalistas, coleta, cfg, aviso, quantidade, abaixoPotencial,
     titulo: `# Calibração da mineração — ranking com as regras da Parte B (leitura de ${coleta.leitura_de?.slice(0, 16).replace('T', ' ')})` }), 'utf8');
