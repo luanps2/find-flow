@@ -12,6 +12,7 @@ import * as mat from '../src/shovideo/materiais.js';
 import { gerarRoteiros, reescrever } from '../src/shovideo/roteiro-ia.js';
 import { gerarVideos, OPCOES_PADRAO } from '../src/shovideo/gerar.js';
 import { problemasDoRoteiro } from '../shovideo/nucleo/roteiro.ts';
+import { fonteDasCenas, TEXTO_FONTE } from '../shovideo/nucleo/materiais.ts';
 import { emitir } from './eventos.js';
 
 const log = criarLog('shovideo');
@@ -26,12 +27,22 @@ const VOZES = [
 const busca = { rodando: false, texto: '', progresso: 0, erro: null, itemId: null };
 const geracao = { rodando: false, itemId: null, videos: [], erro: null, cancelar: false };
 
-/** Projeto para a tela: sem caminhos do disco (miniaturas viram URLs). */
+/** Fonte das cenas marcadas (o que a tela mostra). */
+const fonteDoProjeto = (p) => fonteDasCenas(p.selecionadas.map((id) => p.cenas.find((c) => c.id === id)).filter(Boolean));
+
+/** Projeto para a tela: sem caminhos do disco (miniaturas e prévias viram URLs); cenas descartadas ficam de fora. */
 function projetoParaTela(p) {
   if (!p) return null;
+  const fonte = fonteDoProjeto(p);
   return {
     itemId: p.itemId, produto: { ...p.produto, foto: p.produto.foto ? `/api/sv/projeto/${p.itemId}/foto` : null },
-    cenas: p.cenas.map((c) => ({ id: c.id, origem: c.origem, tipo: c.tipo, duracao: c.duracao, miniatura: c.miniatura ? `/api/sv/projeto/${p.itemId}/cena/${c.id}` : null })),
+    cenas: p.cenas.filter((c) => !c.descartada).map((c) => ({
+      id: c.id, origem: c.origem, tipo: c.tipo, inicio: c.inicio, duracao: c.duracao,
+      miniatura: c.miniatura ? `/api/sv/projeto/${p.itemId}/cena/${c.id}` : null,
+      previa: c.tipo === 'clipe' ? `/api/sv/projeto/${p.itemId}/cena/${c.id}/video` : null,
+    })),
+    descartadas: p.cenas.filter((c) => c.descartada).reduce((m, c) => ({ ...m, [c.descartada]: (m[c.descartada] ?? 0) + 1 }), {}),
+    fonte, textoFonte: TEXTO_FONTE[fonte],
     selecionadas: p.selecionadas, materiais: p.materiais, avisos: p.avisos, conectada: p.conectada, roteiro: p.roteiro ?? null,
     videos: (p.videos ?? []).map((v) => ({ ...v, revisao: undefined })),
   };
@@ -97,6 +108,12 @@ export function rotasShoVideo() {
     if (!c?.miniatura || !existsSync(c.miniatura)) return res.status(404).end();
     res.sendFile(path.resolve(c.miniatura));
   });
+  // prévia da cena (o vídeo de onde ela sai; a tela toca só o trecho ao passar o mouse)
+  r.get('/projeto/:id/cena/:cena/video', (req, res) => {
+    const c = mat.lerProjeto(req.params.id)?.cenas.find((x) => x.id === req.params.cena);
+    if (c?.tipo !== 'clipe' || !existsSync(c.arquivo)) return res.status(404).end();
+    res.sendFile(path.resolve(c.arquivo));
+  });
   r.get('/projeto/:id/foto', (req, res) => {
     const f = mat.lerProjeto(req.params.id)?.produto.foto;
     if (!f || !existsSync(f)) return res.status(404).end();
@@ -105,8 +122,9 @@ export function rotasShoVideo() {
   // cenas marcadas, na ordem
   r.put('/projeto/:id/cenas', rota((req) => {
     const p = projetoOu404(req.params.id);
-    const ids = (Array.isArray(req.body?.selecionadas) ? req.body.selecionadas : []).map(String).filter((id) => p.cenas.some((c) => c.id === id));
+    const ids = (Array.isArray(req.body?.selecionadas) ? req.body.selecionadas : []).map(String).filter((id) => p.cenas.some((c) => c.id === id && !c.descartada));
     p.selecionadas = [...new Set(ids)];
+    p.fonte = fonteDoProjeto(p);
     return projetoParaTela(mat.gravarProjeto(p));
   }));
   // Minhas cenas (enviar da galeria)

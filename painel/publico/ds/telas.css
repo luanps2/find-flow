@@ -386,3 +386,32 @@ dialog.player #fechar-player { position: absolute; top: -48px; right: 0; color: 
 .sv-gerar #cancelar { flex: none; }
 .sv-sem-capa { width: 84px; aspect-ratio: 9/16; border-radius: 10px; background: var(--superficie-2); }
 .sv-item-acoes a.botao { text-decoration: none; }
+
+/* ShoVideo · cenas do produto (cartão próprio): fonte usada, filtros por origem, prévia ao passar o mouse */
+.cenas-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--esp-3); margin-bottom: var(--esp-3); }
+.cenas-topo .abas { margin: 0; }
+.sv-fonte { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2) var(--esp-3); margin: 0; font-size: var(--t-13); }
+.sv-fonte > svg { color: var(--laranja-texto); flex: none; }
+.cenas-filtros { display: flex; flex-wrap: wrap; gap: var(--esp-2); margin-bottom: var(--esp-3); }
+.cenas-filtros .chip .num { opacity: .75; font-size: var(--t-12); }
+.cena .cena-previa { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.cenas-rodape { display: flex; align-items: center; justify-content: space-between; gap: var(--esp-3); margin-top: var(--esp-3); }
+.cenas-rodape .dica { margin: 0; }
+.cenas-rodape .botao { flex: none; }
+#bloco-cenas .cenas { max-height: 640px; overflow-y: auto; padding-right: 4px; }
+.sv-linha .segmentado button[data-valor="foto_inicio"], .sv-linha .segmentado button[data-valor="figurinha"] { white-space: nowrap; }
+/* anti-ban: o texto em cima, as 3 escolhas na linha de baixo (alinhadas ao texto) */
+.sv-linha-bloco { flex-wrap: wrap; }
+.sv-linha-bloco .info { flex: 1 1 calc(100% - 56px); }
+.sv-linha-bloco .segmentado { width: calc(100% - 56px); margin-left: 56px; }
+.sv-linha-bloco .segmentado button { flex: 1; }
+/* rodapé da cena: o nome encolhe com reticências; a duração nunca quebra */
+.cena .rodape-cena { gap: 4px; }
+.cena .rodape-cena > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cena .rodape-cena > .num { flex: none; white-space: nowrap; }
+@media (max-width: 640px) {
+  .cenas-rodape { flex-direction: column; align-items: stretch; }
+  #bloco-cenas .cenas { max-height: 520px; }
+  .sv-linha-bloco .segmentado { width: 100%; margin-left: 0; }
+  .sv-linha-bloco .segmentado button { white-space: normal; font-size: var(--t-13); padding-inline: 6px; }
+}

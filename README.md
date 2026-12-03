@@ -30,12 +30,24 @@ fotos do produto (zoom suave, "Ken Burns") — o lote nunca trava.
    como postado. O **Painel** mostra vídeos por dia, por nicho, espaço no C:, a placa de vídeo e as vendas da Shopee.
 
 **ShoVideo** (botão "ShoVideo" no topo, ou "Abrir no ShoVideo" num produto): cole o link (br.shp.ee ou o link longo),
-escolha a qualidade (720p ou HD 1080p), o anti-punição (foto real do produto no canto) e quantos vídeos (1 a 6) e
-clique **Gerar**. Com a **Shopee conectada** (botão "Conectar Shopee", login dentro do app de desktop) ele traz o vídeo
-do vendedor, todas as fotos e as fotos e vídeos das avaliações; sem conectar, usa a foto do anúncio e as cenas que você
-enviar. Em "Configurações avançadas": as cenas (marcar e arrastar), o roteiro (escrito pela IA, editável), voz, gancho
-visual, textos na tela, legendas, música e duração (12, 15 ou 20 s). Cada vídeo sai diferente; a partir de 2, um é
-"só música". Os vídeos vão para **Meus vídeos** (ShoVideo).
+escolha a qualidade (720p ou HD 1080p), o **anti-ban** e quantos vídeos (1 a 6) e clique **Gerar**.
+- **De onde vêm as cenas** (nesta ordem): a) os **vídeos das avaliações** dos compradores + o **vídeo do vendedor**;
+  b) sem vídeo nenhum: as fotos do produto **animadas com IA** (Wan, no seu PC, ~2 min por foto, até 4 fotos);
+  c) último caso: as fotos com movimento suave. A tela mostra a **fonte** usada. Nada vem do YouTube.
+- Com a **Shopee conectada** (botão "Conectar Shopee", login dentro do app de desktop), o app abre a página do produto
+  (uma janela da Shopee aparece por alguns segundos, sem roubar o foco: não feche), desce até as avaliações, aplica o
+  filtro **"Com Mídia"** e passa as páginas, com pausas, até ~30 vídeos. Se aparecer captcha, ele **para** e avisa na
+  tela (fica com o que já tinha). Sem conectar, usa só a foto do anúncio e as cenas que você enviar.
+- **Cenas do produto** (aparece depois de colar o link): todos os trechos com miniatura (passe o mouse para ver o
+  trecho tocando) e a duração, filtros Vendedor / Avaliações / Fotos, marcar/desmarcar e arrastar para ordenar.
+  **Só as marcadas entram no vídeo** (12 vêm marcadas: um trecho de cada vídeo, os melhores primeiro). Trechos com menos
+  de 1 s, escuros, com tela preta, tremidos ou desfocados ficam de fora sozinhos (a tela diz quantos).
+- **Anti-ban**: "Foto no 1º quadro" (a foto real do produto em tela cheia nos primeiros 0,5 s), "Figurinha no canto"
+  (a foto numa figurinha arredondada no canto de baixo à esquerda, logo acima do botão de compra do Shopee Vídeo; com
+  ela a legenda sobe e o botão "Compre aqui" anda para a direita) ou **"As duas"** (padrão).
+- Em "Configurações avançadas": o roteiro (escrito pela IA, editável), voz, gancho visual, textos na tela, legendas,
+  música e duração (12, 15 ou 20 s). Cada vídeo sai diferente; a partir de 2, um é "só música". O emoji do título e do
+  post vem do que o produto é (☕ garrafa de café, 👟 tênis…). Os vídeos vão para **Meus vídeos** (ShoVideo).
 
 A busca de novidades **não roda sozinha**: para buscar (e produzir) toda noite, ligue em **Configurações**.
 A tela antiga continua em Configurações → "Modo avançado".
@@ -471,6 +483,10 @@ em `assets\fontes\` e escreva o nome da família em `"fonte"`.
 
 | Mensagem | Solução |
 |---|---|
+| ShoVideo: "0 vídeos de avaliações" | conecte a Shopee (botão "Conectar Shopee") e busque de novo; o produto precisa ter avaliações com vídeo (filtro "Com Mídia" na página). O que a página trouxe fica em `pagina.json` na pasta do item (e `pagina.png` se algo deu errado) |
+| ShoVideo: "A Shopee pediu uma verificação (captcha)" | clique em "Conectar Shopee", resolva a verificação na janela e busque o link de novo. O app nunca tenta passar do captcha sozinho |
+| ShoVideo: uma janela da Shopee abre sozinha | é o app lendo a página do produto (ela só carrega com a janela visível); fecha sozinha em ~30 s |
+| ShoVideo: "Animando as fotos com IA" demora | sem vídeo do produto, o PC anima até 4 fotos no ComfyUI (~2 min cada). Com o ComfyUI fechado, o vídeo sai com as fotos com movimento suave |
 | App: a janela do FindFlow não abre | rode `node node_modules/electron/install.js` (baixa o Electron) e depois `npm run app` |
 | Início: "gerando o seu link…" no card | o link de afiliado é gerado aos poucos (um por produto); em 1–2 min aparece. Sem a chave da Shopee no `.env`, não é gerado |
 | Produzir: "Esperando a outra produção terminar" | a produção da noite (ou outra janela) está rodando; a fila continua quando ela acabar (clique em Tentar de novo se parar) |
@@ -710,6 +726,27 @@ Este README é atualizado a cada etapa nova.
 ---
 
 ## Histórico de mudanças
+
+### 2026-12-03 — ShoVideo: vídeos com as cenas reais das avaliações (correção da Fase 2)
+- **Diagnóstico** (link do iPhone 17 Pro): a Shopee estava conectada, mas vieram 0 vídeos do vendedor, 0 de avaliações e
+  1 foto, por 3 motivos: (1) a página nova manda fotos e vídeo em `data.product_images` (líamos `item.images`);
+  (2) a janela escondida não monta a página, então as avaliações nunca carregavam; (3) a duração dos vídeos das
+  avaliações vem em milissegundos e o download seria recusado como "incompleto".
+- **Captura** (`electron/shopee.js`): janela visível sem foco, rola até as avaliações, filtro "Com Mídia", próximas
+  páginas com pausas até ~30 vídeos; captcha visível → para e avisa (o aviso antigo disparava à toa com os scripts
+  antifraude da página). Downloads em paralelo (4), conferidos no ffprobe; HLS pelo ffmpeg.
+- **Qualidade dos trechos** (`qualidadeDoTrecho`, núcleo TS): curto (< 1 s), tela preta, escuro (brilho < 42), tremido
+  (diferença entre quadros > 16) e desfocado (blurdetect > 14) ficam de fora; os outros ganham nota.
+- **Prioridade das fontes** (`cenasPadrao`, `fonteDasCenas`): avaliações + vendedor → fotos animadas com IA (Wan,
+  `animarFotos`) → fotos com movimento. A tela mostra a fonte.
+- **Tela**: cartão "Cenas do produto" fora do avançado, filtros por origem, prévia tocando ao passar o mouse, contagem dos
+  descartados, "Desmarcar todas"; **Anti-ban** com 3 escolhas (`antiBan`: foto_inicio, figurinha, as_duas).
+- **Edição** (`montarEditado`): `fotoInicio` (foto em tela cheia 0–0,5 s) e `figurinha` (canto inferior esquerdo,
+  [40, 1150, 220, 1330]; legenda na posição alta e botão +200 px). O adesivo antigo do canto de cima saiu.
+- **Correções**: "Accessories" sozinho não é mais moda (garrafa térmica saía com 👗); emoji pelo nome do produto
+  (`emojisDoProduto`).
+- Teste real: Garrafa Térmica Cabo Madeira 1L (SELLNEEDS, loja oficial): 25 vídeos de avaliações em 4 páginas + o vídeo
+  do vendedor em 44 s, 154 trechos (22 descartados), 2 vídeos em 64 s.
 
 ### 2026-12-03 — FindFlow 2, Fase 2: ShoVideo no desktop
 - **ShoVideo** (`/shovideo.html`): link → produto (API de afiliados + o seu link curto) → materiais → 1 a 6 vídeos com

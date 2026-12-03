@@ -49,28 +49,71 @@ export async function desconectar() {
 }
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+const pausaHumana = (min = 1200, max = 2200) => esperar(min + Math.random() * (max - min));
+
+// trechos que rodam DENTRO da página (cliques e rolagem como uma pessoa faria)
+const JS = {
+  // há verificação/captcha na tela?
+  // só conta uma verificação VISÍVEL e grande na tela (a página sempre carrega scripts antifraude escondidos)
+  captcha: `[...document.querySelectorAll('iframe, [id*="captcha" i], [class*="captcha" i]')].some((e) => {
+    if (e.tagName === 'IFRAME' && !/captcha|verify/i.test(e.src || '')) return false;
+    const r = e.getBoundingClientRect(); const st = getComputedStyle(e);
+    return r.width > 200 && r.height > 120 && st.visibility !== 'hidden' && st.display !== 'none' && Number(st.opacity) > 0.1;
+  })`,
+  // a seção de avaliações já apareceu? (rola até ela)
+  irAvaliacoes: `(() => {
+    const t = [...document.querySelectorAll('.product-ratings, [class*="product-rating"]')][0]
+      || [...document.querySelectorAll('div,h2,span')].find((e) => e.children.length === 0 && /AVALIA[ÇC][ÕO]ES DO PRODUTO/i.test(e.textContent));
+    if (!t) { window.scrollBy(0, Math.round(window.innerHeight * 0.7)); return false; }
+    t.scrollIntoView({ block: 'start' }); return true;
+  })()`,
+  // clica no filtro "Com Mídia (N)" (fotos/vídeos) → devolve N, ou -1 se não existe
+  filtroMidia: `(() => {
+    const f = [...document.querySelectorAll('.product-rating-overview__filter')].find((e) => /m[ií]dia|fotos?\\s*\\/\\s*v[ií]deos?/i.test(e.textContent));
+    if (!f) return -1;
+    f.click();
+    return Number((f.textContent.match(/\\((\\d+)/) || [])[1] || 0);
+  })()`,
+  // próxima página das avaliações → true se clicou
+  proximaPagina: `(() => {
+    const b = document.querySelector('.product-ratings__page-controller .shopee-icon-button--right');
+    if (!b || b.disabled || b.classList.contains('shopee-icon-button--disabled')) return false;
+    b.scrollIntoView({ block: 'center' }); b.click(); return true;
+  })()`,
+};
+
+const videosNas = (respostas) => respostas.reduce((s, r) => s + (r?.data?.ratings ?? []).reduce((k, a) => k + (a.videos?.length ?? 0), 0), 0);
 
 let visitando = false;
 /**
- * Visita a página do produto (uma só) e devolve o que ela carregou: { url, titulo, pdp, avaliacoes: [json] }.
- * Erro humano em: sem login, verificação/captcha, página que não carregou.
+ * Visita a página do produto (uma só, na sessão conectada) e devolve o que ELA carregou:
+ * { url, titulo, pdp, avaliacoes: [json], paginas, aviso, chamadas }.
+ * Nas avaliações: rola até a seção, aplica o filtro "Com Mídia" e passa as páginas (como uma pessoa, com pausas)
+ * até ~alvoVideos vídeos. Captcha/verificação → para (antes do produto: erro; nas avaliações: fica com o que já veio + aviso).
+ * A janela aparece sem roubar o foco: a página da Shopee só monta com a janela visível.
  */
-export async function visitar(url, { aoLinha = () => {}, tempoMs = 40000 } = {}) {
+export async function visitar(url, { aoLinha = () => {}, tempoMs = 45000, alvoVideos = 30, maxPaginas = 10 } = {}) {
   if (visitando) throw new Error('Já estou lendo outro produto. Espere terminar.');
   visitando = true;
-  const win = new BrowserWindow({ show: false, width: 1280, height: 900, webPreferences: { partition: PARTICAO, sandbox: true, contextIsolation: true } });
+  const win = new BrowserWindow({
+    show: false, width: 1100, height: 860, title: 'FindFlow · lendo a página do produto', autoHideMenuBar: true,
+    webPreferences: { partition: PARTICAO, sandbox: true, contextIsolation: true, backgroundThrottling: false },
+  });
   sessao();
   const dbg = win.webContents.debugger;
   const pedidos = new Map();
   const pdp = [];
   const avaliacoes = [];
+  const chamadas = [];
   let bloqueio = null;
+  const rodar = (js) => win.webContents.executeJavaScript(js).catch(() => null);
   try {
     await win.loadURL('about:blank'); // o depurador só liga a rede com uma página aberta
     dbg.attach('1.3');
     dbg.on('message', async (_e, metodo, p) => {
       if (metodo === 'Network.responseReceived') {
         const u = p.response?.url ?? '';
+        if (/\/api\/v\d\//.test(u)) chamadas.push(u.split('?')[0]);
         if (RE_PRODUTO.test(u)) pedidos.set(p.requestId, 'produto');
         else if (RE_AVALIACOES.test(u)) pedidos.set(p.requestId, 'avaliacoes');
       }
@@ -84,30 +127,65 @@ export async function visitar(url, { aoLinha = () => {}, tempoMs = 40000 } = {})
       }
     });
     await Promise.race([
-      dbg.sendCommand('Network.enable', { maxResourceBufferSize: 20e6, maxTotalBufferSize: 60e6 }),
+      dbg.sendCommand('Network.enable', { maxResourceBufferSize: 20e6, maxTotalBufferSize: 80e6 }),
       esperar(10000).then(() => { throw new Error('Não consegui preparar a leitura da página. Feche e abra o FindFlow e tente de novo.'); }),
     ]);
     const olhar = (_e, u) => { if (RE_BLOQUEIO.test(u)) bloqueio = /login/i.test(u) ? 'login' : 'verificacao'; };
     win.webContents.on('did-navigate', olhar);
     win.webContents.on('did-redirect-navigation', olhar);
+    win.showInactive();
     aoLinha('Abrindo a página do produto');
     win.loadURL(url).catch(() => {});
     const limite = Date.now() + tempoMs;
     while (!pdp.length && !bloqueio && Date.now() < limite) await esperar(300);
     if (bloqueio === 'login') throw new Error('A Shopee pediu login. Clique em "Conectar Shopee", entre na sua conta e tente de novo.');
-    if (bloqueio) throw new Error('A Shopee pediu uma verificação. Clique em "Conectar Shopee", resolva a verificação e tente de novo.');
+    if (bloqueio) throw new Error('A Shopee pediu uma verificação (captcha). Clique em "Conectar Shopee", resolva a verificação e tente de novo.');
     if (!pdp.length) throw new Error('A página do produto não carregou. Confira o link e tente de novo.');
     const erro = pdp[0]?.error;
     if (erro && erro !== 0) throw new Error(erro === 90309999 ? 'A Shopee pediu login. Clique em "Conectar Shopee" e tente de novo.' : `A Shopee não mostrou o produto (código ${erro}).`);
-    // desce a página como uma pessoa (as avaliações só carregam quando aparecem na tela)
-    aoLinha('Lendo as avaliações');
-    for (let i = 0; i < 10; i++) {
-      await win.webContents.executeJavaScript('window.scrollBy(0, Math.round(window.innerHeight * 0.8))').catch(() => {});
-      await esperar(900);
-      if (avaliacoes.length && i >= 4) break;
+
+    // ---- avaliações com fotos/vídeos ----
+    let aviso = null;
+    let paginas = 0;
+    aoLinha('Indo até as avaliações');
+    let achou = false;
+    for (let i = 0; i < 18 && !achou; i++) {
+      if (bloqueio || await rodar(JS.captcha)) { bloqueio = 'verificacao'; break; }
+      achou = !!(await rodar(JS.irAvaliacoes));
+      await esperar(achou ? 1500 : 700);
     }
-    await esperar(600);
-    return { url: win.webContents.getURL(), titulo: win.webContents.getTitle(), pdp: pdp[0], avaliacoes };
+    const comMidia = achou && !bloqueio ? await rodar(JS.filtroMidia) : -1;
+    if (comMidia === 0) aviso = 'Este produto não tem avaliações com fotos ou vídeos.';
+    if (comMidia > 0) {
+      const antes = avaliacoes.length;
+      paginas = 1;
+      aoLinha(`Lendo as avaliações com fotos e vídeos (${comMidia})`);
+      for (let k = 0; k < 20 && avaliacoes.length === antes; k++) await esperar(300);
+      while (paginas < maxPaginas) {
+        const nVideos = videosNas(avaliacoes);
+        aoLinha(`Avaliações com vídeo: página ${paginas}, ${nVideos} vídeo(s)`);
+        if (nVideos >= alvoVideos) break;
+        const ultima = avaliacoes.at(-1);
+        if (ultima?.data && ultima.data.has_more === false) break;
+        await pausaHumana();
+        if (bloqueio || await rodar(JS.captcha)) { bloqueio = 'verificacao'; break; }
+        const n = avaliacoes.length;
+        if (!(await rodar(JS.proximaPagina))) break;
+        for (let k = 0; k < 30 && avaliacoes.length === n && !bloqueio; k++) await esperar(300);
+        if (avaliacoes.length === n) break;
+        paginas++;
+      }
+    } else if (comMidia < 0 && !bloqueio) {
+      aviso = 'Não achei o filtro de avaliações com mídia nesta página: usei as avaliações que apareceram.';
+    }
+    if (bloqueio) aviso = 'A Shopee pediu uma verificação (captcha) no meio das avaliações: parei e fiquei com o que já tinha. Para buscar mais, clique em "Conectar Shopee", resolva a verificação e busque de novo.';
+    await esperar(500);
+    // print da janela quando algo não saiu como esperado (fica no item como pagina.png, para conferir)
+    const print = aviso ? await win.webContents.capturePage().then((im) => im.toPNG()).catch(() => null) : null;
+    return {
+      url: win.webContents.getURL(), titulo: win.webContents.getTitle(), pdp: pdp[0], avaliacoes, paginas, aviso, print,
+      diagnostico: { achouAvaliacoes: achou, comMidia, bloqueio, url: win.webContents.getURL() }, chamadas: [...new Set(chamadas)],
+    };
   } finally {
     try { dbg.detach(); } catch { /* já saiu */ }
     win.destroy();

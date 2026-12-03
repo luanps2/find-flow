@@ -40,6 +40,12 @@ Dois apps com a mesma base visual: **FindFlow** (desktop, força do PC: vitrine,
 - **Início (vitrine)**: campo "Adicionar por link" + "Buscar novidades agora" (com progresso); destaque escuro nos dois temas (produto de maior potencial entre os lançamentos, anel da nota); chips de nicho com contagem; ordenar (potencial, mais novo, comissão, menos vendas) e faixa de preço; cards com foto, loja oficial, nome, vendas, preço, anel da nota, comissão (R$ e %), link + Copiar, "Gerar este", "Abrir no ShoVideo", "Ver na Shopee", "Ignorar" (com Desfazer); caixa de seleção → barra fixa "Gerar selecionados (N)" (o conteúdo ganha espaço embaixo).
 - **Painel**: 6 KPIs, linha (vídeos por dia, com dica ao passar o mouse), rosca (por nicho, até 4 + Outros), medidor do C: (alerta abaixo do mínimo), saúde (ComfyUI, GPU real, limite do Claude, fila, HD), ganhos (conversionReport; cliques não vêm da API), tabela com ações só em ícones.
 - **Produzir**: fila em cartões; selo da posição; etapas (Roteiro → Imagens → Animação → Edição → Pronto); barra de progresso laranja; subir/descer/começo, cancelar, tentar de novo, tirar da lista.
+- **ShoVideo · Novo vídeo**: link (Colar/Limpar) → produto com o seu link e "Pronto para gerar" (quantos vídeos do
+  vendedor, de avaliações, fotos); opções principais (conta da Shopee, qualidade, **Anti-ban** em controle segmentado
+  com 3 escolhas: Foto no 1º quadro | Figurinha no canto | As duas, quantidade 1–6); cartão **Cenas do produto** (fora
+  do avançado): linha "Fonte: …" + quantos trechos ficaram de fora e por quê, chips por origem com contagem (só os que
+  existem), grade 9:16 com caixa, posição, alça de arrastar, rótulo (com reticências, nunca quebra) e duração; prévia
+  tocando o trecho ao passar o mouse (só mouse); "Desmarcar todas"; só as marcadas entram no vídeo.
 - **Meus vídeos**: filtros (não postados/postados/todos, origem, nicho, data); cards 9:16 com toque ao passar o mouse, player; Copiar post, Abrir pasta (só desktop), Baixar, Marcar como postado, Apagar (com confirmação).
 - **Mineração**, **Configurações** (salva na hora; busca e produção à noite desligadas por padrão).
 

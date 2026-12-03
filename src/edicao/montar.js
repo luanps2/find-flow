@@ -40,6 +40,11 @@ export function janelasDoBotao(plano, iBeneficio) {
   return janelas;
 }
 
+/** Anti-ban (ShoVideo): figurinha no canto inferior esquerdo, acima do card da Shopee (nada abaixo de y ≈ 1340). */
+export const CAIXA_FIGURINHA = [40, 1150, 220, 1330];
+/** Com a figurinha, o botão de compra (x 50–645) anda para a direita (x 250–845; a borda direita segura é ~920). */
+export const DESLOCA_BOTAO = 200;
+
 /** Escala do pop (60% → 108% → 100% em 0,28 s) a partir de T0 — expressão do ffmpeg. */
 const escalaPop = (T0) => `max(0.6\\,if(lt(t-${R(T0)}\\,0.18)\\,0.6+0.48*(t-${R(T0)})/0.18\\,if(lt(t-${R(T0)}\\,0.28)\\,1.08-0.08*(t-${R(T0)}-0.18)/0.1\\,1)))`;
 
@@ -48,7 +53,8 @@ const escalaPop = (T0) => `max(0.6\\,if(lt(t-${R(T0)}\\,0.18)\\,0.6+0.48*(t-${R(
  * roteiro, produto, musica (arquivo|null), cfg, log, saida, capa, folha }.
  * Opções do ShoVideo (todas opcionais; sem elas a edição é a da esteira):
  *   textos: false (sem títulos) · estiloTexto: 'com_fundo' · palavraChave: true (texto normal + palavra-chave em CAIXA ALTA
- *   na cor do nicho) · legendas: false · adesivo: foto do produto no canto superior direito (anti-punição) ·
+ *   na cor do nicho) · legendas: false · figurinha: foto do produto no canto inferior esquerdo · fotoInicio: foto do produto em tela cheia
+ *   nos primeiros 0,5 s (anti-ban) ·
  *   musicaVolume: 0–1 · abaixarMusica: false (sem ducking).
  */
 export async function montarEditado(o) {
@@ -77,17 +83,18 @@ export async function montarEditado(o) {
   const janelas = janelasDoBotao(plano, iBenef);
   // título fora do rosto (Parte A3): rostos de cada cena (YuNet) → faixa livre (topo, meio ou topo reduzido)
   const rostos = await detectarRostos({ cenas, plano, trabalho, cfg, log });
-  // adesivo anti-punição (foto real do produto no canto superior direito): o título desvia dele
-  const CAIXA_ADESIVO = [860, 76, 1050, 246]; // acima da faixa do título (y ≥ 250): o título continua no topo
+  // anti-ban "figurinha": foto real do produto no canto inferior esquerdo, logo acima do card da Shopee (y < 1340).
+  // Com ela, a legenda fica na posição alta (y ≈ 1080) o vídeo todo e o botão de compra anda 200 px para a direita.
+  const figurinha = o.figurinha && existsSync(o.figurinha) ? o.figurinha : null;
   const posicoes = cenas.map((c, i) => {
     const tam = i === 0 ? 84 : i === n - 1 ? 64 : 70;
     if (c.titulo_y != null) return { y: c.titulo_y, tamanho: tam, rostos: rostos[i] ?? [], manual: true };
     const ini = plano.cenas[i].inicio;
     const fim = ini + plano.cenas[i].duracao;
-    const comBotao = janelas.some((j) => j.ini < fim && j.fim > ini);
+    const comBotao = !!figurinha || janelas.some((j) => j.ini < fim && j.fim > ini);
     // o botão cobre a cena inteira? então a legenda normal (y ≈ 1290) não aparece nela
-    const soComBotao = janelas.some((j) => j.ini <= ini + 0.05 && j.fim >= fim - 0.05);
-    const obstaculos = [...obstaculosTexto({ comBotao, soComBotao }), ...(o.adesivo ? [CAIXA_ADESIVO] : [])];
+    const soComBotao = !!figurinha || janelas.some((j) => j.ini <= ini + 0.05 && j.fim >= fim - 0.05);
+    const obstaculos = [...obstaculosTexto({ comBotao, soComBotao }), ...(figurinha ? [CAIXA_FIGURINHA] : [])];
     return { ...escolherFaixaTitulo({ rostos: rostos[i] ?? [], texto: c.texto_tela, tamanho: tam, comBotao, vestivel: o.roteiro?.formato === 'pessoa', obstaculos }), rostos: rostos[i] ?? [] };
   });
   writeFileSync(path.join(trabalho, 'titulos.json'), JSON.stringify(posicoes.map((p, i) => ({ cena: i + 1, ...p })), null, 1), 'utf8');
@@ -104,7 +111,7 @@ export async function montarEditado(o) {
   const titulos = itens.map((it) => (it ? respostas[r++] : []));
 
   // ---------- 3) legendas da fala ----------
-  writeFileSync(path.join(trabalho, 'fala.ass'), gerarAssFala(plano.palavras, { cor: nicho.cor, janelasBotao: janelas.map((j) => [j.ini, j.fim]) }), 'utf8');
+  writeFileSync(path.join(trabalho, 'fala.ass'), gerarAssFala(plano.palavras, { cor: nicho.cor, janelasBotao: figurinha ? [[0, plano.total + 1]] : janelas.map((j) => [j.ini, j.fim]) }), 'utf8');
   mkdirSync(path.join(trabalho, 'fontes'), { recursive: true });
   for (const f of readdirSync(PASTA_FONTES).filter((x) => /\.ttf$/i.test(x))) copyFileSync(path.join(PASTA_FONTES, f), path.join(trabalho, 'fontes', f));
 
@@ -123,17 +130,25 @@ export async function montarEditado(o) {
     else filtros.push(`${atual}[s${k}]concat=n=2:v=1:a=0${saida}`);
     atual = saida;
   }
+  let idx = n;
+  // anti-ban "foto no primeiro quadro": a foto real do produto em tela cheia (corte 9:16) nos primeiros 0,5 s
+  if (o.fotoInicio && existsSync(o.fotoInicio)) {
+    entradas.push('-loop', '1', '-framerate', String(fps), '-t', R(total), '-i', o.fotoInicio);
+    filtros.push(`[${idx}:v]scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,setsar=1,format=yuv420p[fotoini]`);
+    filtros.push(`${atual}[fotoini]overlay=0:0:enable='lt(t,0.5)'[comfoto]`);
+    atual = '[comfoto]';
+    idx++;
+  }
   if (o.legendas !== false) {
     filtros.push(`${atual}ass=fala.ass:fontsdir=fontes[vl]`);
     atual = '[vl]';
   }
-  let idx = n;
   let ov = 0;
-  const sobrepor = (arquivo, bbox, T0, T1, extra = '') => {
+  const sobrepor = (arquivo, bbox, T0, T1, extra = '', dx = 0) => {
     const [x0, y0, x1, y1] = bbox;
     const w = Math.max(2, Math.ceil((x1 - x0) / 2) * 2);
     const h = Math.max(2, Math.ceil((y1 - y0) / 2) * 2);
-    const cx = x0 + w / 2;
+    const cx = x0 + w / 2 + dx;
     const cy = y0 + h / 2;
     entradas.push('-loop', '1', '-framerate', String(fps), '-t', R(total), '-i', path.basename(arquivo));
     const S = escalaPop(T0);
@@ -154,16 +169,17 @@ export async function montarEditado(o) {
   for (const j of janelas) {
     const pop = escalaPop(j.ini);
     const pulso = `if(gt(t\\,${R(j.ini + 0.3)})\\,1+0.04*(1-cos(2*PI*(t-${R(j.ini + 0.3)})/0.8))\\,${pop})`;
-    sobrepor(botao.saida, bb, j.ini, j.fim, j.pulso ? pulso : pop);
+    sobrepor(botao.saida, bb, j.ini, j.fim, j.pulso ? pulso : pop, figurinha ? DESLOCA_BOTAO : 0);
   }
-  // adesivo anti-punição: a foto real do produto num cartão branco arredondado, o vídeo todo
-  if (o.adesivo && existsSync(o.adesivo)) {
-    const lado = 152;
-    entradas.push('-loop', '1', '-framerate', String(fps), '-t', R(total), '-i', o.adesivo);
+  // figurinha anti-ban: a foto real do produto num cartão branco arredondado, o vídeo todo, canto inferior esquerdo
+  if (figurinha) {
+    const [fx0, fy0, fx1] = CAIXA_FIGURINHA;
+    const lado = fx1 - fx0;
+    entradas.push('-loop', '1', '-framerate', String(fps), '-t', R(total), '-i', figurinha);
     filtros.push(`[${idx}:v]scale=${lado - 16}:${lado - 16}:force_original_aspect_ratio=decrease,pad=${lado}:${lado}:(ow-iw)/2:(oh-ih)/2:color=white,format=rgba,` +
-      `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(gt(hypot(max(0,abs(X-${lado / 2})-${lado / 2 - 24}),max(0,abs(Y-${lado / 2})-${lado / 2 - 24})),24),0,255)'[ades]`);
-    filtros.push(`${atual}[ades]overlay=x=${1080 - lado - 40}:y=86[comades]`);
-    atual = '[comades]';
+      `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(gt(hypot(max(0,abs(X-${lado / 2})-${lado / 2 - 28}),max(0,abs(Y-${lado / 2})-${lado / 2 - 28})),28),0,255)'[fig]`);
+    filtros.push(`${atual}[fig]overlay=x=${fx0}:y=${fy0}[comfig]`);
+    atual = '[comfig]';
     idx++;
   }
   filtros.push(`${atual}format=yuv420p[v]`);

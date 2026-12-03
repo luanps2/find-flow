@@ -8,9 +8,48 @@ export const MAX_ROTEIRO = 1500;
 
 /** Emoji do título/post por nicho (sempre ligado ao tipo de produto). */
 export const EMOJI_NICHO: Record<string, [string, string]> = {
-  casa: ['🏠', '🧽'], beleza: ['🧴', '💄'], moda: ['👗', '👕'], tech: ['📱', '🎧'], pet: ['🐾', '🐶'],
+  casa: ['🏠', '✨'], beleza: ['🧴', '💄'], moda: ['👗', '👕'], tech: ['📱', '🎧'], pet: ['🐾', '🐶'],
   infantil: ['🧸', '🎒'], papelaria: ['✏️', '📒'], fitness: ['💪', '🏃'], alimentos: ['🍽️', '🥤'], organizacao: ['📦', '🗂️'],
 };
+/** Emojis pelo que o produto É (nome do anúncio); sem palavra conhecida, os do nicho. A 1ª regra que casar vence. */
+const EMOJI_PALAVRA: [RegExp, [string, string]][] = [
+  [/caf[eé]|cafeteira|x[ií]cara|caneca|bule|ch[aá]/i, ['☕', '🫖']],
+  [/garrafa|squeeze|copo|t[eé]rmic|cantil/i, ['🥤', '💧']],
+  [/panela|frigideira|assadeira|cozinha|forma de bolo|air ?fryer/i, ['🍳', '🥘']],
+  [/toalha|banho|banheiro|chuveiro/i, ['🛁', '🧼']],
+  [/limpeza|vassoura|esfreg|rodo|esponja|mop/i, ['🧽', '🧼']],
+  [/espelho/i, ['🪞', '✨']],
+  [/l[aâ]mpada|lumin[aá]ria|abajur|led|refletor/i, ['💡', '✨']],
+  [/cama|travesseiro|len[cç]ol|edredom|colch/i, ['🛏️', '😴']],
+  [/planta|jardim|vaso/i, ['🪴', '🌿']],
+  [/quadro|decora/i, ['🖼️', '✨']],
+  [/torneira|pia/i, ['🚰', '✨']],
+  [/parafusadeira|furadeira|ferramenta|chave de/i, ['🔧', '🛠️']],
+  [/carro|automotiv|snow foam|lava ?jato/i, ['🚗', '🫧']],
+  [/palito|escova de dente|dental|fio dental/i, ['🦷', '✨']],
+  [/fone|headphone|caixa de som/i, ['🎧', '🎶']],
+  [/celular|iphone|smartphone|capinha|carregador/i, ['📱', '⚡']],
+  [/rel[oó]gio|smartwatch/i, ['⌚', '✨']],
+  [/t[eê]nis|sapato|sand[aá]lia|chinelo|bota/i, ['👟', '✨']],
+  [/bolsa|mochila|carteira/i, ['👜', '✨']],
+  [/legging|cal[cç]a|short|saia|vestido|blusa|camis|cropped|macac|top|biqu[ií]ni/i, ['👗', '✨']],
+  [/shampoo|condicionador|cabelo|matizador|tonalizante/i, ['🧴', '💇‍♀️']],
+  [/batom|maquiagem|r[ií]mel|blush|base/i, ['💄', '✨']],
+  [/perfume|col[oô]nia|body splash/i, ['🌸', '✨']],
+  [/hidratante|creme|s[eé]rum|facial|sabonete|manteiga/i, ['🧴', '✨']],
+  [/cachorro|c[aã]o|gato|pet|ra[cç][aã]o/i, ['🐾', '🐶']],
+  [/brinquedo|beb[eê]|infantil|boneca/i, ['🧸', '👶']],
+  [/caderno|caneta|l[aá]pis|agenda/i, ['✏️', '📒']],
+  [/organizador|caixa organizadora|porta[- ]/i, ['📦', '✨']],
+];
+
+/** Os 2 emojis do vídeo e do post: ligados ao produto (pelo nome), senão ao nicho. */
+export function emojisDoProduto(produto: { nome?: string; nicho?: string | null }): [string, string] {
+  const nome = String(produto.nome ?? '');
+  for (const [re, par] of EMOJI_PALAVRA) if (re.test(nome)) return par;
+  return EMOJI_NICHO[String(produto.nicho)] ?? EMOJI_NICHO.casa;
+}
+
 const HASHTAGS_NICHO: Record<string, string[]> = {
   casa: ['#casa', '#utilidades'], beleza: ['#beleza', '#autocuidado'], moda: ['#moda', '#look'], tech: ['#tecnologia', '#gadgets'],
   pet: ['#pet', '#petlovers'], infantil: ['#infantil', '#maternidade'], papelaria: ['#papelaria', '#estudos'], fitness: ['#fitness', '#treino'],
@@ -78,7 +117,7 @@ export function roteiroModelo(produto: ProdutoSv, { duracao = 15, variante = 0 }
   const pegar = sorteio(`${produto.itemId || produto.nome}:${variante}`);
   const curto = nomeCurto(produto.nome);
   const nicho = EMOJI_NICHO[String(produto.nicho)] ? String(produto.nicho) : 'casa';
-  const [emoji, emoji2] = EMOJI_NICHO[nicho];
+  const [emoji, emoji2] = emojisDoProduto(produto);
   const oficial = produto.loja_tipo === 'oficial' && produto.loja;
   const troca = (t: string): string => t.replace('{curto}', curto).replace('{loja}', produto.loja ?? '');
   const usados = new Set<string>();

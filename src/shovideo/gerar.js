@@ -1,7 +1,7 @@
 // SHOVIDEO (desktop) — gera de 1 a 6 vídeos do produto com as cenas reais, cada um diferente (ordem das cenas,
 // abertura, roteiro, voz; a partir de 2, um "só música"), com a MESMA edição da esteira (findflow-edicao):
 // narração edge-tts, legendas karaokê, títulos com emoji do produto e a palavra-chave em caixa alta, botão de compra,
-// adesivo anti-punição (foto real do produto no canto), música com abaixamento sob a voz, 720p ou 1080p.
+// anti-ban (foto real do produto no 1º quadro e/ou figurinha no canto inferior esquerdo), música com abaixamento sob a voz, 720p ou 1080p.
 // Saída no item: final_vN.mp4 + capa_vN.jpg + folha_vN.jpg + post_vN.txt (aparecem em Meus vídeos).
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -17,10 +17,13 @@ import { slugDoProduto } from '../postagem.js';
 import { lerProjeto, gravarProjeto } from './materiais.js';
 import { gerarRoteiros, roteiroDoTexto } from './roteiro-ia.js';
 import { planejarVariacoes, nomeArquivo } from '../../shovideo/nucleo/variacoes.ts';
-import { textoDoPost, EMOJI_NICHO } from '../../shovideo/nucleo/roteiro.ts';
+import { textoDoPost, emojisDoProduto } from '../../shovideo/nucleo/roteiro.ts';
+import { fonteDasCenas, TEXTO_FONTE } from '../../shovideo/nucleo/materiais.ts';
+
+export const ANTI_BAN = ['foto_inicio', 'figurinha', 'as_duas', 'nenhum'];
 
 export const OPCOES_PADRAO = {
-  quantidade: 2, qualidade: 'hd', antiPunicao: true, narracao: true, vozGenero: 'feminina', voz: null,
+  quantidade: 2, qualidade: 'hd', antiBan: 'as_duas', narracao: true, vozGenero: 'feminina', voz: null,
   gancho: { ativo: false, arquivo: null }, textos: { ativo: true, estilo: 'sem_fundo' }, legendas: true,
   musica: { modo: 'biblioteca', arquivo: null, volume: 0.35, abaixar: true }, duracao: 15,
 };
@@ -31,7 +34,8 @@ export function normalizarOpcoes(o = {}) {
   return {
     quantidade: Math.max(1, Math.min(6, Math.round(Number(o.quantidade) || p.quantidade))),
     qualidade: o.qualidade === 'padrao' ? 'padrao' : 'hd',
-    antiPunicao: o.antiPunicao !== false,
+    // anti-ban: foto no 1º quadro, figurinha no canto, as duas (padrão) ou nenhum (o antigo antiPunicao:false = nenhum)
+    antiBan: ANTI_BAN.includes(o.antiBan) ? o.antiBan : o.antiPunicao === false ? 'nenhum' : 'as_duas',
     narracao: o.narracao !== false,
     vozGenero: o.vozGenero === 'masculina' ? 'masculina' : 'feminina',
     voz: /^pt-BR-\w+Neural$/.test(o.voz ?? '') ? o.voz : null,
@@ -112,7 +116,7 @@ export async function gerarVideos({ itemId, opcoes, roteiroEditado = null, frase
   if (!projeto) throw new Error('Cole o link do produto primeiro.');
   const op = normalizarOpcoes(opcoes);
   const log = criarLog(path.basename(projeto.pasta));
-  let selecionadas = projeto.selecionadas.filter((id) => projeto.cenas.some((c) => c.id === id));
+  let selecionadas = projeto.selecionadas.filter((id) => projeto.cenas.some((c) => c.id === id && !c.descartada));
   // gancho escolhido entre as cenas do produto: o vídeo 1 abre com ela
   if (op.gancho.ativo && op.gancho.cena && projeto.cenas.some((c) => c.id === op.gancho.cena)) selecionadas = [op.gancho.cena, ...selecionadas.filter((id) => id !== op.gancho.cena)];
   if (!selecionadas.length) throw new Error('Marque pelo menos uma cena.');
@@ -161,7 +165,7 @@ export async function gerarVideos({ itemId, opcoes, roteiroEditado = null, frase
       // cenas do material (a 1ª é o gancho)
       avisar('Preparando as cenas', 0.35);
       const mat = escolherMaterial({ variacao: v, cenasMaterial: projeto.cenas, duracoes: plano.cenas.map((c) => c.duracao), ganchoArquivo: i === 0 ? ganchoArq : null });
-      const emoji = (EMOJI_NICHO[String(produto.nicho)] ?? EMOJI_NICHO.casa)[0];
+      const emoji = roteiro.emojis?.[0] ?? emojisDoProduto(produto)[0];
       const cenas = [];
       for (const [k, c] of roteiro.cenas.entries()) {
         const m = mat[k];
@@ -185,7 +189,9 @@ export async function gerarVideos({ itemId, opcoes, roteiroEditado = null, frase
         produto: { nome: produto.nome, desconto_pct: 0 }, cfg, log, capa, folha, filmagemReal: true,
         musica: v.soMusica ? musicaSo : musicaEscolhida, musicaVolume: v.soMusica ? Math.max(0.5, op.musica.volume) : op.musica.volume,
         abaixarMusica: op.musica.abaixar, textos: op.textos.ativo, estiloTexto: op.textos.estilo, palavraChave: true,
-        legendas: op.legendas && !v.soMusica, adesivo: op.antiPunicao ? (projeto.produto.foto ?? null) : null,
+        legendas: op.legendas && !v.soMusica,
+        figurinha: ['figurinha', 'as_duas'].includes(op.antiBan) ? (projeto.produto.foto ?? null) : null,
+        fotoInicio: ['foto_inicio', 'as_duas'].includes(op.antiBan) ? (projeto.produto.foto ?? null) : null,
       });
       avisar('Finalizando', 0.9);
       const final = path.join(projeto.pasta, `final_${versao}.mp4`);
@@ -198,12 +204,13 @@ export async function gerarVideos({ itemId, opcoes, roteiroEditado = null, frase
       writeFileSync(path.join(projeto.pasta, `post_${versao}.txt`), `${textoDoPost({ nome: produto.nome, emojis: roteiro.emojis, hashtags: roteiro.hashtags, link: produto.link })}\n`, 'utf8');
       rmSync(trabalho, { recursive: true, force: true });
       const nome = nomeArquivo(slugDoProduto(path.basename(projeto.pasta)), Number(versao.slice(1)));
-      const registro = { versao, nome, criado_em: new Date().toISOString(), voz: v.voz, so_musica: v.soMusica, roteiro: roteiro.origem, qualidade: op.qualidade, revisao: revisao.problemas ?? [] };
+      const fonte = fonteDasCenas(v.ordem.map((id) => projeto.cenas.find((c) => c.id === id)).filter(Boolean));
+      const registro = { versao, nome, criado_em: new Date().toISOString(), fonte, anti_ban: op.antiBan, voz: v.voz, so_musica: v.soMusica, roteiro: roteiro.origem, qualidade: op.qualidade, revisao: revisao.problemas ?? [] };
       projeto.videos = [...(projeto.videos ?? []), registro];
       gravarProjeto(projeto);
       feitos.push(registro);
-      log.info(`ShoVideo ${n}/${total}: ${nome} (${v.soMusica ? 'só música' : v.voz}, roteiro ${roteiro.origem})${revisao.ok === false ? ` — revisão: ${revisao.problemas.join('; ')}` : ''}`);
-      aoProgresso({ video: n, total, texto: 'Vídeo pronto', progresso: 1, pronto: true, arquivo: nome, versao });
+      log.info(`ShoVideo ${n}/${total}: ${nome} (${v.soMusica ? 'só música' : v.voz}, roteiro ${roteiro.origem}, ${TEXTO_FONTE[fonte]}, anti-ban ${op.antiBan})${revisao.ok === false ? ` — revisão: ${revisao.problemas.join('; ')}` : ''}`);
+      aoProgresso({ video: n, total, texto: 'Vídeo pronto', progresso: 1, pronto: true, arquivo: nome, versao, fonte: TEXTO_FONTE[fonte] });
     } catch (e) {
       log.erro(`ShoVideo ${n}/${total}: ${e.stack ?? e.message}`);
       aoProgresso({ video: n, total, texto: 'Não saiu', progresso: 0, erro: `O vídeo ${n} não saiu: ${e.message.split(/\r?\n/)[0]}` });

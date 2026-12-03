@@ -55,10 +55,12 @@
             <button type="button" data-valor="padrao">Vídeo padrão 720p</button><button type="button" data-valor="hd">Vídeo HD 1080p</button>
           </div>
         </div>
-        <div class="sv-linha">
+        <div class="sv-linha sv-linha-bloco">
           <span class="sv-linha-icone"><i data-i="shield-check"></i></span>
-          <label class="info" for="anti"><b>Sistema anti-punição</b><span>Mostra a foto real do produto no canto do vídeo para a plataforma reconhecer o item.</span></label>
-          <span class="chave"><input type="checkbox" id="anti"></span>
+          <div class="info"><b>Anti-ban</b><span>A foto real do produto aparece no vídeo para a plataforma reconhecer o item.</span></div>
+          <div class="segmentado" role="group" aria-label="Anti-ban" data-opcao="antiBan">
+            <button type="button" data-valor="foto_inicio" title="Foto do produto em tela cheia nos primeiros 0,5 s">Foto no 1º quadro</button><button type="button" data-valor="figurinha" title="Foto do produto numa figurinha no canto de baixo, acima do botão de compra">Figurinha no canto</button><button type="button" data-valor="as_duas">As duas</button>
+          </div>
         </div>
         <div class="sv-linha">
           <span class="sv-linha-icone"><i data-i="list-video"></i></span>
@@ -69,24 +71,31 @@
         </div>
       </section>
 
-      <!-- 3. avançado -->
+      <!-- 3. cenas do produto (depois de colar o link) -->
+      <section class="cartao sv-bloco" id="bloco-cenas" aria-label="Cenas" hidden>
+        <div class="cenas-topo">
+          <div class="abas" role="tablist">
+            <button role="tab" type="button" aria-selected="true" data-aba="produto">Cenas do produto <span class="texto-2 num" id="n-cenas"></span></button>
+            <button role="tab" type="button" aria-selected="false" data-aba="minhas">Minhas cenas <span class="texto-2 num" id="n-minhas"></span></button>
+          </div>
+          <p class="sv-fonte" id="fonte" role="status"></p>
+        </div>
+        <div class="cenas-filtros" id="filtros-origem" role="group" aria-label="Mostrar cenas de"></div>
+        <p class="aviso-discreto" id="aviso-avaliacoes" hidden><i data-i="info" data-t="16"></i><span>Cenas de avaliações são de compradores; use por sua conta.</span><button class="botao pequeno fantasma" type="button" id="ok-avaliacoes">Entendi</button></p>
+        <div id="aba-minhas" hidden>
+          <label class="botao" style="margin-bottom:12px"><i data-i="upload" data-t="16"></i>Enviar da galeria<input type="file" id="enviar-cena" accept="video/*,image/*" multiple hidden></label>
+        </div>
+        <div class="cenas" id="cenas"><p class="texto-2">Cole o link para ver as cenas.</p></div>
+        <div class="cenas-rodape">
+          <p class="dica" id="dica-cenas">Toque para marcar ou desmarcar. Arraste para mudar a ordem: a 1ª abre o vídeo 1. Só as marcadas entram no vídeo.</p>
+          <button class="botao pequeno fantasma" type="button" id="desmarcar"><i data-i="square" data-t="16"></i>Desmarcar todas</button>
+        </div>
+      </section>
+
+      <!-- 4. avançado -->
       <section class="cartao" aria-label="Configurações avançadas">
         <button class="recolher" type="button" aria-expanded="false" aria-controls="avancado" id="abrir-avancado"><i data-i="sliders-horizontal"></i>Configurações avançadas<i data-i="chevron-down"></i></button>
         <div id="avancado" hidden>
-          <div class="av-secao">
-            <h3>As cenas</h3>
-            <div class="abas" role="tablist">
-              <button role="tab" type="button" aria-selected="true" data-aba="produto">Cenas do produto <span class="texto-2 num" id="n-cenas"></span></button>
-              <button role="tab" type="button" aria-selected="false" data-aba="minhas">Minhas cenas <span class="texto-2 num" id="n-minhas"></span></button>
-            </div>
-            <p class="aviso-discreto" id="aviso-avaliacoes" hidden><i data-i="info" data-t="16"></i><span>Cenas de avaliações são de compradores; use por sua conta.</span><button class="botao pequeno fantasma" type="button" id="ok-avaliacoes">Entendi</button></p>
-            <div id="aba-minhas" hidden>
-              <label class="botao" style="margin-bottom:12px"><i data-i="upload" data-t="16"></i>Enviar da galeria<input type="file" id="enviar-cena" accept="video/*,image/*" multiple hidden></label>
-            </div>
-            <div class="cenas" id="cenas"><p class="texto-2">Cole o link para ver as cenas.</p></div>
-            <p class="dica">Toque para marcar ou desmarcar. Arraste para mudar a ordem (a 1ª abre o vídeo 1).</p>
-          </div>
-
           <div class="av-secao">
             <h3>O roteiro <label class="chave"><input type="checkbox" id="narracao">Narração</label></h3>
             <label class="sr" for="roteiro">Roteiro</label>

@@ -9,7 +9,8 @@ const REGRAS = [
   // beleza só com subcategoria DE BELEZA (maquiagem, pele, cabelo, perfume, unhas); "Beauty" genérico, "Personal Care"
   // (higiene: palito, escova de dente…) e "Bath & Body" caem em casa (decisão do usuário, 2026-12-02)
   [/makeup|make-up|cosmetic|lips?\b|eyes?\b|face\b|skin\s*care|skincare|hair|fragrance|perfume|nails?\b|beauty sets/i, 'beleza'],
-  [/fashion|clothes|shoes|bags|watches|jewel|accessories|muslim/i, 'moda'],
+  // 'accessories' sozinho NÃO é moda (Water Bottles & Accessories, Mobile Accessories…): os de moda ficam em Fashion Accessories
+  [/fashion|clothes|shoes|bags|watches|jewel|muslim/i, 'moda'],
   [/sports|outdoor|fitness|cycling/i, 'fitness'],
   [/food|beverage|drinks|snacks|grocer/i, 'alimentos'],
   [/storage|organi[sz]|organizer/i, 'organizacao'],

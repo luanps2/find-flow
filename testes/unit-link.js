@@ -264,6 +264,10 @@ test('L1 nicho pela categoria da Shopee e Modo teste do adicionarLink (nunca dev
   assert.equal(nichoDaCategoria(['1'], { mapa }), 'tech');
   assert.equal(nichoDaCategoria(['3'], { mapa }), 'pet');
   assert.equal(nichoDaCategoria([], { mapa }), 'casa');
+  // "Accessories" sozinho não é moda (garrafa térmica caía em moda com 👗)
+  const mapa2 = { 10: { nome: 'Home & Living', pai: null }, 11: { nome: 'Water Bottles & Accessories', pai: '10' }, 12: { nome: 'Fashion Accessories', pai: null } };
+  assert.equal(nichoDaCategoria(['11'], { mapa: mapa2 }), 'casa');
+  assert.equal(nichoDaCategoria(['12'], { mapa: mapa2 }), 'moda');
   const dia = mkdtempSync(path.join(os.tmpdir(), 'dia-l1-'));
   try {
     const colado = 'https://s.shopee.com.br/DEOUTRO';

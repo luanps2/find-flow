@@ -3,7 +3,7 @@
 
 export type Nicho = 'casa' | 'beleza' | 'moda' | 'tech' | 'pet' | 'infantil' | 'papelaria' | 'fitness' | 'alimentos' | 'organizacao';
 
-export type OrigemCena = 'vendedor' | 'avaliacao' | 'foto' | 'minha';
+export type OrigemCena = 'vendedor' | 'avaliacao' | 'foto' | 'ia' | 'minha'; // ia = foto do produto animada com IA (Wan, só no PC)
 
 /** Um trecho que pode entrar no vídeo (clipe de um vídeo, ou uma foto com movimento). */
 export interface Cena {
@@ -14,6 +14,8 @@ export interface Cena {
   inicio: number; // s (clipe)
   duracao: number; // s
   miniatura?: string;
+  nota?: number; // qualidade do trecho (maior = melhor): bem iluminado e estável
+  descartada?: string | null; // motivo (curta, escura, tela preta, tremida): fica fora da grade
 }
 
 export interface ProdutoSv {
@@ -40,10 +42,16 @@ export interface Roteiro {
   hashtags: string[];
 }
 
+/** Anti-ban: foto real do produto em tela cheia nos primeiros 0,5 s, figurinha no canto inferior esquerdo, ou as duas. */
+export type AntiBan = 'foto_inicio' | 'figurinha' | 'as_duas' | 'nenhum';
+
+/** De onde saíram as cenas do vídeo (mostrado na tela). */
+export type Fonte = 'videos' | 'ia' | 'fotos' | 'minhas';
+
 export interface Opcoes {
   quantidade: number; // 1–6
   qualidade: 'padrao' | 'hd'; // 720p | 1080p
-  antiPunicao: boolean;
+  antiBan: AntiBan;
   narracao: boolean;
   vozGenero: 'feminina' | 'masculina';
   voz?: string | null;

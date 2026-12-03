@@ -129,10 +129,11 @@ async function main() {
     await nav.esperar(`document.querySelector('#roteiro').value.length > 30`, { nome: 'ShoVideo: roteiro', ms: 240000 });
     ok('ShoVideo: roteiro escrito (até 1500 caracteres) e textos na tela', await nav.avaliar(`document.querySelector('#roteiro').value.length <= 1500 && document.querySelectorAll('#frases input').length === 5`));
     ok('ShoVideo: grade de cenas com marcar/desmarcar', await nav.avaliar(`document.querySelectorAll('#cenas .cena').length > 0`));
+    ok('ShoVideo: cartão das cenas aparece com a fonte usada', await nav.avaliar(`!document.querySelector('#bloco-cenas').hidden && /Fonte: /.test(document.querySelector('#fonte').textContent)`));
     await nav.clicar('[data-opcao="quantidade"] [data-valor="3"]');
     ok('ShoVideo: seletor de 1 a 6 vídeos atualiza o botão', await nav.avaliar(`/Gerar 3 vídeos/.test(document.querySelector('#gerar').textContent)`));
-    ok('ShoVideo: todas as opções (qualidade, anti-punição, voz, gancho, textos, legendas, música, duração)',
-      await nav.avaliar(`['[data-opcao="qualidade"]','#anti','#voz','#gancho','[data-opcao="estilo"]','#legendas','[data-opcao="musicaModo"]','#vol','[data-opcao="duracao"]','#narracao','#reescrever'].every((x) => document.querySelector(x))`));
+    ok('ShoVideo: todas as opções (qualidade, anti-ban com 3 escolhas, voz, gancho, textos, legendas, música, duração)',
+      await nav.avaliar(`['[data-opcao="qualidade"]','[data-opcao="antiBan"] [data-valor="foto_inicio"]','[data-opcao="antiBan"] [data-valor="figurinha"]','[data-opcao="antiBan"] [data-valor="as_duas"][aria-pressed="true"]','#voz','#gancho','[data-opcao="estilo"]','#legendas','[data-opcao="musicaModo"]','#vol','[data-opcao="duracao"]','#narracao','#reescrever'].every((x) => document.querySelector(x))`));
     await nav.ir(`${BASE}/sv-videos.html`);
     await nav.esperar(`document.querySelector('#lista .sv-item, #lista .vazio-estado')`, { nome: 'ShoVideo: meus vídeos' });
     ok('ShoVideo · Meus vídeos: Salvar, Compartilhar, Abrir, Apagar, Copiar link e Copiar post',

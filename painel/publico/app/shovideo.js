@@ -20,6 +20,7 @@ const lembrar = (k) => { try { return JSON.parse(localStorage.getItem(k)); } cat
 let estado = null; // /api/sv/estado
 let projeto = null;
 let aba = 'produto';
+let filtroOrigem = 'todas';
 let op = null;
 
 // ---------------------------------------------------------------- opções
@@ -35,7 +36,7 @@ function desenharOpcoes() {
   marcar('estilo', op.textos.estilo);
   marcar('musicaModo', op.musica.modo);
   marcar('duracao', op.duracao);
-  $('#anti').checked = op.antiPunicao;
+  marcar('antiBan', op.antiBan);
   $('#narracao').checked = op.narracao;
   $('#gancho').checked = op.gancho.ativo;
   $('#textos').checked = op.textos.ativo;
@@ -109,8 +110,11 @@ function desenharProduto() {
   el.hidden = !projeto;
   if (!projeto) return;
   const m = projeto.materiais;
-  const partes = [m.vendedor ? `${m.vendedor} cena${m.vendedor > 1 ? 's' : ''} do vendedor` : null, m.avaliacoes ? `${m.avaliacoes} de avaliações` : null,
-    m.fotos ? `${m.fotos} foto${m.fotos > 1 ? 's' : ''}` : null, m.minhas ? `${m.minhas} sua${m.minhas > 1 ? 's' : ''}` : null].filter(Boolean);
+  const pl = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  const partes = [m.videos_vendedor ? pl(m.videos_vendedor, 'vídeo do vendedor', 'vídeos do vendedor') : null,
+    m.videos_avaliacoes ? pl(m.videos_avaliacoes, 'vídeo de avaliação', 'vídeos de avaliações') : null,
+    m.ia ? pl(m.ia, 'cena animada com IA', 'cenas animadas com IA') : null,
+    m.fotos ? pl(m.fotos, 'foto', 'fotos') : null, m.minhas ? pl(m.minhas, 'cena sua', 'cenas suas') : null].filter(Boolean);
   el.innerHTML = `<div class="sv-produto">
       ${projeto.produto.foto ? `<img src="${projeto.produto.foto}" alt="">` : ''}
       <div class="sv-produto-info">
@@ -122,28 +126,79 @@ function desenharProduto() {
     ${projeto.avisos?.length ? `<ul class="sv-avisos">${projeto.avisos.map((a) => `<li>${icone('info', 14)}${esc(a)}</li>`).join('')}</ul>` : ''}`;
 }
 
-const ROTULO_ORIGEM = { vendedor: 'Vendedor', avaliacao: 'Avaliação', foto: 'Foto', minha: 'Sua' };
+const ROTULO_ORIGEM = { vendedor: 'Vendedor', avaliacao: 'Avaliação', foto: 'Foto', ia: 'IA', minha: 'Sua' };
+const FILTROS = [['todas', 'Todas'], ['vendedor', 'Vendedor'], ['avaliacao', 'Avaliações'], ['ia', 'Animadas com IA'], ['foto', 'Fotos']];
+const ICONE_FONTE = { videos: 'film', ia: 'wand-sparkles', fotos: 'image', minhas: 'upload' };
+const MOTIVOS = { tremida: ['tremida', 'tremidas'], escura: ['escura', 'escuras'], 'tela preta': ['com tela preta', 'com tela preta'], curta: ['curta demais', 'curtas demais'], desfocada: ['desfocada', 'desfocadas'] };
+/** A cena entra no filtro de origem `k`? (fotos de avaliação contam como "Fotos") */
+function noFiltro(c, k) {
+  if (k === 'todas') return true;
+  if (k === 'foto') return c.tipo === 'foto' && c.origem !== 'minha';
+  if (k === 'avaliacao') return c.origem === 'avaliacao' && c.tipo === 'clipe';
+  return c.origem === k;
+}
 function desenharCenas() {
   const grade = $('#cenas');
+  $('#bloco-cenas').hidden = !projeto;
   if (!projeto) return;
-  const todas = projeto.cenas.filter((c) => (aba === 'minhas' ? c.origem === 'minha' : c.origem !== 'minha'));
+  const doProduto = projeto.cenas.filter((c) => c.origem !== 'minha');
+  // fonte usada (das marcadas) e o que ficou de fora
+  const desc = Object.entries(projeto.descartadas ?? {});
+  const nDesc = desc.reduce((s, [, n]) => s + n, 0);
+  $('#fonte').innerHTML = `${icone(ICONE_FONTE[projeto.fonte] ?? 'film', 16)}<span>Fonte: <b>${esc(projeto.textoFonte ?? '')}</b></span>`
+    + (nDesc ? `<span class="texto-2">${nDesc} ${nDesc === 1 ? 'trecho ficou' : 'trechos ficaram'} de fora (${desc.map(([m, n]) => `${n} ${(MOTIVOS[m] ?? [m, m])[n === 1 ? 0 : 1]}`).join(', ')})</span>` : '');
+  // filtros por origem (só os que têm cenas)
+  const filtros = FILTROS.map(([k, t]) => [k, t, doProduto.filter((c) => noFiltro(c, k)).length]).filter(([k, , n]) => k === 'todas' || n);
+  if (!filtros.some(([k]) => k === filtroOrigem)) filtroOrigem = 'todas';
+  $('#filtros-origem').hidden = aba !== 'produto' || filtros.length < 3;
+  $('#filtros-origem').innerHTML = filtros.map(([k, t, n]) => `<button type="button" class="chip" data-filtro="${k}" aria-pressed="${k === filtroOrigem}">${t} <span class="num">${n}</span></button>`).join('');
+  const todas = aba === 'minhas' ? projeto.cenas.filter((c) => c.origem === 'minha') : doProduto.filter((c) => noFiltro(c, filtroOrigem));
   // marcadas primeiro, na ordem escolhida; depois as desmarcadas
   const ordem = [...projeto.selecionadas.map((id) => todas.find((c) => c.id === id)).filter(Boolean), ...todas.filter((c) => !projeto.selecionadas.includes(c.id))];
-  $('#n-cenas').textContent = projeto.cenas.filter((c) => c.origem !== 'minha').length;
+  $('#n-cenas').textContent = doProduto.length;
   $('#n-minhas').textContent = projeto.cenas.filter((c) => c.origem === 'minha').length || '';
   $('#aba-minhas').hidden = aba !== 'minhas';
   $('#aviso-avaliacoes').hidden = !(aba === 'produto' && projeto.cenas.some((c) => c.origem === 'avaliacao') && !lembrar('sv-aviso-avaliacoes'));
+  $('#desmarcar').hidden = !projeto.selecionadas.length;
+  const nm = projeto.selecionadas.length;
+  $('#dica-cenas').textContent = `${nm} marcada${nm === 1 ? '' : 's'}. Toque para marcar ou desmarcar; arraste para mudar a ordem (a 1ª abre o vídeo 1). Só as marcadas entram no vídeo.`;
   grade.innerHTML = ordem.length ? ordem.map((c) => {
     const marcada = projeto.selecionadas.includes(c.id);
     const pos = projeto.selecionadas.indexOf(c.id);
-    return `<div class="cena${marcada ? ' marcada' : ''}" draggable="${marcada}" data-cena="${c.id}">
+    const rotulo = c.tipo === 'foto' && c.origem === 'avaliacao' ? 'Foto de avaliação' : ROTULO_ORIGEM[c.origem];
+    return `<div class="cena${marcada ? ' marcada' : ''}" draggable="${marcada}" data-cena="${c.id}"${c.previa ? ` data-previa="${c.previa}" data-inicio="${c.inicio}" data-dur="${c.duracao}"` : ''}>
       ${c.miniatura ? `<img src="${c.miniatura}" alt="" loading="lazy">` : ''}
       <label><span class="sr">Usar a cena</span><input type="checkbox" class="marcar" data-marcar="${c.id}"${marcada ? ' checked' : ''}></label>
       ${marcada ? `<span class="cena-pos num">${pos + 1}</span>` : ''}
       <span class="arrastar" aria-hidden="true">${icone('grip-vertical', 18)}</span>
-      <span class="rodape-cena"><span>${ROTULO_ORIGEM[c.origem]}</span><span class="num">${c.tipo === 'foto' ? '' : `${String(c.duracao).replace('.', ',')} s`}</span></span></div>`;
+      <span class="rodape-cena"><span>${rotulo}</span><span class="num">${c.tipo === 'foto' ? '' : `${String(c.duracao).replace('.', ',')} s`}</span></span></div>`;
   }).join('') : `<p class="texto-2">${aba === 'minhas' ? 'Envie vídeos ou fotos da sua galeria.' : 'Nenhuma cena do produto.'}</p>`;
 }
+// prévia: com o mouse em cima, a cena toca o trecho dela (sem som, em repetição)
+$('#cenas').addEventListener('pointerover', (ev) => {
+  if (ev.pointerType !== 'mouse') return;
+  const el = ev.target.closest('.cena[data-previa]');
+  if (!el || el.querySelector('video')) return;
+  const ini = Number(el.dataset.inicio) || 0;
+  const fim = ini + (Number(el.dataset.dur) || 2);
+  const v = document.createElement('video');
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = 'auto';
+  v.className = 'cena-previa';
+  v.src = `${el.dataset.previa}#t=${ini}`;
+  v.addEventListener('loadedmetadata', () => { v.currentTime = ini; v.play().catch(() => {}); });
+  v.addEventListener('timeupdate', () => { if (v.currentTime >= fim) v.currentTime = ini; });
+  (el.querySelector('img') ?? el.firstElementChild)?.after(v);
+  el.addEventListener('pointerleave', () => { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); }, { once: true });
+});
+$('#filtros-origem').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-filtro]');
+  if (!b) return;
+  filtroOrigem = b.dataset.filtro;
+  desenharCenas();
+});
+$('#desmarcar').addEventListener('click', () => { projeto.selecionadas = []; salvarCenas(); });
 async function salvarCenas() {
   try { projeto = await sv(`projeto/${projeto.itemId}/cenas`, { metodo: 'PUT', corpo: { selecionadas: projeto.selecionadas } }); } catch (e) { avisar(e.message, { erro: true }); }
   desenharCenas();
@@ -261,6 +316,7 @@ document.addEventListener('click', (ev) => {
     const k = b.closest('[data-opcao]').dataset.opcao;
     const v = b.dataset.valor;
     if (k === 'qualidade') op.qualidade = v;
+    if (k === 'antiBan') op.antiBan = v;
     if (k === 'quantidade') op.quantidade = Number(v);
     if (k === 'vozGenero') { op.vozGenero = v; op.voz = null; }
     if (k === 'estilo') op.textos.estilo = v;
@@ -275,7 +331,6 @@ document.addEventListener('click', (ev) => {
   const c = ev.target.closest('[data-copiar]');
   if (c) copiar(c.dataset.copiar, c, 'Link copiado.');
 });
-$('#anti').addEventListener('change', (e) => { op.antiPunicao = e.target.checked; desenharOpcoes(); });
 $('#narracao').addEventListener('change', (e) => { op.narracao = e.target.checked; desenharOpcoes(); });
 $('#gancho').addEventListener('change', (e) => { op.gancho.ativo = e.target.checked; lerGancho(); desenharOpcoes(); });
 function lerGancho() {
@@ -343,7 +398,7 @@ function desenharGeracao(g) {
     $('#lista-progresso').innerHTML = g.videos.map((v) => `<li>
         <b>Vídeo ${v.video}</b><span class="etapa num${v.pronto ? ' pronto' : ''}">${v.erro ? '' : esc(v.texto)}${!v.pronto && !v.erro && v.progresso ? ` ${Math.round(v.progresso * 100)}%` : ''}</span>
         <div class="barra-prog"><span style="width:${v.pronto ? 100 : Math.max(2, Math.round((v.progresso ?? 0) * 100))}%${v.pronto ? ';background:var(--ok)' : ''}"></span></div>
-        ${v.pronto ? `<div class="pronto-arquivo">${icone('film', 16)}<span>${esc(v.arquivo)}</span><a href="/sv-videos.html" style="margin-left:auto">Ver nos Meus vídeos</a></div>` : ''}
+        ${v.pronto ? `<div class="pronto-arquivo">${icone('film', 16)}<span>${esc(v.arquivo)}${v.fonte ? ` <span class="texto-2">· ${esc(v.fonte)}</span>` : ''}</span><a href="/sv-videos.html" style="margin-left:auto">Ver nos Meus vídeos</a></div>` : ''}
         ${v.erro ? `<p class="aviso-erro" style="grid-column:1/-1;margin:0">${esc(v.erro)}</p>` : ''}</li>`).join('');
     if (g.erro) $('#lista-progresso').insertAdjacentHTML('beforeend', `<li><p class="aviso-erro" style="margin:0">${esc(g.erro)}</p></li>`);
   }
