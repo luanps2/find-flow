@@ -1,6 +1,8 @@
 // Rotas /api do painel. Regra: aqui NÃO há lógica da esteira — só chamadas às funções de src/.
 import express from 'express';
 import { rotasTela } from './tela.js';
+import { rotasApp } from './rotas-app.js';
+import { recuperarFila } from '../src/fila-producao.js';
 import { existsSync, readFileSync, writeFileSync, statSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { carregarConfig, RAIZ, pastaSaida } from '../src/config.js';
@@ -220,8 +222,12 @@ setInterval(async () => {
 export function criarApi() {
   const api = express.Router();
   api.use(express.json({ limit: '2mb' }));
-  // tela principal (versão 1.0)
+  // tela principal (versão 1.0) — sai na Fase 4
   api.use('/tela', rotasTela());
+  // interface nova (Início, Painel, Produzir, Meus vídeos, Configurações)
+  const voltaram = recuperarFila();
+  if (voltaram) log.info(`${voltaram} produto(s) que estavam produzindo voltaram para a fila`);
+  api.use('/app', rotasApp());
 
   // ---------- geral ----------
   api.get('/estado', rota(() => estadoGeral()));

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Novo vídeo · ShoVideo</title>
+  <link rel="stylesheet" href="/ds/tokens.css">
+  <link rel="stylesheet" href="/ds/base.css">
+  <link rel="stylesheet" href="/ds/telas.css">
+  <script src="/ds/icones.js"></script>
+  <script type="module">
+    import { montarMoldura } from '/app/moldura.js';
+    montarMoldura();
+    const link = new URLSearchParams(location.search).get('link');
+    if (link) document.getElementById('link').value = link;
+  </script>
+</head>
+<body data-app="shovideo" data-pagina="novo">
+  <main class="principal">
+    <div class="sv">
+      <h1>Qual produto vamos transformar em vídeo?</h1>
+      <p class="sv-sub">Cole o link e o ShoVideo monta de 1 a 6 vídeos com as cenas reais do produto.</p>
+      <section class="cartao sv-bloco">
+        <label class="sr" for="link">Link do produto</label>
+        <div class="campo sv-link"><i data-i="link"></i><input id="link" placeholder="https://br.shp.ee/…" inputmode="url" autocomplete="off"></div>
+        <p class="dica">Na Shopee, abra o produto e toque em Compartilhar › Copiar link.</p>
+        <p class="aviso-discreto" style="margin-top:16px"><i data-i="info" data-t="16"></i>O ShoVideo está sendo montado nesta etapa e ainda não gera vídeos. Por enquanto, use "Gerar este" no FindFlow.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

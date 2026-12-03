@@ -1,65 +1,58 @@
 ---
 name: findflow-ui
-description: Padrões de UI/UX do painel do FindFlow. Use sempre que criar ou alterar qualquer tela, componente, estilo ou texto em painel/publico.
+description: Padrões de UI/UX do FindFlow e do ShoVideo (design system aprovado na Fase 0, dezembro/2026). Use sempre que criar ou alterar qualquer tela, componente, estilo ou texto em painel/publico.
 ---
 
-# FindFlow UI
+# FindFlow UI (design system v2 — aprovado em 2026-12-03)
+
+Dois apps com a mesma base visual: **FindFlow** (desktop, força do PC: vitrine, painel, produção com IA) e
+**ShoVideo** (cola o link e gera vídeos com cenas reais; celular primeiro). Troca com 1 clique pelo seletor
+"FindFlow | ShoVideo" no topo da barra lateral (e no topo da tela no celular).
 
 ## Princípios
-1. Uma ação principal por tela: o botão INICIAR é o protagonista; todo o resto é secundário.
-2. Mostrar o estado, não esconder: cada produto mostra em que etapa está, o que falta e o que fazer.
-3. Zero arquivos para o usuário: nada de pedir para abrir pastas ou JSON; tudo se faz na tela.
-4. Divulgação progressiva: opções avançadas ficam no painel de configurações ou no menu "Avançado".
-5. Texto curto, em português do Brasil, com verbos de ação ("Iniciar", "Copiar legenda", "Marcar como postado"). Nada de jargão técnico (nunca "SSE", "JSON", "worker").
+1. Uma ação principal por tela, com o botão laranja; o resto é secundário (contorno ou fantasma).
+2. Mostrar o estado: cada produto diz em que etapa está, em linguagem humana ("Criando imagens 3/6", "Animando cenas 1/3", "Editando", "Pronto").
+3. Zero arquivos para o usuário: tudo se faz na tela (abrir pasta pelo backend, copiar post, baixar).
+4. Nada inventado: números, nomes, links e gráficos vêm dos dados reais. Sem dado → estado vazio com o motivo e a próxima ação.
+5. Texto curto, português do Brasil, verbos de ação ("Gerar este", "Copiar link", "Marcar como postado"). Nada técnico na tela (nunca "SSE", "JSON", "worker", "ComfyUI workflow"); erros numa frase que diz o que fazer.
+6. Todo produto mostra o **link de afiliado curto** (o SEU, gerado com generateShortLink) com "Copiar link" — vitrine, fila, vídeos, tabela e post.
+7. Preço só na tela (vitrine), nunca no vídeo nem no post.
 
 ## Stack (sem build)
-- HTML + CSS + JavaScript puro em módulos ES (manter sem etapa de build).
-- Ícones: Lucide (SVGs salvos localmente em painel/publico/icones/, nada de CDN).
-- Fonte: Inter (arquivos woff2 locais em painel/publico/fontes/), fallback system-ui.
-- Componentes como funções JS reutilizáveis em painel/publico/componentes/ (um arquivo por componente).
+- HTML + CSS + JavaScript em módulos ES. Páginas em `painel/publico/*.html`; lógica em `painel/publico/app/*.js`.
+- `app/comum.js` (api, avisar, copiar, formatação, anel de potencial, eventos em tempo real) e `app/moldura.js` (barra lateral, troca de app, tema, situação do PC). Toda página: `<body data-app="findflow|shovideo" data-pagina="…">` + `<main class="principal">` + `montarMoldura()`.
+- Design system em `painel/publico/ds/`: `tokens.css` (única fonte de cor, tipo, espaço, raio, sombra), `base.css` (componentes), `telas.css` (layout de cada tela), `fontes/` (Space Grotesk e Inter, woff2 locais), `icones.js` (Lucide embutido: `<i data-i="nome">` ou `icone('nome')`). Nada de CDN.
+- Ícones novos: gerar de novo o `ds/icones.js` a partir do pacote `lucide-static` (ISC) — só os usados.
+- API da interface: `/api/app/…` (`painel/rotas-app.js`); o trabalho fica em `src/vitrine.js`, `src/fila-producao.js`, `src/videos.js`, `src/painel-dados.js`, `src/sistema.js`.
+- Desktop: Electron (`electron/main.js`, `npm run app`) embrulha o mesmo servidor. Links externos abrem no navegador.
 
-## Design tokens (painel/publico/tokens.css — única fonte de cores, espaços e raios)
-- Tema escuro padrão + tema claro (prefers-color-scheme + alternador manual salvo em localStorage com try/catch).
-- Cores escuro: fundo #0B0D12, superfície #12151C, superfície elevada #181C25, borda #262B36, texto #E8EAF0, texto secundário #9AA3B2, primária (laranja Shopee suave) #FF6A3D, sucesso #22C55E, alerta #F59E0B, erro #EF4444, info #3B82F6. Definir equivalentes para o tema claro.
-- Espaçamento em grade de 4 px (--esp-1: 4px ... --esp-8: 32px, --esp-12: 48px).
-- Raios: 8px (campos), 12px (cards), 999px (pílulas).
-- Sombras discretas em 2 níveis; no tema escuro usar borda + leve brilho em vez de sombra forte.
-- Tipografia: 12/14/16/20/24/32 px; títulos 600, corpo 400; números com font-variant-numeric: tabular-nums.
+## Tokens (ds/tokens.css)
+- Base escura `#121417` / clara `#F7F7F8`; superfícies `#1A1D21`/`#FFFFFF`, `#22262B`/`#F1F2F4`; bordas `#2C3036`/`#E3E4E7`.
+- Texto `#ECEDEF`/`#17191C`; secundário `#A0A5AD`/`#5E636B`.
+- Laranja da marca `#EE4D2D` (marcas, barras, anel); **botão primário `#D63E1D`** (branco sobre ele = 4,6:1); laranja para texto pequeno `#FF8466` (escuro) / `#C8381B` (claro). Usar com moderação.
+- Estados: ok, alerta, erro (com versão "suave" para selos). Gráficos: `--serie-1…5` (paleta validada, ordem fixa).
+- Tipo: **Space Grotesk** (títulos e números grandes, 600) + **Inter** (texto). Escala 12/13/14/16/18/20/24/32/44. Números com `tabular-nums`.
+- Espaço em grade de 4 px (`--esp-1` … `--esp-16`). Raios: campo 10, card 14, destaque 16, pílula 999. Sombras sutis em 2 níveis.
+- Tema: segue o sistema; o botão de tema grava a escolha (`localStorage` com try/catch). `?tema=claro|escuro` força (prints).
+- Proibido: gradiente roxo/azul, vidro fosco, brilho, emoji decorativo, cards todos iguais sem hierarquia, CAIXA ALTA em rótulos (selos em letra normal: "Novo", "Loja oficial", "Poucas vendas").
 
-## Layout
-- Cabeçalho fixo: logo "FindFlow", status como pílulas com tooltip (PC/VRAM do ComfyUI, Claude, Shopee, espaço C:/J:), seletor de data discreto, alternador de tema, engrenagem.
-- Barra de comando (hero): palavra-chave opcional + quantidade (stepper − / +) + botão PRODUZIR grande. Abaixo, uma linha com o tempo estimado ("~95 min para 10 produtos"). Nada de dinheiro: tudo roda no PC.
-- Lote em andamento: grade de cards de produto (auto-fill, mínimo 320 px).
-- Seção "Prontos para postar": grade de cards de vídeo 9:16.
-- Configurações: drawer lateral à direita, com seções agrupadas e botão Salvar fixo no rodapé.
-- Responsivo: ótimo em 1280–1920 px, funcional em tablet (≥768 px).
+## Telas
+- **Início (vitrine)**: campo "Adicionar por link" + "Buscar novidades agora" (com progresso); destaque escuro nos dois temas (produto de maior potencial entre os lançamentos, anel da nota); chips de nicho com contagem; ordenar (potencial, mais novo, comissão, menos vendas) e faixa de preço; cards com foto, loja oficial, nome, vendas, preço, anel da nota, comissão (R$ e %), link + Copiar, "Gerar este", "Abrir no ShoVideo", "Ver na Shopee", "Ignorar" (com Desfazer); caixa de seleção → barra fixa "Gerar selecionados (N)" (o conteúdo ganha espaço embaixo).
+- **Painel**: 6 KPIs, linha (vídeos por dia, com dica ao passar o mouse), rosca (por nicho, até 4 + Outros), medidor do C: (alerta abaixo do mínimo), saúde (ComfyUI, GPU real, limite do Claude, fila, HD), ganhos (conversionReport; cliques não vêm da API), tabela com ações só em ícones.
+- **Produzir**: fila em cartões; selo da posição; etapas (Roteiro → Imagens → Animação → Edição → Pronto); barra de progresso laranja; subir/descer/começo, cancelar, tentar de novo, tirar da lista.
+- **Meus vídeos**: filtros (não postados/postados/todos, origem, nicho, data); cards 9:16 com toque ao passar o mouse, player; Copiar post, Abrir pasta (só desktop), Baixar, Marcar como postado, Apagar (com confirmação).
+- **Mineração**, **Configurações** (salva na hora; busca e produção à noite desligadas por padrão).
 
-## Componentes obrigatórios
-- Botão (primário, secundário, fantasma, perigo; estados: hover, foco, carregando com spinner, desabilitado).
-- Campo de texto, stepper numérico, controle segmentado, switch, select.
-- Card de produto com: miniatura, nome (2 linhas no máximo), pontuação em pílula, stepper horizontal das etapas (Buscar → Imagens → Storyboard → Vídeo → Narração → Montagem → Pronto) com a etapa atual animada, barra de progresso, prancha do storyboard em miniaturas 9:16 clicáveis (abre lightbox), lista "o que falta" e ações.
-- Card de vídeo pronto: player 9:16 com poster, botões Copiar legenda / Copiar link / Baixar / Marcar como postado; postado fica com selo e opacidade reduzida.
-- Toasts (canto inferior direito, somem em 4 s, ação "Desfazer" quando fizer sentido).
-- Diálogo de confirmação só antes de ações demoradas ou destrutivas (ex.: apagar, refazer tudo), mostrando o tempo estimado.
-- Skeletons durante carregamento; estados vazios com ícone, frase curta e a próxima ação ("Nenhum lote ainda — digite uma palavra-chave ou só clique em Iniciar").
-- Log técnico só dentro de um "Detalhes" recolhível em cada card (nunca em destaque).
+## Componentes (ds/base.css)
+Botão (primário, padrão, fantasma, perigo; pequeno/grande; desabilitado), botão-ícone (40×40, contorno), campo, select, controle segmentado, interruptor, caixa de seleção, chip, selo, cartão, barra de progresso, barra de seleção, toast (4 s, ação "Desfazer"/"Ver fila"), diálogo de confirmação (só antes de apagar ou ações demoradas), esqueleto, estado vazio, link de afiliado (código + copiar), anel de potencial.
 
-## Interação e movimento
-- Transições de 150–250 ms com ease-out; nada de animação longa ou decorativa.
-- Progresso em tempo real sem recarregar a página; atualizar só o card afetado.
-- Respeitar prefers-reduced-motion (desligar animações não essenciais).
-- Copiar para a área de transferência mostra feedback imediato no botão ("Copiado ✓") e toast.
-- Erros: mensagem humana + o que fazer + botão "Tentar de novo"; um produto com erro não bloqueia os outros.
+## Movimento e acessibilidade
+- Transições 150–250 ms ease-out; um único "spinner" quando algo roda; respeitar `prefers-reduced-motion`.
+- Contraste AA; foco visível (anel laranja); tudo por teclado; `aria-label` + `title` em botões só com ícone; `aria-live` em progresso e avisos; alvos de toque ≥ 40 px.
+- Responsivo: 1280–1920 ótimo; tablet; **celular 360–412 px sem rolagem lateral** (barra de baixo com 3–5 itens; ShoVideo perfeito no celular). No celular, esconder o que não faz sentido (ex.: "Abrir pasta").
 
-## Acessibilidade (obrigatório)
-- Contraste mínimo WCAG AA (4,5:1 para texto).
-- Navegação completa por teclado; foco visível (anel com a cor primária); atalho Ctrl+Enter = Iniciar.
-- aria-live="polite" para progresso e toasts; rótulos em todos os campos e botões só com ícone (aria-label + tooltip).
-- Áreas clicáveis com pelo menos 40×40 px.
-
-## Checklist de revisão (rodar ao final de cada mudança de UI)
-1. Abrir o painel no teste e2e (Edge) e tirar capturas: estado vazio, lote em andamento, prontos para postar, drawer de configurações, tema claro e escuro, largura 1366 px e 820 px.
-2. Olhar as capturas e corrigir: desalinhamentos, textos cortados, contraste, espaçamentos fora da grade, cores fora dos tokens.
-3. Confirmar navegação por teclado e foco visível.
-4. Confirmar que não há texto técnico visível fora de "Detalhes".
-5. Só então dizer que a etapa está concluída, listando o que foi verificado.
+## Checklist de revisão (rodar ao fim de cada mudança de UI)
+1. `npm run teste:app` (sobe um painel de teste com a fila pausada) e `npm run teste:unit`.
+2. Prints das telas mexidas em 1440 e 390 px, tema claro e escuro; olhar e corrigir desalinhamento, texto cortado, contraste, espaço fora da grade, cor fora dos tokens.
+3. Teclado e foco visível; nada técnico na tela; nenhum número inventado.
+4. Só então dizer que a etapa está pronta, listando o que foi conferido.

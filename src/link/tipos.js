@@ -90,6 +90,11 @@ export function criarProduto(d = {}) {
     loja: texto(d.loja) || null,
     loja_tipo: texto(d.loja_tipo) || null,
     preco: numeroOuNull(d.preco), // registro (lista da tela); NUNCA aparece no vídeo
+    // registro para a vitrine (opcionais)
+    ...(d.comissao_pct != null ? { comissao_pct: numeroOuNull(d.comissao_pct) } : {}),
+    ...(d.comissao_rs != null ? { comissao_rs: numeroOuNull(d.comissao_rs) } : {}),
+    ...(d.vendas != null ? { vendas: numeroOuNull(d.vendas) } : {}),
+    ...(d.nota != null ? { nota: numeroOuNull(d.nota) } : {}),
     ...(d.teste ? { teste: true } : {}),
   };
 }

@@ -3,65 +3,77 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FindFlow</title>
-  <link rel="stylesheet" href="tela.css">
+  <title>Início · FindFlow</title>
+  <link rel="stylesheet" href="/ds/tokens.css">
+  <link rel="stylesheet" href="/ds/base.css">
+  <link rel="stylesheet" href="/ds/telas.css">
+  <script src="/ds/icones.js"></script>
+  <script type="module" src="/app/inicio.js"></script>
 </head>
-<body>
-  <header class="topo">
-    <span class="marca">FindFlow</span>
-    <button class="icone" id="abrir-ajustes" type="button" aria-label="Configurações" title="Configurações">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
-    </button>
-  </header>
+<body data-app="findflow" data-pagina="inicio">
+  <main class="principal">
+    <div class="topo-pagina topo-inicio">
+      <form class="campo campo-link" id="form-link">
+        <i data-i="link"></i>
+        <label class="sr" for="por-link">Adicionar produto por link</label>
+        <input id="por-link" placeholder="Adicionar por link: cole o link de um produto da Shopee" autocomplete="off">
+        <button class="botao pequeno" type="submit" id="adicionar">Adicionar</button>
+      </form>
+      <button class="botao" type="button" id="buscar"><i data-i="refresh-cw"></i><span>Buscar novidades agora</span></button>
+    </div>
+    <div class="cartao busca-andamento" id="busca-andamento" hidden aria-live="polite">
+      <div class="busca-linha"><i data-i="loader-circle" class="girando"></i><b id="busca-texto">Buscando novidades</b><span class="texto-2 num" id="busca-pct"></span></div>
+      <div class="barra-prog"><span id="busca-barra" style="width:2%"></span></div>
+      <p class="dica">Pode continuar usando o FindFlow. A lista abaixo muda sozinha quando a busca terminar.</p>
+    </div>
+    <p class="aviso-erro" id="erro-topo" role="alert" hidden></p>
 
-  <main class="pagina">
-    <section class="entrada" aria-labelledby="t-links">
-      <h1 id="t-links">Cole os links dos produtos</h1>
-      <p class="apoio">Um link por linha. Pode ser o link do app, do site ou um link de afiliado.</p>
-      <textarea id="links" rows="5" placeholder="https://s.shopee.com.br/…" aria-labelledby="t-links"></textarea>
-      <div class="acoes-entrada">
-        <button class="botao secundario" id="adicionar" type="button">Adicionar à lista</button>
-        <button class="botao fantasma" id="mineracao" type="button">Usar produtos da mineração</button>
+    <section class="hero" aria-labelledby="t-hero" id="hero" hidden></section>
+
+    <section aria-labelledby="t-vitrine" class="vitrine">
+      <div class="vitrine-cab">
+        <h2 id="t-vitrine">Lançamentos de lojas oficiais</h2>
+        <div class="ordenar">
+          <label class="sr" for="ordem">Ordenar</label>
+          <select class="campo" id="ordem">
+            <option value="potencial">Maior potencial</option>
+            <option value="novo">Mais novo</option>
+            <option value="comissao">Maior comissão</option>
+            <option value="vendas">Menos vendas</option>
+          </select>
+          <label class="sr" for="faixa">Faixa de preço</label>
+          <select class="campo" id="faixa">
+            <option value="">Qualquer preço</option>
+            <option value="0-50">Até R$ 50</option>
+            <option value="50-150">R$ 50 a R$ 150</option>
+            <option value="150-500">R$ 150 a R$ 500</option>
+            <option value="500-">Acima de R$ 500</option>
+          </select>
+        </div>
       </div>
-      <p class="aviso-erro" id="erro-links" role="alert" hidden></p>
+      <div class="chips rolagem" role="group" aria-label="Nicho" id="nichos"></div>
+      <div class="grade-produtos" id="grade"><div class="esqueleto" style="height:420px"></div><div class="esqueleto" style="height:420px"></div><div class="esqueleto" style="height:420px"></div></div>
     </section>
 
-    <section class="fila" aria-labelledby="t-fila">
-      <h2 id="t-fila">Produtos</h2>
-      <ul id="lista" class="lista"></ul>
-      <p id="vazio" class="vazio">Nenhum produto ainda. Cole links acima ou use os produtos da mineração.</p>
+    <section class="faixa-busca" aria-label="Busca de novidades">
+      <div class="faixa-icone"><i data-i="scan-search" data-t="22"></i></div>
+      <div class="faixa-texto">
+        <h3>A busca de novidades só roda quando você pede</h3>
+        <p id="faixa-texto"></p>
+      </div>
+      <button class="botao primario" type="button" id="buscar2"><i data-i="refresh-cw"></i>Buscar novidades agora</button>
     </section>
+
+    <footer class="rodape">
+      <span>FindFlow · tudo roda no seu computador</span>
+      <span>Preços e comissões da Shopee Afiliados, da última busca</span>
+    </footer>
   </main>
 
-  <footer class="barra">
-    <div class="barra-conteudo">
-      <button class="botao principal" id="produzir" type="button">▶ Produzir vídeos</button>
-      <p id="resumo" class="resumo" aria-live="polite"></p>
-    </div>
-  </footer>
-
-  <div class="gaveta" id="gaveta" hidden>
-    <div class="gaveta-fundo" id="fechar-fundo"></div>
-    <aside class="gaveta-painel" role="dialog" aria-modal="true" aria-labelledby="t-ajustes">
-      <div class="gaveta-topo">
-        <h2 id="t-ajustes">Configurações</h2>
-        <button class="icone" id="fechar-ajustes" type="button" aria-label="Fechar">✕</button>
-      </div>
-      <label class="campo">Voz da narração
-        <select id="voz"></select>
-      </label>
-      <label class="chave"><input type="checkbox" id="noite"> <span><strong>Produzir à noite</strong><small>Às 2h o FindFlow busca produtos e produz os vídeos sozinho. O computador precisa ficar ligado.</small></span></label>
-      <label class="chave"><input type="checkbox" id="premium"> <span><strong>Modo premium</strong><small>Para os melhores produtos, prepara um roteiro para o Google Flow.</small></span></label>
-      <div class="campo">Extensão do navegador
-        <small>Para trazer o vídeo do vendedor: instale a extensão (pasta <b>extensao</b> do FindFlow) e cole este código nas opções dela.</small>
-        <div class="codigo"><code id="codigo"></code><button class="botao fantasma pequeno" id="copiar-codigo" type="button">Copiar código</button></div>
-      </div>
-      <p class="aviso-erro" id="erro-ajustes" role="alert" hidden></p>
-      <a class="avancado" href="avancado.html">Modo avançado</a>
-    </aside>
+  <div class="barra-selecao" id="barra-selecao" role="region" aria-label="Seleção" hidden>
+    <span><b class="num" id="n-sel">0</b> selecionados</span>
+    <button class="botao fantasma pequeno" type="button" id="limpar-sel">Limpar</button>
+    <button class="botao primario" type="button" id="gerar-sel"><i data-i="clapperboard"></i><span>Gerar selecionados (0)</span></button>
   </div>
-
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  <script type="module" src="tela.js"></script>
 </body>
 </html>

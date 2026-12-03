@@ -6,6 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { RAIZ, pastaSaida } from './config.js';
 import { textoFolhas, textoRodizio } from './modelos.js';
+import { lerDados, gravarDados } from './dados.js';
 
 export const FERRAMENTAS_PERMITIDAS = [
   'Read',
@@ -123,10 +124,15 @@ async function tratarLimite(cfg, mensagem, { esperarMs = (ms) => new Promise((r)
   const volta = l.reset ? l.reset.getTime() + 2 * 60000 : null;
   const espera = !!(volta && ate && volta < ate);
   LIMITES.push({ quando: agora(), reset: l.reset, esperou: espera });
+  // guardado para o Painel (Saúde do sistema), que roda em outro processo
+  try { gravarDados('claude_limite.json', { quando: agora().toISOString(), reset: l.reset ? l.reset.toISOString() : null }); } catch { /* sem disco: só o relatório */ }
   if (!espera) return false;
   await esperarMs(Math.max(0, volta - agora().getTime()));
   return true;
 }
+/** Último limite de uso guardado: { quando, reset } (ISO) ou null. */
+export const ultimoLimite = () => lerDados('claude_limite.json', null);
+
 /** Texto do relatório para um limite registrado. */
 export const textoLimite = (x) => `Limite de uso do Claude atingido às ${hora(x.quando)}${x.reset ? ` (volta às ${hora(x.reset)})` : ''} — ${x.esperou ? 'a produção esperou e continuou' : 'as etapas com o Claude seguiram sem ele (fim da janela antes da volta)'}`;
 

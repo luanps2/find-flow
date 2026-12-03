@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meus vídeos · FindFlow</title>
+  <link rel="stylesheet" href="/ds/tokens.css">
+  <link rel="stylesheet" href="/ds/base.css">
+  <link rel="stylesheet" href="/ds/telas.css">
+  <script src="/ds/icones.js"></script>
+  <script type="module" src="/app/videos.js"></script>
+</head>
+<body data-app="findflow" data-pagina="videos">
+  <main class="principal">
+    <div class="topo-pagina">
+      <div class="titulo"><h1>Meus vídeos</h1><p>Os vídeos do FindFlow e do ShoVideo, prontos para postar.</p></div>
+    </div>
+    <div class="filtros" role="group" aria-label="Filtros">
+      <div class="segmentado" role="group" aria-label="Situação" id="situacao">
+        <button type="button" data-sit="nao" aria-pressed="true">Não postados <span class="texto-2 num" id="n-nao"></span></button>
+        <button type="button" data-sit="sim" aria-pressed="false">Postados <span class="texto-2 num" id="n-sim"></span></button>
+        <button type="button" data-sit="todos" aria-pressed="false">Todos</button>
+      </div>
+      <label class="sr" for="origem">Origem</label>
+      <select class="campo" id="origem"><option value="">FindFlow e ShoVideo</option><option value="FindFlow">Só FindFlow</option><option value="ShoVideo">Só ShoVideo</option></select>
+      <label class="sr" for="nicho">Nicho</label>
+      <select class="campo" id="nicho"><option value="">Todos os nichos</option></select>
+      <label class="sr" for="data">Data</label>
+      <select class="campo" id="data"><option value="">Qualquer data</option><option value="0">Hoje</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select>
+    </div>
+    <div class="grade-videos" id="grade"><div class="esqueleto" style="aspect-ratio:9/16"></div><div class="esqueleto" style="aspect-ratio:9/16"></div></div>
+  </main>
+
+  <dialog class="player" id="player" aria-label="Assistir vídeo">
+    <video id="video" controls playsinline></video>
+    <button class="botao-icone" type="button" id="fechar-player" aria-label="Fechar"><i data-i="x"></i></button>
+  </dialog>
+  <dialog class="confirmar" id="confirmar">
+    <h2>Apagar este vídeo?</h2>
+    <p>O arquivo do vídeo, a capa e o post desta versão saem do computador. Não dá para desfazer.</p>
+    <div class="acoes"><button class="botao" type="button" value="nao" id="nao-apagar">Manter</button><button class="botao primario" type="button" id="sim-apagar"><i data-i="trash-2"></i>Apagar</button></div>
+  </dialog>
+</body>
+</html>

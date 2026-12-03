@@ -4,7 +4,8 @@ import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from '
 import path from 'node:path';
 import { RAIZ } from './config.js';
 
-export const PASTA_DADOS = path.join(RAIZ, 'dados');
+// FINDFLOW_DADOS: outra pasta (testes automáticos não mexem nos seus dados)
+export const PASTA_DADOS = process.env.FINDFLOW_DADOS || path.join(RAIZ, 'dados');
 
 export function lerDados(nome, padrao) {
   const arq = path.join(PASTA_DADOS, nome);

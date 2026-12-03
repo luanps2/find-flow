@@ -8,6 +8,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "app": "electron .",
     "painel": "node painel/servidor.js",
     "produzir": "node src/produzir.js",
     "minerar": "node src/minerar.js",
@@ -19,10 +20,16 @@
     "teste:producao": "node testes/e2e-producao.js",
     "teste:mineracao": "node --test testes/unit-mineracao.js",
     "teste:unit": "node --test testes/unit-*.js",
-    "teste:link": "node --test testes/unit-link.js"
+    "teste:link": "node --test testes/unit-link.js",
+    "postinstall": "node node_modules/electron/install.js",
+    "teste:app": "node testes/e2e-app.js"
   },
   "dependencies": {
     "express": "^5.3.0",
     "playwright-core": "^1.65.2"
-  }
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  },
+  "main": "electron/main.js"
 }

@@ -15,16 +15,22 @@ fotos do produto (zoom suave, "Ken Burns") — o lote nunca trava.
 
 ---
 
-## Versão 1.0 — como usar (resumo)
-1. Abra o painel: `npm run painel` e acesse **http://localhost:3333** (deixe o ComfyUI aberto para os vídeos "Com IA").
-2. Uma vez só: no Chrome ou Edge, abra `chrome://extensions` (ou `edge://extensions`), ligue o **modo do
-   desenvolvedor**, clique em **Carregar sem compactação** e escolha a pasta `extensao` do FindFlow; nas opções da
-   extensão, cole o código que aparece no painel (engrenagem → Extensão do navegador).
-3. Na Shopee (logado no seu navegador), abra o produto e clique em **Enviar ao FindFlow** (role até as avaliações se
-   quiser os vídeos delas como referência). O produto aparece na lista com "vídeo do vendedor recebido".
-4. No painel, cole outros links (um por linha) ou use **Usar produtos da mineração**; em cada produto escolha
-   **Vídeo do vendedor** (~1 min) ou **Com IA** (~45 min) e clique **▶ Produzir vídeos**.
-5. Quando ficar pronto: **Abrir pasta** (o vídeo) e **Copiar post** (texto com o seu link). Tudo também vai para `_PARA_POSTAR`.
+## Como usar (interface nova — FindFlow 2, Fase 1)
+1. Abra o app: `npm run app` (janela própria do Windows; o painel sobe junto). Também funciona no navegador:
+   `npm run painel` → **http://localhost:3333**. Deixe o ComfyUI aberto para gerar os vídeos.
+   Primeira vez: `npm install` (baixa o Electron; se a janela não abrir, rode `node node_modules/electron/install.js`) e
+   `powershell -ExecutionPolicy Bypass -File scripts\criar-atalho.ps1` (atalho **FindFlow** na Área de Trabalho).
+2. **Início**: a vitrine com os lançamentos de lojas oficiais da última busca (foto, loja, preço, comissão, vendas,
+   nota de potencial e o **seu link de afiliado** com "Copiar link"). Clique em **Buscar novidades agora** para uma
+   busca nova (até 30 min) ou cole um link em **Adicionar por link**.
+3. Clique em **Gerar este** num produto, ou marque vários e clique em **Gerar selecionados (N)**.
+4. **Produzir** mostra a fila (um por vez, na ordem): "Escrevendo o roteiro", "Criando imagens 3/6", "Animando
+   cenas", "Editando", "Pronto". Dá para mudar a ordem, cancelar e tentar de novo.
+5. **Meus vídeos**: Copiar post, Copiar link, Abrir pasta (abre o Explorer com o vídeo selecionado), Baixar e Marcar
+   como postado. O **Painel** mostra vídeos por dia, por nicho, espaço no C:, a placa de vídeo e as vendas da Shopee.
+
+A busca de novidades **não roda sozinha**: para buscar (e produzir) toda noite, ligue em **Configurações**.
+A tela antiga continua em Configurações → "Modo avançado".
 
 ## Sumário
 1. [Instalação (uma vez só)](#1-instalação-uma-vez-só)
@@ -457,6 +463,12 @@ em `assets\fontes\` e escreva o nome da família em `"fonte"`.
 
 | Mensagem | Solução |
 |---|---|
+| App: a janela do FindFlow não abre | rode `node node_modules/electron/install.js` (baixa o Electron) e depois `npm run app` |
+| Início: "gerando o seu link…" no card | o link de afiliado é gerado aos poucos (um por produto); em 1–2 min aparece. Sem a chave da Shopee no `.env`, não é gerado |
+| Produzir: "Esperando a outra produção terminar" | a produção da noite (ou outra janela) está rodando; a fila continua quando ela acabar (clique em Tentar de novo se parar) |
+| Produzir: "O vídeo não saiu. Confira se o ComfyUI está aberto…" | abra o ComfyUI (`run_nvidia_gpu.bat`) e clique em **Tentar de novo** |
+| Meus vídeos: "No HD externo" sem miniatura | o vídeo foi para o HD externo (J:) e ele está desconectado; conecte o HD |
+| Painel: "Ganhos na Shopee" sem cliques | a API de afiliados não informa cliques; vendas e comissão vêm do relatório de conversões |
 | `Programa "ffmpeg" não encontrado no PATH` | instale o ffmpeg (passo 1.3) e reabra o terminal |
 | `link_video.<campo> inválido … usando …` | valor fora do permitido no `config.json` (ex.: `duracao: 20`): o modo Por link usa o padrão e avisa; corrija o valor |
 | Por link: "vídeo do vendedor: baixe pelo app da Shopee e envie no item" | normal: a Shopee exige login para abrir o produto e o FindFlow não faz login; salve o vídeo do anúncio pelo app e coloque em `<dia>/_link/NNN_produto/videos/` (o painel terá o botão na fase L7) |
@@ -690,6 +702,24 @@ Este README é atualizado a cada etapa nova.
 ---
 
 ## Histórico de mudanças
+
+### 2026-12-03 — FindFlow 2, Fase 1: interface nova + app de desktop
+- **Interface nova** (design system aprovado na Fase 0: Space Grotesk + Inter, laranja Shopee, temas claro e escuro
+  lembrados): **Início** (vitrine de lançamentos de lojas oficiais, destaque, nichos, filtros, seleção), **Painel**
+  (KPIs, vídeos por dia, por nicho, espaço no C:, saúde, ganhos), **Produzir** (fila), **Meus vídeos**, **Mineração**
+  e **Configurações**. Tudo com dados reais; nenhum número de exemplo.
+- **Link de afiliado em todo produto**: cada card da vitrine ganha o seu link curto (generateShortLink, guardado em
+  `dados/links_vitrine.json`) com "Copiar link"; também na fila, em Meus vídeos e na tabela do Painel.
+- **Abrir pasta corrigido**: o Explorer abre com o vídeo selecionado (`explorer /select,"…"` com barras do Windows;
+  com "/" ele abria "Documentos"). Testado no Windows.
+- **Gerar um ou vários**: "Gerar este", "Gerar selecionados (N)" e a fila (`dados/fila_producao.json`) com
+  cancelar, mudar a ordem e tentar de novo; cada produto passa pela esteira com IA sozinho (`produzirDia` com `somente`).
+- **App de desktop (Electron)**: `npm run app` abre o FindFlow numa janela própria com o servidor dentro.
+- **Busca de novidades sob demanda**: botão "Buscar novidades agora" com progresso; a busca noturna fica desligada
+  por padrão (a tarefa do Agendador foi removida; ligue em Configurações se quiser).
+- **Painel real**: placa de vídeo lida pelo `nvidia-smi` (nome e memória), disco C:, limite do Claude (guardado em
+  `dados/claude_limite.json`), vendas e comissão pelo relatório de conversões da Shopee Afiliados.
+- Testes: `testes/unit-app.js` e `npm run teste:app` (painel de teste na porta 3399, fila pausada, dados copiados).
 
 ### 2026-12-03 — Versão 1.0 (tudo numa branch: v2-1clique)
 - **Junção:** Parte C (realismo, Wan 2.2, fala na câmera, juízes, modo noite) + módulo Link → Vídeo + correção da

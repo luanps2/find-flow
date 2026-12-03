@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configurações · FindFlow</title>
+  <link rel="stylesheet" href="/ds/tokens.css">
+  <link rel="stylesheet" href="/ds/base.css">
+  <link rel="stylesheet" href="/ds/telas.css">
+  <script src="/ds/icones.js"></script>
+  <script type="module" src="/app/configuracoes.js"></script>
+</head>
+<body data-app="findflow" data-pagina="config">
+  <main class="principal">
+    <div class="topo-pagina"><div class="titulo"><h1>Configurações</h1><p>As mudanças são salvas na hora.</p></div></div>
+    <div class="config">
+      <section class="cartao sv-bloco">
+        <div class="sv-linha">
+          <span class="sv-linha-icone"><i data-i="mic"></i></span>
+          <label class="info" for="voz"><b>Voz da narração</b><span>Usada nos vídeos novos.</span></label>
+          <select class="campo" id="voz" style="min-width:240px"></select>
+        </div>
+        <div class="sv-linha">
+          <span class="sv-linha-icone"><i data-i="scan-search"></i></span>
+          <label class="info" for="buscar-noite"><b>Buscar novidades à noite</b><span id="txt-buscar">Toda noite o FindFlow busca lançamentos das lojas oficiais sozinho. O computador precisa ficar ligado.</span></label>
+          <span class="chave"><input type="checkbox" id="buscar-noite"></span>
+        </div>
+        <div class="sv-linha">
+          <span class="sv-linha-icone"><i data-i="clapperboard"></i></span>
+          <label class="info" for="produzir-noite"><b>Produzir à noite</b><span>Depois da busca, o FindFlow faz os vídeos dos melhores produtos até as 8h. Liga a busca também.</span></label>
+          <span class="chave"><input type="checkbox" id="produzir-noite"></span>
+        </div>
+        <div class="sv-linha">
+          <span class="sv-linha-icone"><i data-i="star"></i></span>
+          <label class="info" for="premium"><b>Modo premium</b><span>Para os melhores produtos, prepara também um roteiro para o Google Flow.</span></label>
+          <span class="chave"><input type="checkbox" id="premium"></span>
+        </div>
+      </section>
+      <p class="aviso-erro" id="erro" role="alert" hidden></p>
+      <a class="botao fantasma" href="/avancado.html"><i data-i="sliders-horizontal"></i>Modo avançado (tela antiga, com todas as opções)</a>
+    </div>
+  </main>
+</body>
+</html>

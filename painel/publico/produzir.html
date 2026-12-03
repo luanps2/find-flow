@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Produzir · FindFlow</title>
+  <link rel="stylesheet" href="/ds/tokens.css">
+  <link rel="stylesheet" href="/ds/base.css">
+  <link rel="stylesheet" href="/ds/telas.css">
+  <script src="/ds/icones.js"></script>
+  <script type="module" src="/app/produzir.js"></script>
+</head>
+<body data-app="findflow" data-pagina="produzir">
+  <main class="principal">
+    <div class="topo-pagina">
+      <div class="titulo"><h1>Produzir</h1><p id="resumo" aria-live="polite">Os vídeos são feitos um por vez, na ordem da fila.</p></div>
+      <button class="botao fantasma" type="button" id="limpar" hidden><i data-i="eraser"></i>Tirar prontos da lista</button>
+    </div>
+    <ol class="fila" id="fila" aria-label="Fila de produção"></ol>
+  </main>
+</body>
+</html>

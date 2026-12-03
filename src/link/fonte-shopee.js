@@ -22,7 +22,7 @@ export const AVISOS = {
 
 /** Dados do item na API de afiliados (ou null se o item não está no programa). */
 export async function lerDaApi(itemId, { consulta = consultar } = {}) {
-  const d = await consulta(`{ productOfferV2(itemId: ${String(itemId).replace(/\D/g, '')}, limit: 1) { nodes { itemId productName shopId shopName shopType imageUrl productCatIds priceDiscountRate priceMin productLink } } }`, { tentativas: 2 });
+  const d = await consulta(`{ productOfferV2(itemId: ${String(itemId).replace(/\D/g, '')}, limit: 1) { nodes { itemId productName shopId shopName shopType imageUrl productCatIds priceDiscountRate priceMin productLink commissionRate commission sales ratingStar } } }`, { tentativas: 2 });
   const n = d?.productOfferV2?.nodes?.[0];
   if (!n) return null;
   return {
@@ -34,6 +34,11 @@ export async function lerDaApi(itemId, { consulta = consultar } = {}) {
     imagem: n.imageUrl ?? null,
     categorias: (n.productCatIds ?? []).map(String).filter((c) => c && c !== '0'),
     desconto: Math.max(0, Number(n.priceDiscountRate) || 0),
+    // só registro para a vitrine (nunca entra no vídeo)
+    comissao_pct: Math.round((Number(n.commissionRate) || 0) * 10000) / 100,
+    comissao_rs: Number(n.commission) || null,
+    vendas: parseInt(n.sales, 10) || 0,
+    nota: Number(n.ratingStar) || 0,
   };
 }
 
@@ -100,6 +105,7 @@ export async function lerProduto(link, { pasta, cfgLink, pastaCache, aoLinha = (
     itemId: r.itemId, shopId, nome, categoria: dados?.categorias?.[0] ?? null,
     nicho: nichoDaCategoria(dados?.categorias ?? []), fotos, videoVendedor: video?.arquivo ?? null,
     desconto: dados?.desconto ?? null, link: meuLink, loja: dados?.loja ?? null, loja_tipo: dados?.loja_tipo ?? null, preco: dados?.preco ?? null,
+    comissao_pct: dados?.comissao_pct ?? null, comissao_rs: dados?.comissao_rs ?? null, vendas: dados?.vendas ?? null, nota: dados?.nota ?? null,
   });
   const origem = dados && coleta.ok ? 'api+pagina' : dados ? 'api' : 'pagina';
   return { produto, avisos, origem, coleta, video, tipoLink: r.tipo, linkAfiliadoColado: !!r.afiliado };

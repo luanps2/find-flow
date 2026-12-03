@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel · FindFlow</title>
+  <link rel="stylesheet" href="/ds/tokens.css">
+  <link rel="stylesheet" href="/ds/base.css">
+  <link rel="stylesheet" href="/ds/telas.css">
+  <script src="/ds/icones.js"></script>
+  <script type="module" src="/app/painel.js"></script>
+</head>
+<body data-app="findflow" data-pagina="painel">
+  <main class="principal">
+    <div class="topo-pagina">
+      <div class="titulo"><h1>Painel</h1><p>Como está a sua produção e o seu computador.</p></div>
+      <div class="segmentado" role="group" aria-label="Período" id="periodo">
+        <button type="button" data-p="7" aria-pressed="false">7 dias</button><button type="button" data-p="30" aria-pressed="true">30 dias</button><button type="button" data-p="90" aria-pressed="false">90 dias</button>
+      </div>
+    </div>
+
+    <section class="kpis" aria-label="Resumo" id="kpis"></section>
+
+    <section class="linha-graficos">
+      <div class="cartao">
+        <div class="cartao-cab"><h2>Vídeos gerados por dia</h2><span class="texto-2 num" id="total-periodo"></span></div>
+        <div class="cartao-corpo grafico" id="linha"></div>
+      </div>
+      <div class="cartao">
+        <div class="cartao-cab"><h2>Vídeos por nicho</h2></div>
+        <div class="cartao-corpo rosca" id="rosca"></div>
+      </div>
+    </section>
+
+    <section class="linha-saude">
+      <div class="cartao">
+        <div class="cartao-cab"><h2>Espaço livre no C:</h2></div>
+        <div class="cartao-corpo medidor" id="medidor"></div>
+      </div>
+      <div class="cartao">
+        <div class="cartao-cab"><h2>Saúde do sistema</h2></div>
+        <div class="cartao-corpo"><ul class="lista-saude" id="saude"></ul></div>
+      </div>
+      <div class="cartao">
+        <div class="cartao-cab"><h2>Ganhos na Shopee</h2><span class="texto-2" style="font-size:13px">30 dias</span></div>
+        <div class="cartao-corpo ganhos-vazio" id="ganhos"><div class="esqueleto" style="height:96px"></div></div>
+      </div>
+    </section>
+
+    <section class="cartao">
+      <div class="cartao-cab"><h2>Últimos vídeos</h2><a class="botao fantasma pequeno" href="/videos.html">Ver todos<i data-i="chevron-right" data-t="16"></i></a></div>
+      <div class="cartao-corpo rolagem-tabela">
+        <table class="tabela tabela-videos" id="tabela">
+          <thead><tr><th>Produto</th><th>Link</th><th>Origem</th><th>Situação</th><th>Data</th><th class="direita">Ações</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

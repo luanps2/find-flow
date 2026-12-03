@@ -149,6 +149,8 @@ export function estimarProducao({ cfg, dia, quantidade = null, teste = null }) {
 export async function produzirDia({
   cfg = carregarConfig(), dia = dataLocal(), teste = null, auto = false, quantidade = null,
   continuar = false, origem = 'terminal', aoEvento = () => {}, aoProgresso = () => {},
+  somente = null, // [pastas]: produz só estes produtos (fila da tela "Produzir"); pula a mineração
+  deveParar = () => false, // cancelamento: conferido entre as etapas (a etapa em andamento termina antes)
 }) {
   carregarEnv({ recarregar: true }); // pega chaves novas do .env (painel aberto há horas)
   const sim = !!(teste ?? cfg.modo_teste);
@@ -191,6 +193,10 @@ export async function produzirDia({
     log.aviso(texto);
   };
   const ehTeste = (p) => sim || produtoDeTeste(p);
+  const conferirParada = () => {
+    if (deveParar()) throw Object.assign(new Error('Produção cancelada.'), { cancelado: true });
+  };
+  const doLote = (lista) => (somente ? lista.filter((p) => somente.some((s) => path.resolve(s) === path.resolve(p))) : lista);
 
   let videosAntes = 0;
   try {
@@ -211,7 +217,9 @@ export async function produzirDia({
 
     // ---------------- 1) minerar ----------------
     etapa('minerar', 'rodando');
-    if (!cfg.produzir.minerar) {
+    if (somente) {
+      etapa('minerar', 'pulada', `${somente.length} produto(s) da fila`);
+    } else if (!cfg.produzir.minerar) {
       etapa('minerar', 'pulada', 'mineração desligada (usa os produtos cadastrados)');
     } else if (!sim && !temShopee()) {
       // sem as chaves, uma produção de verdade não cria produtos falsos: usa os cadastrados
@@ -233,8 +241,9 @@ export async function produzirDia({
         }
       }
     }
-    const produtos = listarProdutosDoDia(pastaDia);
-    if (!produtos.length) throw new Error('Nenhum produto no dia (a mineração não criou nada).');
+    const produtos = doLote(listarProdutosDoDia(pastaDia));
+    if (!produtos.length) throw new Error(somente ? 'O produto da fila não foi encontrado na pasta do dia.' : 'Nenhum produto no dia (a mineração não criou nada).');
+    conferirParada();
 
     // ---------------- 2) roteiros ----------------
     etapa('roteiros', 'rodando');
@@ -286,6 +295,7 @@ export async function produzirDia({
     }
 
     // ---------------- 3) imagens ----------------
+    conferirParada();
     etapa('imagens', 'rodando');
     // produtos já entregues no HD (SSD limpo) não geram nada de novo
     const ativos = validos.filter((p) => !lerStatus(p)?.entregue);
@@ -310,6 +320,7 @@ export async function produzirDia({
       let geradas = 0;
       const alvos = precisam.filter(podeGerar);
       for (const [i, p] of alvos.entries()) {
+        conferirParada();
         aoEvento({ tipo: 'etapa', etapa: 'imagens', estado: 'rodando', mensagem: `produto ${i + 1}/${alvos.length}` });
         // placa de ambiente (cômodo vazio): o Claude confere se ficou vazia antes de virar a referência das cenas
         const julgarPlaca = cfg.storyboard.juiz?.ativo && !ehTeste(p) && localizarClaude(cfg)
@@ -396,6 +407,7 @@ export async function produzirDia({
 
     // ---------------- 4) clipes ----------------
     // (todas as imagens de todos os produtos já foram feitas: agora só o modelo de vídeo fica na GPU)
+    conferirParada();
     etapa('clipes', 'rodando');
     const comClipe = ativos.filter((p) => clipesFaltando(p, cfg).length);
     const alvosClipe = comClipe.filter(podeGerar);
@@ -406,6 +418,7 @@ export async function produzirDia({
     } else {
       let gerados = 0;
       for (const [i, p] of alvosClipe.entries()) {
+        conferirParada();
         aoEvento({ tipo: 'etapa', etapa: 'clipes', estado: 'rodando', mensagem: `produto ${i + 1}/${alvosClipe.length}` });
         const r = await gerarClipesProduto({ pasta: p, cfg, teste: ehTeste(p), aoLinha: linha });
         gerados += r.gerados;
@@ -449,6 +462,7 @@ export async function produzirDia({
     }
 
     // ---------------- 5) montar + 6) postar ----------------
+    conferirParada();
     etapa('montar', 'rodando');
     // desconto real (texto do botão de compra): só o priceDiscountRate de cada produto, na API (não é mineração)
     for (const p of ativos.filter((x) => !ehTeste(x))) {
@@ -467,7 +481,7 @@ export async function produzirDia({
       }
     }
     try {
-      const montagem = await executarMontagem({ cfg, pastaDia, origem: 'produção', aoProgresso });
+      const montagem = await executarMontagem({ cfg, pastaDia, pastas: somente ? ativos : null, origem: 'produção', aoProgresso });
       const vs = montagem.resultados.flatMap((r) => r.versoes);
       const falhasM = vs.filter((v) => !v.ok);
       for (const r of montagem.resultados) {
@@ -485,7 +499,7 @@ export async function produzirDia({
     }
     estado.estado = 'concluído';
   } catch (e) {
-    estado.estado = 'erro';
+    estado.estado = e.cancelado ? 'cancelado' : 'erro';
     falha(e.message);
   } finally {
     estado.fim = new Date().toISOString();

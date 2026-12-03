@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mineração · FindFlow</title>
+  <link rel="stylesheet" href="/ds/tokens.css">
+  <link rel="stylesheet" href="/ds/base.css">
+  <link rel="stylesheet" href="/ds/telas.css">
+  <script src="/ds/icones.js"></script>
+  <script type="module" src="/app/mineracao.js"></script>
+</head>
+<body data-app="findflow" data-pagina="mineracao">
+  <main class="principal">
+    <div class="topo-pagina">
+      <div class="titulo"><h1>Mineração</h1><p>A busca de novidades lê os catálogos das lojas oficiais e escolhe os lançamentos com poucas vendas.</p></div>
+      <button class="botao primario" type="button" id="buscar"><i data-i="refresh-cw"></i>Buscar novidades agora</button>
+    </div>
+    <div class="cartao busca-andamento" id="busca-andamento" hidden aria-live="polite">
+      <div class="busca-linha"><i data-i="loader-circle" class="girando"></i><b id="busca-texto">Buscando novidades</b><span class="texto-2 num" id="busca-pct"></span></div>
+      <div class="barra-prog"><span id="busca-barra" style="width:2%"></span></div>
+      <p class="dica">A busca leva até 30 minutos. Pode continuar usando o FindFlow.</p>
+    </div>
+    <p class="aviso-erro" id="erro" role="alert" hidden></p>
+    <section class="kpis kpis-3" id="resumo" aria-label="Última busca"></section>
+    <section class="cartao">
+      <div class="cartao-cab"><h2>Busca automática</h2></div>
+      <div class="cartao-corpo"><p class="texto-2" id="agenda"></p><a class="botao pequeno" href="/configuracoes.html" style="margin-top:12px">Abrir Configurações</a></div>
+    </section>
+    <section class="cartao" style="margin-top:20px">
+      <div class="cartao-cab"><h2>Produtos ignorados</h2><span class="texto-2 num" id="n-ign"></span></div>
+      <div class="cartao-corpo"><ul class="lista-saude" id="ignorados"></ul></div>
+    </section>
+  </main>
+</body>
+</html>

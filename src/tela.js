@@ -222,11 +222,17 @@ export const VOZES = [
 ];
 
 export function lerAjustes(cfg = carregarConfig()) {
-  return { voz: cfg.voz?.padrao ?? VOZES[0].id, vozes: VOZES, noite: !!(cfg.agenda?.ativa && cfg.agenda?.producao_ativa), premium: !!cfg.premium?.ativo };
+  return {
+    voz: cfg.voz?.padrao ?? VOZES[0].id, vozes: VOZES, premium: !!cfg.premium?.ativo,
+    noite: !!(cfg.agenda?.ativa && cfg.agenda?.producao_ativa),
+    buscar_noite: !!cfg.agenda?.ativa, // a tarefa da noite (busca de novidades; desligada por padrão)
+    produzir_noite: !!(cfg.agenda?.ativa && cfg.agenda?.producao_ativa), // depois da busca, produz
+    hora_noite: cfg.agenda?.mineracao?.inicio ?? '02:00',
+  };
 }
 
 /** Grava voz / produzir à noite / premium no config.json; "noite" liga ou desliga a tarefa agendada do Windows. */
-export function salvarAjustes({ voz, noite, premium } = {}) {
+export function salvarAjustes({ voz, noite, premium, buscar_noite, produzir_noite } = {}) {
   const u = lerConfigUsuario();
   if (voz != null) {
     if (!VOZES.some((v) => v.id === voz)) throw new Error('Escolha uma das vozes da lista.');
@@ -235,9 +241,13 @@ export function salvarAjustes({ voz, noite, premium } = {}) {
   }
   if (premium != null) u.premium = { ...(u.premium ?? {}), ativo: !!premium };
   if (noite != null) u.agenda = { ...(u.agenda ?? {}), ativa: !!noite, producao_ativa: !!noite };
+  // tela nova: "Buscar novidades à noite" liga a tarefa; "Produzir à noite" produz depois da busca (precisa da busca)
+  if (buscar_noite != null) u.agenda = { ...(u.agenda ?? {}), ativa: !!buscar_noite, ...(buscar_noite ? {} : { producao_ativa: false }) };
+  if (produzir_noite != null) u.agenda = { ...(u.agenda ?? {}), producao_ativa: !!produzir_noite, ...(produzir_noite ? { ativa: true } : {}) };
+  const mudouAgenda = noite != null || buscar_noite != null || produzir_noite != null;
   writeFileSync(ARQ_CONFIG, `${JSON.stringify(u, null, 2)}\n`, 'utf8');
   let aviso = null;
-  if (noite != null) {
+  if (mudouAgenda) {
     const r = aplicarAgenda(carregarConfig());
     if (!r.ok) aviso = 'Não consegui mudar a produção à noite no Windows. Abra o FindFlow como administrador e tente de novo.';
   }

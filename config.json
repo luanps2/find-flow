@@ -151,7 +151,7 @@
   },
   "modo_teste": false,
   "agenda": {
-    "ativa": true,
+    "ativa": false,
     "mineracao": {
       "inicio": "02:00",
       "fim": "05:00"
