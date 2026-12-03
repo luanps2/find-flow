@@ -438,3 +438,20 @@ test('placa de ambiente: o nome do produto não entra no prompt (só no negativo
   assert.doesNotMatch(promptAmbiente(r), /robot|vacuum/i);
   assert.match(negativoAmbiente(r), /black round robot vacuum cleaner/);
 });
+
+// ---------------- gancho que fala: close forte até 2x ----------------
+import { ganchoPrecisaClose } from '../src/fala.js';
+
+test('gancho do formato pessoa com rosto pequeno: refaz com close forte até 2x; depois fica sem fala', () => {
+  const sb = ['gancho', 'problema', 'detalhe', 'beneficio', 'prova', 'cta'].map((papel) => ({ papel, prompt_imagem: 'x' }));
+  const cfg = { comfy: { video: { fala: { ativa: true, papeis: ['gancho', 'prova', 'cta'] } } } };
+  const roteiro = { formato: 'pessoa', storyboard: sb };
+  assert.equal(ganchoPrecisaClose({ roteiro, cfg, rosto: { ok: false }, tentativa: 1 }), 1);
+  assert.equal(ganchoPrecisaClose({ roteiro, cfg, rosto: { ok: false }, tentativa: 2 }), 1);
+  assert.equal(ganchoPrecisaClose({ roteiro, cfg, rosto: { ok: false }, tentativa: 3 }), null, 'depois de 2 tentativas: sem fala');
+  assert.equal(ganchoPrecisaClose({ roteiro, cfg, rosto: { ok: true } }), null);
+  assert.equal(ganchoPrecisaClose({ roteiro: { ...roteiro, formato: 'ugc_pov' }, cfg, rosto: { ok: false } }), null);
+  const p = promptCena({ prompt_imagem: 'x', papel: 'gancho', close_forte: true }, { formato: 'pessoa' }, { folha: 2 });
+  assert.match(p, /tight head-and-shoulders close-up/);
+  assert.doesNotMatch(p, /medium close-up from the chest up/);
+});

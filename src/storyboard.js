@@ -206,9 +206,12 @@ export function montarPrompt(item, roteiro = {}, refs = {}) {
     item.sem_espelho ? 'There is NO mirror and no reflective surface in this shot: frame it differently, without any mirror.' : null,
     // C2: cena em que a pessoa FALA (boca sincronizada) precisa de rosto grande — "medium shot" sozinho virou joelhos
     // para cima no teste de 2026-12-01 (rosto com 9% da altura) e a fala não entrou
-    formato === 'pessoa' && ['gancho', 'prova'].includes(item.papel)
-      ? 'Framing: medium close-up from the chest up, the face large and sharp in the upper third of the frame, looking into the camera, mouth relaxed and visible; the product still clearly visible on the body.'
-      : null,
+    item.close_forte
+      // gancho que saiu aberto demais (decisão de 2026-12-02: regerar até 2x com close mais forte)
+      ? 'Framing: tight head-and-shoulders close-up, the face fills the upper half of the frame, eyes and mouth large and sharp, looking straight into the camera; the product visible on the shoulders and chest. NOT a full-body or knees-up shot.'
+      : formato === 'pessoa' && ['gancho', 'prova'].includes(item.papel)
+        ? 'Framing: medium close-up from the chest up, the face large and sharp in the upper third of the frame, looking into the camera, mouth relaxed and visible; the product still clearly visible on the body.'
+        : null,
     'Natural light, real lived-in place, subtle natural imperfections; realistic scale and physics: nothing floating, no duplicated parts, plausible hand contact, coherent shadows and reflections.',
     'Any person must be a generic anonymous adult, never a real or famous person.',
     'Single photo, no text, no captions, no watermark, no price tags. Keep the top and bottom of the frame free of important details.',
@@ -387,7 +390,8 @@ async function gerarImagensLocal({ pasta, cfg, roteiro, faltam, refs, aoLinha, l
     if (folha) { fotos.push(folha); idx.folha = fotos.length; }
     if (ambiente) { fotos.push(ambiente); idx.ambiente = fotos.length; }
     if (detalhe && fotos.length < 4) { fotos.push(detalhe); idx.detalhe = fotos.length; }
-    const prompt = montarPrompt(lerAjustes(pasta)[n] === 'sem_espelho' ? { ...item, sem_espelho: true } : item, roteiro, idx);
+    const ajuste = lerAjustes(pasta)[n];
+    const prompt = montarPrompt({ ...item, sem_espelho: ajuste === 'sem_espelho', close_forte: ajuste === 'close_forte' }, roteiro, idx);
     for (let v = 1; v <= variacoes; v++) {
       const destino = path.join(pasta, PASTA, v === 1 ? `cena${n}.png` : `cena${n}_v${v}.png`);
       if (existsSync(destino)) continue;

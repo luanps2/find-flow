@@ -27,7 +27,7 @@ import { minerarDia } from './minerar.js';
 import { executarClaude, localizarClaude, pedidoRoteiros } from './claude.js';
 import { escreverRoteiroTeste } from './roteiro_teste.js';
 import { validarRoteiro, ehStoryboard } from './roteiro.js';
-import { imagensFaltando, gerarImagensProduto, lerRoteiro, produtoDeTeste, gravarAjuste, apagarCena } from './storyboard.js';
+import { imagensFaltando, gerarImagensProduto, lerRoteiro, produtoDeTeste, gravarAjuste, apagarCena, acharImagemCena } from './storyboard.js';
 import { gerarClipesProduto, clipesFaltando, cenasAnimadas } from './clipes.js';
 import { julgarProduto, cenasParaJulgar, jaJulgado, julgarAmbiente, esquecerJuiz } from './juiz.js';
 import { garantirComfy } from './provedores/comfy/cliente.js';
@@ -38,6 +38,7 @@ import { gerarParaPostar } from './postagem.js';
 import { executarMontagem } from './montagem.js';
 import { atualizarDesconto } from './desconto.js';
 import { julgarClipes } from './juiz_video.js';
+import { rostoParaFala, ganchoPrecisaClose } from './fala.js';
 import { premiumAtivo, escolherPremium, estadoPremium, gerarFlow, montarPremium } from './premium.js';
 import { gerarTrilhasProduto, trilhasFaltando } from './musica.js';
 
@@ -327,6 +328,29 @@ export async function produzirDia({
         if (j.erro) falha(`${path.basename(p)}: juiz das imagens — ${j.erro} (fica a variação 1)`);
         else if (j.julgadas) linha(`${path.basename(p)}: juiz escolheu ${j.julgadas} cena(s), ${j.trocadas} trocada(s)`);
         estado.contagem.julgados = (estado.contagem.julgados ?? 0) + 1;
+      }
+    }
+
+    // gancho que vai FALAR (formato pessoa) saiu aberto demais (rosto pequeno): regera até 2x com close mais forte;
+    // se ainda falhar, o gancho fica sem fala (decisão do usuário, 2026-12-02)
+    for (const p of ativos.filter((x) => !ehTeste(x))) {
+      const roteiro = lerRoteiro(p);
+      for (let tentativa = 1; tentativa <= 3; tentativa++) {
+        const nG = (roteiro?.storyboard ?? []).findIndex((s) => s.papel === 'gancho') + 1;
+        const img = nG ? acharImagemCena(p, nG) : null;
+        if (!img) break;
+        const rosto = await rostoParaFala(img, cfg);
+        const n = ganchoPrecisaClose({ roteiro, cfg, rosto, tentativa });
+        if (!n) {
+          if (!rosto.ok && tentativa > 2 && roteiro?.formato === 'pessoa') linha(`${path.basename(p)}: gancho continuou aberto depois de 2 tentativas — fica sem fala`);
+          break;
+        }
+        linha(`${path.basename(p)}: gancho em plano aberto (rosto ${Math.round(rosto.altura * 100)}% da altura) — gerando de novo com close mais forte (${tentativa}/2)`);
+        gravarAjuste(p, n, 'close_forte');
+        apagarCena(p, n);
+        esquecerJuiz(p, n);
+        await gerarImagensProduto({ pasta: p, cfg, somente: [n], aoLinha: linha });
+        await julgarProduto({ pasta: p, cfg, somente: [n], aoLinha: linha });
       }
     }
 

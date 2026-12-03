@@ -51,6 +51,17 @@ export async function rostoParaFala(imagem, cfg, minimo = Number(cfg.comfy?.vide
   }
 }
 
+/**
+ * Gancho do formato "pessoa" com fala ligada e rosto pequeno demais para a boca sincronizar → refazer com close
+ * forte (até `maxTentativas`; depois o gancho fica sem fala). Retorna o número da imagem do gancho ou null.
+ */
+export function ganchoPrecisaClose({ roteiro, cfg, rosto, tentativa = 1, maxTentativas = 2 }) {
+  if (roteiro?.formato !== 'pessoa' || !falaAtiva(roteiro, cfg) || !papeisFala(cfg).includes('gancho')) return null;
+  if (rosto?.ok || tentativa > maxTentativas) return null;
+  const n = (roteiro.storyboard ?? []).findIndex((s) => s.papel === 'gancho') + 1;
+  return n || null;
+}
+
 /** Prompt do IA2V: a pessoa fala com a câmera, natural, câmera de celular. */
 export function promptFala(item = {}, roteiro = {}) {
   const pessoa = String(roteiro.perfil_en ?? '').trim() || 'the person';
