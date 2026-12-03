@@ -17,9 +17,12 @@
     "exemplo": "node src/exemplo/criar-exemplo.js",
     "teste:painel": "node testes/e2e-painel.js",
     "teste:producao": "node testes/e2e-producao.js",
-    "teste:mineracao": "node --test testes/unit-mineracao.js"
+    "teste:mineracao": "node --test testes/unit-mineracao.js",
+    "teste:unit": "node --test testes/unit-*.js",
+    "teste:link": "node --test testes/unit-link.js"
   },
   "dependencies": {
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "playwright-core": "^1.65.2"
   }
 }

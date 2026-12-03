@@ -205,16 +205,39 @@ No FindFlow local, a revisão pela folha de contato do Claude continua valendo.
 
 ## 11. Fases
 
-- [ ] **L0 — Base:** branch `v2-link`; `src/link/` com os contratos (JSDoc), config `link_video` no `config.json`
-  (duração, resolução, modo, fontes, anti-ban); modo teste com clipes simulados; testes unitários.
-- [ ] **L1 — Shopee:** link (curto, completo, afiliado) → `Produto` pela API; vídeo do vendedor e fotos pela página
-  (regra do captcha); upload manual. Pronto quando 5 links reais resolvem ou dão erro claro.
-- [ ] **L2 — Montagem com filmagem real:** seção 7 + `findflow-edicao`, com clipes escolhidos à mão; 1080p e 720p;
+- [x] **L0 — Base** (2026-12-02): branch `v2-link`; `src/link/` (`tipos.js` contratos + validação, `config.js`,
+  `teste.js` Modo teste com clipes falsos do ffmpeg, `index.js`); padrões de `link_video` em `src/config.js` (sobrescrita
+  no `config.json`, como no resto do projeto): automático, duração auto, 1080p, narração, roteiro "modelos", Anti-ban M,
+  coleta 5–15 s e 60 páginas/dia. Pasta `<dia>/_link/NNN_produto/` ignorada pela esteira (teste). `testes/unit-link.js`
+  (6 testes) + `npm run teste:unit`. Testes: unit 52/52, produção 21/21, painel 24/24.
+- [x] **L1 — Shopee** (2026-12-02): `links.js` (lote, curto/completo/afiliado, redirecionamento até `/opaanlp/LOJA/ITEM`),
+  `fonte-shopee.js` (API; **link de afiliado sempre gerado do link limpo**, nunca o colado; fora do programa → página +
+  aviso "sem comissão"), `coleta.js` (Edge, perfil separado, sem login, 5–15 s, 60 páginas/dia, cache 7 dias, para em
+  login/captcha), `baixar.js` (HLS pelo ffmpeg + ffprobe), `fonte-upload.js`, `item.js`, `adicionar.js`, `cli.js`.
+  **Medido:** a Shopee exige login para abrir o produto ("Login Necessário", erro 90309999). **Decisão do usuário:
+  sem login** → `fontes.anuncio: false` (padrão); vídeo do vendedor pelo upload manual. 5 links reais (completo,
+  `-i.`, curto de afiliado, completo com rastreio de outro afiliado) resolvidos pela API, 1 foto cada; 5 páginas
+  consumidas (2 sondagem + 3 teste). Testes: unit 62/62 (16 do link), produção 21/21, painel 24/24.
+- [ ] **L1b — Extensão "Enviar ao FindFlow"** (decisão de 2026-12-02; antecipa o passo 2.8 do `plano-v2.md`, adaptado ao
+  modo por link): extensão de navegador (Chrome/Edge, modo desenvolvedor, pasta `extensao/`) que põe o botão
+  **"Enviar ao FindFlow"** na página de produto que o USUÁRIO abriu no navegador dele (logado). Ela só lê o que essa
+  página já carregou (resposta da própria página com fotos e vídeo do vendedor; avaliações com mídia que o usuário
+  abriu na tela) e manda para o painel local (`http://localhost:3333`, com token de pareamento), que baixa tudo para o
+  item em `_link/` (vídeo do vendedor → clipe "anuncio"; vídeos das avaliações → clipes "avaliacao"; todas as fotos).
+  **Nunca navega sozinha, nunca abre outras páginas, nunca faz requisições à Shopee por conta própria.** A coleta
+  automática sem login (`coleta.js`) continua desligada.
+- [ ] **L2 — Montagem com filmagem real** — **pré-requisito:** quando a Parte C (branch `v2-realismo`) for
+  aprovada e entrar na `v2-1clique`, fazer merge da `v2-1clique` na `v2-link` ANTES de começar a L2 (traz imagem em
+  tela cheia, leitura de rosto em imagem parada e cena longa sem congelar). Os prontos de `_link/` passam a entrar no
+  mesmo `_PARA_POSTAR` (hoje o `gerarParaPostar` lista só os produtos da esteira). Escopo: seção 7 + `findflow-edicao`, com clipes escolhidos à mão; 1080p e 720p;
   revisão da seção 9. Pronto quando o vídeo do vendedor vira um vídeo de 10–15 s aprovado pelo Luan.
 - [ ] **L3 — Roteiro, narração e legendas:** provedores "modelos" e "claude", duração pela complexidade, `src/voz.js`,
   karaokê.
 - [ ] **L4 — Anti-ban:** recorte, figurinha e posição conferida com a máscara do card (captura para o Luan aprovar).
-- [ ] **L5 — Avaliações e YouTube:** `fonte-avaliacoes`, `fonte-youtube` (Shorts → comuns, só trechos).
+- [ ] **L5 — Avaliações e YouTube** — as avaliações com mídia ficam na página do produto, que exige login: com a
+  decisão "sem login" da L1, os vídeos e fotos das avaliações chegam pela extensão da **L1b** (só as que o usuário
+  carregou na página dele). A `fonte-avaliacoes` da L5 vira só o tratamento desses clipes (cortes, qualidade, marca
+  d'água, deduplicação); a busca automática de avaliações sai do escopo. O YouTube continua como planejado: `fonte-avaliacoes`, `fonte-youtube` (Shorts → comuns, só trechos).
 - [ ] **L6 — Análise e modo automático:** seção 6.2; comparação automático × escolha do Luan em 5 produtos.
 - [ ] **L7 — Painel (skill `findflow-ui`):** na tela única, controle segmentado **Minerar | Por link**; campo de
   link(s) com colar e lote; grade de clipes (Manual); roteiro editável; prontos com Baixar/Copiar legenda;
