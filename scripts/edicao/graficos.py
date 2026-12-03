@@ -45,9 +45,10 @@ def emoji_img(e, alvo):
     im = im.crop(bb)
     return im.resize((max(1, round(im.width * alvo / im.height)), alvo), Image.LANCZOS)
 
-def quebrar(texto, f, largura_max, max_linhas=3, max_chars=16):
-    """Quebra em até 3 linhas de ~16 caracteres; linha nunca termina em artigo/preposição."""
-    palavras = texto.upper().split()
+def quebrar(texto, f, largura_max, max_linhas=3, max_chars=16, manter_caixa=False):
+    """Quebra em até 3 linhas de ~16 caracteres; linha nunca termina em artigo/preposição.
+    manter_caixa: não passa para CAIXA ALTA (ShoVideo: texto normal com a palavra-chave em caixa alta)."""
+    palavras = texto.split() if manter_caixa else texto.upper().split()
     linhas, atual = [], []
     for p in palavras:
         teste = " ".join(atual + [p])
@@ -58,15 +59,18 @@ def quebrar(texto, f, largura_max, max_linhas=3, max_chars=16):
     if atual:
         linhas.append(atual)
     for i in range(len(linhas) - 1):  # artigo/preposição no fim → desce para a próxima linha
-        while len(linhas[i]) > 1 and linhas[i][-1] in NAO_TERMINA:
+        while len(linhas[i]) > 1 and linhas[i][-1].upper() in NAO_TERMINA:
             linhas[i + 1].insert(0, linhas[i].pop())
     linhas = [" ".join(l) for l in linhas if l]
     if len(linhas) > max_linhas:
         linhas = linhas[:max_linhas - 1] + [" ".join(linhas[max_linhas - 1:])]
     return linhas
 
-def linha_png(saida, texto, y, pasta_fontes, tamanho=70, emoji=None, destaque=None, contorno=AMEIXA, largura_max=900, cx=540):
-    """1 linha = 1 PNG 1080x1920 (y = topo da linha). Retorna a bbox."""
+def linha_png(saida, texto, y, pasta_fontes, tamanho=70, emoji=None, destaque=None, contorno=AMEIXA, largura_max=900, cx=540,
+              fundo=False, cor_chave=None):
+    """1 linha = 1 PNG 1080x1920 (y = topo da linha). Retorna a bbox.
+    fundo: caixa escura arredondada atrás do texto (estilo "Com fundo" do ShoVideo).
+    cor_chave: palavras em CAIXA ALTA no meio de texto normal ganham esta cor (palavra-chave, ShoVideo)."""
     sz = tamanho
     while True:
         f = fonte(pasta_fontes, sz * SS)
@@ -83,8 +87,27 @@ def linha_png(saida, texto, y, pasta_fontes, tamanho=70, emoji=None, destaque=No
     asc = f.getbbox("ÁGJ")[1]
     ty = y * SS
     txt = Image.new("RGBA", (1080 * SS, 1920 * SS), (0, 0, 0, 0))
-    ImageDraw.Draw(txt).text((x0 + ew, ty - asc), texto, font=f, fill=preench,
-                             stroke_width=max(3, int(sz * 0.085)) * SS, stroke_fill=traco)
+    traco_w = 0 if fundo else max(3, int(sz * 0.085)) * SS
+    if fundo:
+        cap = f.getbbox("ÁGJ")
+        pad_x, pad_y = int(sz * 0.32 * SS), int(sz * 0.18 * SS)
+        ImageDraw.Draw(txt).rounded_rectangle(
+            [x0 - pad_x, ty - pad_y, x0 + tw + ew + pad_x, ty + (cap[3] - cap[1]) + pad_y * 1.6],
+            radius=int(sz * 0.28 * SS), fill=(18, 18, 22, 215))
+    palavras = texto.split(" ")
+    chaves = [w for w in palavras if cor_chave and len(w.strip(".,!?")) >= 2 and w.isupper()]
+    if chaves:
+        # texto normal com a palavra-chave em caixa alta: desenha palavra por palavra
+        xx = x0 + ew
+        esp = f.getlength(" ")
+        for w in palavras:
+            cor = hexc(cor_chave) + (255,) if w in chaves else (255, 255, 255, 255)
+            ImageDraw.Draw(txt).text((xx, ty - asc), w, font=f, fill=cor, stroke_width=traco_w,
+                                     stroke_fill=(hexc(contorno) + (235,)) if traco_w else None)
+            xx += f.getlength(w) + esp
+    else:
+        ImageDraw.Draw(txt).text((x0 + ew, ty - asc), texto, font=f, fill=preench,
+                                 stroke_width=traco_w, stroke_fill=traco if traco_w else None)
     sombra = Image.new("RGBA", txt.size, (40, 20, 30, 0))
     sombra.putalpha(txt.split()[3].point(lambda v: int(v * 0.45)))
     sombra = sombra.transform(sombra.size, Image.AFFINE, (1, 0, -3 * SS, 0, 1, -5 * SS)).filter(ImageFilter.GaussianBlur(5 * SS))
@@ -101,18 +124,24 @@ def linha_png(saida, texto, y, pasta_fontes, tamanho=70, emoji=None, destaque=No
 def titulo(item, pasta_fontes):
     """Título inteiro → 1 PNG por linha. A última linha (linha-chave) vai na cor do nicho quando há 2+ linhas."""
     tam = int(item.get("tamanho", 70))
+    if item.get("cor_chave") and not any(ch.islower() for ch in item["texto"]):
+        item = {**item, "cor_chave": None}  # texto todo em caixa alta (ex.: o CTA): estilo normal, última linha em destaque
     f = fonte(pasta_fontes, tam)
     largura = int(item.get("largura", 900))
     cx = int(item.get("cx", 540))
     estreito = largura < 900  # título de lado (rosto no meio do topo): linhas mais curtas, até 4
     linhas = quebrar(item["texto"], f, largura - (tam * 1.2 if item.get("emoji") else 0),
-                     max_linhas=4 if estreito else 3, max_chars=max(8, round(16 * largura / 900)) if estreito else 16)
+                     max_linhas=4 if estreito else 3, max_chars=max(8, round(16 * largura / 900)) if estreito else 16,
+                     manter_caixa=bool(item.get("cor_chave")))
     y = int(item.get("y", 260))
     saidas = []
     for i, l in enumerate(linhas):
         destaque = item.get("destaque") if (len(linhas) > 1 and i == len(linhas) - 1) or item.get("tudo_destaque") else None
         arq = f"{item['prefixo']}_l{i + 1}.png"
-        bb = linha_png(arq, l, y, pasta_fontes, tamanho=tam, emoji=item.get("emoji") if i == 0 else None, destaque=destaque, largura_max=largura, cx=cx)
+        if item.get("cor_chave"):
+            destaque = None  # ShoVideo: o destaque é a palavra-chave em caixa alta, não a última linha
+        bb = linha_png(arq, l, y, pasta_fontes, tamanho=tam, emoji=item.get("emoji") if i == 0 else None, destaque=destaque, largura_max=largura, cx=cx,
+                       fundo=bool(item.get("fundo")), cor_chave=item.get("cor_chave"))
         saidas.append({"saida": arq, "bbox": bb, "texto": l})
         y += int(tam * 1.18)
     return saidas

@@ -371,3 +371,18 @@ dialog.player #fechar-player { position: absolute; top: -48px; right: 0; color: 
 .config { max-width: 760px; display: flex; flex-direction: column; gap: var(--esp-4); align-items: flex-start; }
 .config .cartao { width: 100%; }
 @media (max-width: 640px) { .kpis.kpis-3 { grid-template-columns: 1fr; } .config select.campo { min-width: 0 !important; width: 100%; } }
+
+/* ---- ShoVideo (real) ---- */
+.sv-buscando { margin-top: var(--esp-4); display: flex; flex-direction: column; gap: var(--esp-2); }
+.sv-avisos { list-style: none; margin: var(--esp-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--t-13); color: var(--texto-2); }
+.sv-avisos li { display: flex; gap: 6px; align-items: flex-start; }
+.sv-avisos .ic { margin-top: 3px; flex: none; }
+.cena { cursor: pointer; }
+.cena[draggable="true"] { cursor: grab; }
+.cena .cena-pos { position: absolute; top: 6px; left: 32px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--laranja); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+.cena label { position: absolute; top: 0; left: 0; width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer; }
+.cena label .marcar { position: static; }
+.aviso-discreto .botao { margin-left: auto; min-height: 28px; }
+.sv-gerar #cancelar { flex: none; }
+.sv-sem-capa { width: 84px; aspect-ratio: 9/16; border-radius: 10px; background: var(--superficie-2); }
+.sv-item-acoes a.botao { text-decoration: none; }

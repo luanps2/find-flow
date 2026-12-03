@@ -2,6 +2,7 @@
 import express from 'express';
 import { rotasTela } from './tela.js';
 import { rotasApp } from './rotas-app.js';
+import { rotasShoVideo } from './rotas-shovideo.js';
 import { recuperarFila } from '../src/fila-producao.js';
 import { existsSync, readFileSync, writeFileSync, statSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -228,6 +229,7 @@ export function criarApi() {
   const voltaram = recuperarFila();
   if (voltaram) log.info(`${voltaram} produto(s) que estavam produzindo voltaram para a fila`);
   api.use('/app', rotasApp());
+  api.use('/sv', rotasShoVideo());
 
   // ---------- geral ----------
   api.get('/estado', rota(() => estadoGeral()));

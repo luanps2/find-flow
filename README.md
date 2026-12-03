@@ -29,6 +29,14 @@ fotos do produto (zoom suave, "Ken Burns") — o lote nunca trava.
 5. **Meus vídeos**: Copiar post, Copiar link, Abrir pasta (abre o Explorer com o vídeo selecionado), Baixar e Marcar
    como postado. O **Painel** mostra vídeos por dia, por nicho, espaço no C:, a placa de vídeo e as vendas da Shopee.
 
+**ShoVideo** (botão "ShoVideo" no topo, ou "Abrir no ShoVideo" num produto): cole o link (br.shp.ee ou o link longo),
+escolha a qualidade (720p ou HD 1080p), o anti-punição (foto real do produto no canto) e quantos vídeos (1 a 6) e
+clique **Gerar**. Com a **Shopee conectada** (botão "Conectar Shopee", login dentro do app de desktop) ele traz o vídeo
+do vendedor, todas as fotos e as fotos e vídeos das avaliações; sem conectar, usa a foto do anúncio e as cenas que você
+enviar. Em "Configurações avançadas": as cenas (marcar e arrastar), o roteiro (escrito pela IA, editável), voz, gancho
+visual, textos na tela, legendas, música e duração (12, 15 ou 20 s). Cada vídeo sai diferente; a partir de 2, um é
+"só música". Os vídeos vão para **Meus vídeos** (ShoVideo).
+
 A busca de novidades **não roda sozinha**: para buscar (e produzir) toda noite, ligue em **Configurações**.
 A tela antiga continua em Configurações → "Modo avançado".
 
@@ -702,6 +710,26 @@ Este README é atualizado a cada etapa nova.
 ---
 
 ## Histórico de mudanças
+
+### 2026-12-03 — FindFlow 2, Fase 2: ShoVideo no desktop
+- **ShoVideo** (`/shovideo.html`): link → produto (API de afiliados + o seu link curto) → materiais → 1 a 6 vídeos com
+  as cenas reais do produto e a edição da esteira. Núcleo em TypeScript compartilhado com o Android
+  (`shovideo/nucleo/`: materiais, roteiro por modelos, regras da casa, variações, post), rodando direto no Node 24 e no
+  Electron (sem compilar).
+- **Conectar Shopee** (só no app de desktop, `electron/shopee.js`): login numa janela da Shopee com sessão guardada
+  (`persist:shopee`); para cada link, UMA visita à página do produto, ouvindo só o que a página carrega (dados do produto,
+  avaliações) — nunca varre outras páginas; pedido de login ou verificação → para e avisa. Substitui a extensão.
+- **Cenas**: vídeos do vendedor e das avaliações divididos nos cortes (ffmpeg), com miniatura e duração; fotos do anúncio
+  e das avaliações; "Minhas cenas" (enviar da galeria); marcar/desmarcar e arrastar para ordenar. Aviso discreto na 1ª vez
+  sobre as cenas de compradores.
+- **Roteiro** escrito pelo Claude (até 1500 caracteres, editável, "Reescrever com IA"), com as regras da casa; sem o
+  Claude, modelos prontos. Textos na tela com a palavra-chave em CAIXA ALTA (sem fundo ou com fundo).
+- **Variações**: ordem das cenas, abertura, roteiro e voz diferentes; a partir de 2 vídeos, um "só música".
+- **Edição** (`src/edicao/montar.js`, opções novas): adesivo anti-punição, textos com fundo, palavra-chave colorida,
+  legendas liga/desliga, volume da música e abaixamento sob a voz, vídeo só com música; 720p ou 1080p.
+- **Meus vídeos (ShoVideo)** (`/sv-videos.html`): Salvar na galeria, Compartilhar, Abrir, Apagar, Copiar link e
+  Copiar post; nome do arquivo `shovideo_<produto>_NN.mp4`.
+- Testes: `testes/unit-shovideo.js` e o ShoVideo no `npm run teste:app`.
 
 ### 2026-12-03 — FindFlow 2, Fase 1: interface nova + app de desktop
 - **Interface nova** (design system aprovado na Fase 0: Space Grotesk + Inter, laranja Shopee, temas claro e escuro

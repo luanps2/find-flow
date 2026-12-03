@@ -95,7 +95,8 @@ export function rotasApp() {
     try {
       const v = videos.localizarVideo(req.params.id);
       if (!v.final || !existsSync(v.final)) return res.status(404).json({ erro: 'O vídeo está no HD externo. Conecte o HD e tente de novo.' });
-      const nome = `${v.rel.split('/').pop().replace(/^\d+_/, '')}_${v.versao}.mp4`;
+      const slug = v.rel.split('/').pop().replace(/^\d+_/, '');
+      const nome = v.rel.startsWith('_link/') ? `shovideo_${slug}_${v.versao.slice(1).padStart(2, '0')}.mp4` : `${slug}_${v.versao}.mp4`;
       if (req.query.baixar) res.download(path.resolve(v.final), nome);
       else res.sendFile(path.resolve(v.final));
     } catch (e) { res.status(404).json({ erro: e.message }); }

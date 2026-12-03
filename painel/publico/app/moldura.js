@@ -38,7 +38,7 @@ const MENUS = {
   ],
   shovideo: [
     ['novo', 'Novo vídeo', 'plus', '/shovideo.html'],
-    ['videos', 'Meus vídeos', 'film', '/videos.html?origem=ShoVideo'],
+    ['videos', 'Meus vídeos', 'film', '/sv-videos.html'],
     ['config', 'Ajustes', 'settings', '/configuracoes.html'],
   ],
 };

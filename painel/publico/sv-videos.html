@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Meus vídeos · ShoVideo</title>
+  <link rel="stylesheet" href="/ds/tokens.css">
+  <link rel="stylesheet" href="/ds/base.css">
+  <link rel="stylesheet" href="/ds/telas.css">
+  <script src="/ds/icones.js"></script>
+  <script type="module" src="/app/sv-videos.js"></script>
+</head>
+<body data-app="shovideo" data-pagina="videos">
+  <main class="principal">
+    <div class="sv">
+      <div class="topo-pagina">
+        <div class="titulo"><h1>Meus vídeos</h1><p>Feitos no ShoVideo, do mais novo para o mais antigo.</p></div>
+        <a class="botao primario" href="/shovideo.html"><i data-i="plus"></i>Criar novo</a>
+      </div>
+      <div class="sv-lista" id="lista"><div class="esqueleto" style="height:180px"></div></div>
+    </div>
+  </main>
+  <dialog class="player" id="player" aria-label="Assistir vídeo">
+    <video id="video" controls playsinline></video>
+    <button class="botao-icone" type="button" id="fechar-player" aria-label="Fechar"><i data-i="x"></i></button>
+  </dialog>
+  <dialog class="confirmar" id="confirmar">
+    <h2>Apagar este vídeo?</h2>
+    <p>O vídeo, a capa e o post saem do aparelho. Não dá para desfazer.</p>
+    <div class="acoes"><button class="botao" type="button" id="nao-apagar">Manter</button><button class="botao primario" type="button" id="sim-apagar"><i data-i="trash-2"></i>Apagar</button></div>
+  </dialog>
+</body>
+</html>

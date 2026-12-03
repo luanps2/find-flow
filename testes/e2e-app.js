@@ -119,13 +119,32 @@ async function main() {
     await nav.esperar(`document.querySelector('#voz option')`, { nome: 'configurações' });
     ok('Configurações: voz, busca e produção à noite, premium', await nav.avaliar(`['#voz','#buscar-noite','#produzir-noite','#premium'].every((s) => document.querySelector(s))`));
 
+    // ---------- ShoVideo ----------
+    await nav.ir(`${BASE}/shovideo.html?link=${encodeURIComponent('https://s.shopee.com.br/1CKA7IXo9')}`);
+    await nav.esperar(`!document.querySelector('#produto').hidden || !document.querySelector('#erro-link').hidden`, { nome: 'ShoVideo: produto', ms: 90000 });
+    ok('ShoVideo: link → produto com o seu link de afiliado e as cenas', await nav.avaliar(`!document.querySelector('#produto').hidden && !!document.querySelector('#produto [data-copiar]')`),
+      await nav.avaliar(`document.querySelector('#erro-link').hidden ? '' : document.querySelector('#erro-link').textContent`));
+    ok('ShoVideo: sem o app de desktop, avisa para abrir pelo app (Conectar Shopee)', await nav.avaliar(`/app FindFlow/.test(document.querySelector('#shopee-texto').textContent)`));
+    await nav.clicar('#abrir-avancado');
+    await nav.esperar(`document.querySelector('#roteiro').value.length > 30`, { nome: 'ShoVideo: roteiro', ms: 240000 });
+    ok('ShoVideo: roteiro escrito (até 1500 caracteres) e textos na tela', await nav.avaliar(`document.querySelector('#roteiro').value.length <= 1500 && document.querySelectorAll('#frases input').length === 5`));
+    ok('ShoVideo: grade de cenas com marcar/desmarcar', await nav.avaliar(`document.querySelectorAll('#cenas .cena').length > 0`));
+    await nav.clicar('[data-opcao="quantidade"] [data-valor="3"]');
+    ok('ShoVideo: seletor de 1 a 6 vídeos atualiza o botão', await nav.avaliar(`/Gerar 3 vídeos/.test(document.querySelector('#gerar').textContent)`));
+    ok('ShoVideo: todas as opções (qualidade, anti-punição, voz, gancho, textos, legendas, música, duração)',
+      await nav.avaliar(`['[data-opcao="qualidade"]','#anti','#voz','#gancho','[data-opcao="estilo"]','#legendas','[data-opcao="musicaModo"]','#vol','[data-opcao="duracao"]','#narracao','#reescrever'].every((x) => document.querySelector(x))`));
+    await nav.ir(`${BASE}/sv-videos.html`);
+    await nav.esperar(`document.querySelector('#lista .sv-item, #lista .vazio-estado')`, { nome: 'ShoVideo: meus vídeos' });
+    ok('ShoVideo · Meus vídeos: Salvar, Compartilhar, Abrir, Apagar, Copiar link e Copiar post',
+      await nav.avaliar(`!document.querySelector('#lista .sv-item') || ['a[href*="baixar=1"]','[data-compartilhar]','[data-abrir]','[data-apagar]','[data-copiar]','[data-post]'].every((x) => document.querySelector('#lista .sv-item ' + x))`));
+
     // ---------- tema e celular ----------
     await nav.ir(`${BASE}/?tema=escuro`);
     await nav.esperar(`document.querySelector('.lateral')`, { nome: 'tema' });
     ok('Tema escuro aplicado', await nav.avaliar(`getComputedStyle(document.body).backgroundColor === 'rgb(18, 20, 23)'`));
     await nav.cmd('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     const largas = [];
-    for (const p of ['/', '/produzir.html', '/videos.html', '/painel.html', '/mineracao.html', '/configuracoes.html']) {
+    for (const p of ['/', '/produzir.html', '/videos.html', '/painel.html', '/mineracao.html', '/configuracoes.html', '/shovideo.html', '/sv-videos.html']) {
       await nav.ir(`${BASE}${p}`);
       await nav.esperar(`document.querySelector('.nav-inferior')`, { nome: `celular ${p}` });
       await esperarMs(1200);

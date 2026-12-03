@@ -46,6 +46,10 @@ const escalaPop = (T0) => `max(0.6\\,if(lt(t-${R(T0)}\\,0.18)\\,0.6+0.48*(t-${R(
 /**
  * Monta a versão. o = { trabalho, cenas: [{tipo, caminho, texto_tela, emoji, papel, gancho, abertura}], plano, voz (wav),
  * roteiro, produto, musica (arquivo|null), cfg, log, saida, capa, folha }.
+ * Opções do ShoVideo (todas opcionais; sem elas a edição é a da esteira):
+ *   textos: false (sem títulos) · estiloTexto: 'com_fundo' · palavraChave: true (texto normal + palavra-chave em CAIXA ALTA
+ *   na cor do nicho) · legendas: false · adesivo: foto do produto no canto superior direito (anti-punição) ·
+ *   musicaVolume: 0–1 · abaixarMusica: false (sem ducking).
  */
 export async function montarEditado(o) {
   const { trabalho, cenas, plano, cfg, log } = o;
@@ -73,6 +77,8 @@ export async function montarEditado(o) {
   const janelas = janelasDoBotao(plano, iBenef);
   // título fora do rosto (Parte A3): rostos de cada cena (YuNet) → faixa livre (topo, meio ou topo reduzido)
   const rostos = await detectarRostos({ cenas, plano, trabalho, cfg, log });
+  // adesivo anti-punição (foto real do produto no canto superior direito): o título desvia dele
+  const CAIXA_ADESIVO = [860, 76, 1050, 246]; // acima da faixa do título (y ≥ 250): o título continua no topo
   const posicoes = cenas.map((c, i) => {
     const tam = i === 0 ? 84 : i === n - 1 ? 64 : 70;
     if (c.titulo_y != null) return { y: c.titulo_y, tamanho: tam, rostos: rostos[i] ?? [], manual: true };
@@ -81,13 +87,14 @@ export async function montarEditado(o) {
     const comBotao = janelas.some((j) => j.ini < fim && j.fim > ini);
     // o botão cobre a cena inteira? então a legenda normal (y ≈ 1290) não aparece nela
     const soComBotao = janelas.some((j) => j.ini <= ini + 0.05 && j.fim >= fim - 0.05);
-    const obstaculos = obstaculosTexto({ comBotao, soComBotao });
+    const obstaculos = [...obstaculosTexto({ comBotao, soComBotao }), ...(o.adesivo ? [CAIXA_ADESIVO] : [])];
     return { ...escolherFaixaTitulo({ rostos: rostos[i] ?? [], texto: c.texto_tela, tamanho: tam, comBotao, vestivel: o.roteiro?.formato === 'pessoa', obstaculos }), rostos: rostos[i] ?? [] };
   });
   writeFileSync(path.join(trabalho, 'titulos.json'), JSON.stringify(posicoes.map((p, i) => ({ cena: i + 1, ...p })), null, 1), 'utf8');
-  const itens = cenas.map((c, i) => (String(c.texto_tela ?? '').trim()
+  const itens = cenas.map((c, i) => (o.textos !== false && String(c.texto_tela ?? '').trim()
     ? { tipo: 'titulo', prefixo: path.join(trabalho, `titulo_${i + 1}`), texto: c.texto_tela, emoji: c.emoji || null,
-      tamanho: posicoes[i].tamanho, destaque: nicho.cor, y: posicoes[i].y, cx: posicoes[i].cx ?? 540, largura: posicoes[i].largura ?? 900 }
+      tamanho: posicoes[i].tamanho, destaque: nicho.cor, y: posicoes[i].y, cx: posicoes[i].cx ?? 540, largura: posicoes[i].largura ?? 900,
+      ...(o.estiloTexto === 'com_fundo' ? { fundo: true } : {}), ...(o.palavraChave ? { cor_chave: nicho.cor } : {}) }
     : null));
   const pedidos = itens.filter(Boolean);
   const { l1, l2 } = textoBotao(o.produto);
@@ -116,8 +123,10 @@ export async function montarEditado(o) {
     else filtros.push(`${atual}[s${k}]concat=n=2:v=1:a=0${saida}`);
     atual = saida;
   }
-  filtros.push(`${atual}ass=fala.ass:fontsdir=fontes[vl]`);
-  atual = '[vl]';
+  if (o.legendas !== false) {
+    filtros.push(`${atual}ass=fala.ass:fontsdir=fontes[vl]`);
+    atual = '[vl]';
+  }
   let idx = n;
   let ov = 0;
   const sobrepor = (arquivo, bbox, T0, T1, extra = '') => {
@@ -147,6 +156,16 @@ export async function montarEditado(o) {
     const pulso = `if(gt(t\\,${R(j.ini + 0.3)})\\,1+0.04*(1-cos(2*PI*(t-${R(j.ini + 0.3)})/0.8))\\,${pop})`;
     sobrepor(botao.saida, bb, j.ini, j.fim, j.pulso ? pulso : pop);
   }
+  // adesivo anti-punição: a foto real do produto num cartão branco arredondado, o vídeo todo
+  if (o.adesivo && existsSync(o.adesivo)) {
+    const lado = 152;
+    entradas.push('-loop', '1', '-framerate', String(fps), '-t', R(total), '-i', o.adesivo);
+    filtros.push(`[${idx}:v]scale=${lado - 16}:${lado - 16}:force_original_aspect_ratio=decrease,pad=${lado}:${lado}:(ow-iw)/2:(oh-ih)/2:color=white,format=rgba,` +
+      `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(gt(hypot(max(0,abs(X-${lado / 2})-${lado / 2 - 24}),max(0,abs(Y-${lado / 2})-${lado / 2 - 24})),24),0,255)'[ades]`);
+    filtros.push(`${atual}[ades]overlay=x=${1080 - lado - 40}:y=86[comades]`);
+    atual = '[comades]';
+    idx++;
+  }
   filtros.push(`${atual}format=yuv420p[v]`);
 
   // ---------- 5) áudio: voz (trechos por cena) + efeitos + música → master −14 LUFS ----------
@@ -174,21 +193,24 @@ export async function montarEditado(o) {
 }
 
 /** Mixagem (passo separado, só áudio): voz tratada + efeitos + música com ducking → loudnorm 2 passagens + limitador. */
-async function mixar({ trabalho, plano, voz, musica, cenas, cfg, trans, total }) {
+async function mixar({ trabalho, plano, voz, musica, cenas, cfg, trans, total, musicaVolume = null, abaixarMusica = true }) {
   const bruto = path.join(trabalho, 'mix_bruto.wav');
   const final = path.join(trabalho, 'mix.wav');
   const ent = ['-i', voz];
   const f = [];
   // voz: 1 trecho por cena, cada um no início da sua cena
   const comFala = plano.cenas.map((c, k) => ({ c, k })).filter(({ c }) => c.audio.ate - c.audio.de >= 0.05);
-  f.push(`[0:a]asplit=${Math.max(1, comFala.length)}${comFala.map(({ k }) => `[v${k}]`).join('')}`);
+  if (!comFala.length) {
+    // vídeo "só música" (ShoVideo): sem narração — a faixa de voz vira silêncio do tamanho do vídeo
+    f.push(`[0:a]aresample=48000,aformat=channel_layouts=stereo,volume=0,apad=whole_dur=${R(total)},atrim=0:${R(total)}[voz]`);
+  } else f.push(`[0:a]asplit=${comFala.length}${comFala.map(({ k }) => `[v${k}]`).join('')}`);
   const trechos = comFala.map(({ c, k }) => {
     const { de, ate } = c.audio;
     f.push(`[v${k}]atrim=${R(de)}:${R(ate)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=mono,${plano.atempo !== 1 ? `atempo=${plano.atempo},` : ''}afade=t=in:d=0.01,afade=t=out:st=${R(Math.max(0, (ate - de) / plano.atempo - 0.012))}:d=0.01,adelay=${Math.round(c.inicio * 1000)}:all=1[t${k}]`);
     return `[t${k}]`;
   });
   const cadeiaVoz = 'highpass=f=80,afftdn=nf=-25,equalizer=f=300:t=q:w=1:g=-2,equalizer=f=4000:t=q:w=1.2:g=2,deesser=i=0.4,acompressor=threshold=0.1:ratio=3:attack=8:release=120:makeup=2';
-  f.push(`${trechos.join('')}amix=inputs=${trechos.length}:normalize=0:dropout_transition=0,${cadeiaVoz},aformat=channel_layouts=stereo,apad=whole_dur=${R(total)}[voz]`);
+  if (trechos.length) f.push(`${trechos.join('')}amix=inputs=${trechos.length}:normalize=0:dropout_transition=0,${cadeiaVoz},aformat=channel_layouts=stereo,apad=whole_dur=${R(total)}[voz]`);
   // efeitos (com motivo visual; no máx. 1 a cada ~1,5 s)
   const sfx = [];
   if (cfg.edicao?.efeitos !== false) {
@@ -219,8 +241,9 @@ async function mixar({ trabalho, plano, voz, musica, cenas, cfg, trans, total })
     f.push(`[voz]asplit=2[vozm][sc]`);
     camadas[0] = '[vozm]';
     const fade = Math.min(0.8, total / 2);
-    f.push(`[${idx}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:${R(total)},asetpts=PTS-STARTPTS,volume=${m.volume ?? 0.15},afade=t=in:d=0.3,afade=t=out:st=${R(total - fade)}:d=${R(fade)}[mus]`);
-    f.push(`[mus][sc]sidechaincompress=threshold=0.015:ratio=10:attack=10:release=300[musd]`);
+    f.push(`[${idx}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:${R(total)},asetpts=PTS-STARTPTS,volume=${musicaVolume ?? m.volume ?? 0.15},afade=t=in:d=0.3,afade=t=out:st=${R(total - fade)}:d=${R(fade)}[mus]`);
+    if (abaixarMusica === false) f.push('[mus]anull[musd];[sc]anullsink');
+    else f.push(`[mus][sc]sidechaincompress=threshold=0.015:ratio=10:attack=10:release=300[musd]`);
     camadas.push('[musd]');
     idx++;
   }

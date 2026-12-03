@@ -21,6 +21,10 @@ async function painelNoAr(tentativas = 1) {
   return false;
 }
 
+// ponte para o servidor (que roda neste processo): Conectar Shopee e visita à página do produto
+import * as shopee from './shopee.js';
+globalThis.findflowDesktop = { shopee };
+
 async function garantirPainel() {
   if (await painelNoAr()) return;
   await import('../painel/servidor.js'); // sobe o servidor neste processo
