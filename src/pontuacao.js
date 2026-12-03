@@ -3,7 +3,8 @@
 //   vendas (0 = cheio) · potencial de vídeo (Claude, 0–10).
 //   Multiplicadores: preço fora da faixa, categoria preferida, nota da LOJA baixa. Produto sem nota não perde.
 // A comissão e o preço são só para escolher produtos: NUNCA aparecem no vídeo.
-import { perguntarClaude } from './claude.js';
+import { perguntarClaude, limiteDoClaude } from './claude.js';
+export { limiteDoClaude };
 import { textoNovo } from './catalogo.js';
 import { esperar } from './dados.js';
 
@@ -104,26 +105,6 @@ export function lerRespostaPotencial(texto, ids = null) {
  * nota válida ganham 1 nova tentativa (todos juntos). Quem continuar sem nota fica sem potencial (e fora do ranking).
  * Retorna { notas: { itemId: … }, falhas: n }.
  */
-/**
- * A mensagem é de LIMITE DE USO do Claude ("You've hit your 5-hour limit · resets 4am (America/Sao_Paulo)")?
- * Retorna { reset: Date|null } (hora local de volta; se já passou hoje, é amanhã) ou null.
- * Em 2026-12-01 o limite estourou às 03:38 e as 40 chamadas da nota falharam em 65 s — o ranking saiu vazio.
- */
-export function limiteDoClaude(mensagem, agora = new Date()) {
-  const m = String(mensagem ?? '');
-  if (!/hit your [\w\s-]*limit|usage limit|limite de uso|rate[_ -]?limit/i.test(m)) return null;
-  const r = m.match(/resets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
-  if (!r) return { reset: null };
-  let h = Number(r[1]);
-  const min = Number(r[2] ?? 0);
-  const ap = (r[3] ?? '').toLowerCase();
-  if (ap === 'pm' && h < 12) h += 12;
-  if (ap === 'am' && h === 12) h = 0;
-  const reset = new Date(agora);
-  reset.setHours(h, min, 0, 0);
-  if (reset <= agora) reset.setDate(reset.getDate() + 1);
-  return { reset };
-}
 
 const hhmm = (d) => (d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '?');
 export const FOLGA_RESET_MS = 2 * 60000;

@@ -146,7 +146,7 @@ export async function executarNoite({ cfg = carregarConfig(), dia = dataLocal(),
       while (Date.now() < janelas.producao.inicio) await esperar(Math.min(60000, janelas.producao.inicio - Date.now()));
     }
     const horas = Math.max(0, (janelas.producao.fim - Date.now()) / 3600000);
-    aplicarModoNoite(cfg);
+    aplicarModoNoite(cfg, { fimJanela: janelas.producao.fim });
     const cenas = clipesPorProduto(cenasAnimadas(cfg), cfg.storyboard.cenas);
     const cabem = estimarNoite({ horas, imagensPorProduto: cfg.storyboard.cenas * (cfg.comfy.imagem.variacoes_por_cena || 1), clipesPorProduto: cenas, versoes: cfg.produzir.versoes }).produtos;
     const quantidade = Math.max(0, Math.min(cfg.mineracao.quantidade, cabem));

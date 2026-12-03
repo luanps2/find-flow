@@ -342,3 +342,14 @@ test('limite do Claude com volta FORA da janela: para no 1º pedido e o ranking 
   assert.equal(r3.ranking.length, 0);
   assert.equal(r3.provisorio, false);
 });
+
+// ---------------- limite do Claude na produção ----------------
+import { textoLimite } from '../src/claude.js';
+import { aplicarModoNoite } from '../src/produzir.js';
+
+test('produção à noite: a janela vira prazo para esperar o limite do Claude; o relatório diz o que houve', () => {
+  const c = aplicarModoNoite(structuredClone(cfg), { fimJanela: 123 });
+  assert.equal(c.claude.esperar_limite_ate, 123);
+  const t = textoLimite({ quando: new Date(2026, 11, 3, 4, 10), reset: new Date(2026, 11, 3, 5, 0), esperou: true });
+  assert.match(t, /atingido às 04:10 \(volta às 05:00\) — a produção esperou e continuou/);
+});

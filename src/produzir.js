@@ -24,7 +24,7 @@ import { lerJson, gravarJson } from './dados.js';
 import { criarTrava } from './trava.js';
 import { listarProdutosDoDia, atualizarMaterial, atualizarResumoDia, videosProntos, lerStatus, atualizarStatus } from './status.js';
 import { minerarDia } from './minerar.js';
-import { executarClaude, localizarClaude, pedidoRoteiros } from './claude.js';
+import { executarClaude, localizarClaude, pedidoRoteiros, limitesVistos, textoLimite } from './claude.js';
 import { escreverRoteiroTeste } from './roteiro_teste.js';
 import { validarRoteiro, ehStoryboard } from './roteiro.js';
 import { imagensFaltando, gerarImagensProduto, lerRoteiro, produtoDeTeste, gravarAjuste, apagarCena, acharImagemCena } from './storyboard.js';
@@ -49,7 +49,9 @@ const trava = criarTrava('producao');
  * MODO NOITE: pacote mais leve para caber 10–11 produtos em 4 h — 1 imagem por cena, só 3 cenas animadas (gancho,
  * benefício e prova), juiz de vídeo com 2 rodadas e fala só no gancho e na prova. Muda o cfg recebido e o devolve.
  */
-export function aplicarModoNoite(cfg) {
+export function aplicarModoNoite(cfg, { fimJanela = Date.now() + 4 * 3600000 } = {}) {
+  // limite do Claude no meio da produção: espera a volta se couber até o fim da janela
+  cfg.claude = { ...(cfg.claude ?? {}), esperar_limite_ate: fimJanela };
   const n = cfg.modo_noite;
   if (!n?.ativo) return cfg;
   cfg.comfy.imagem.variacoes_por_cena = n.variacoes_por_cena ?? 1;
@@ -496,6 +498,7 @@ export async function produzirDia({
     }
     trava.soltar();
   }
+  for (const x of limitesVistos()) if (!estado.falhas.includes(textoLimite(x))) estado.falhas.push(textoLimite(x));
   log.info(`Produção terminada: ${estado.relatorio.videos_gerados} vídeo(s) novo(s), ${estado.falhas.length} aviso(s)/falha(s), ${estado.relatorio.minutos} min`);
   aoEvento({ tipo: 'fim', relatorio: estado.relatorio });
   return estado.relatorio;

@@ -86,7 +86,61 @@ export function descreverEvento(ev) {
  * Pergunta simples ao Claude (sem ferramentas, fora do projeto — não carrega o CLAUDE.md).
  * Retorna o texto da resposta. Usado pela mineração (nota de potencial de vídeo).
  */
-export function perguntarClaude({ cfg, pedido, timeoutMs = 600000, ferramentas = [], pastas = [] }) {
+/**
+ * A mensagem é de LIMITE DE USO do Claude ("You've hit your 5-hour limit · resets 4am (America/Sao_Paulo)")?
+ * Retorna { reset: Date|null } (hora local de volta; se já passou hoje, é amanhã) ou null.
+ * Em 2026-12-01 o limite estourou às 03:38 e as 40 chamadas da nota falharam em 65 s — o ranking saiu vazio.
+ */
+export function limiteDoClaude(mensagem, agora = new Date()) {
+  const m = String(mensagem ?? '');
+  if (!/hit your [\w\s-]*limit|usage limit|limite de uso|rate[_ -]?limit/i.test(m)) return null;
+  const r = m.match(/resets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
+  if (!r) return { reset: null };
+  let h = Number(r[1]);
+  const min = Number(r[2] ?? 0);
+  const ap = (r[3] ?? '').toLowerCase();
+  if (ap === 'pm' && h < 12) h += 12;
+  if (ap === 'am' && h === 12) h = 0;
+  const reset = new Date(agora);
+  reset.setHours(h, min, 0, 0);
+  if (reset <= agora) reset.setDate(reset.getDate() + 1);
+  return { reset };
+}
+
+/** Limites de uso do Claude vistos nesta execução (para o relatório da produção). */
+const LIMITES = [];
+export const limitesVistos = () => [...LIMITES];
+const hora = (d) => (d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '?');
+
+/**
+ * Limite de uso do Claude no meio da produção (decisão de 2026-12-02): registra; se cfg.claude.esperar_limite_ate
+ * (fim da janela da noite) deixa, espera a volta + 2 min e devolve true (tentar de novo uma vez); senão false.
+ */
+async function tratarLimite(cfg, mensagem, { esperarMs = (ms) => new Promise((r) => setTimeout(r, ms)), agora = () => new Date() } = {}) {
+  const l = limiteDoClaude(mensagem, agora());
+  if (!l) return false;
+  const ate = Number(cfg?.claude?.esperar_limite_ate) || 0;
+  const volta = l.reset ? l.reset.getTime() + 2 * 60000 : null;
+  const espera = !!(volta && ate && volta < ate);
+  LIMITES.push({ quando: agora(), reset: l.reset, esperou: espera });
+  if (!espera) return false;
+  await esperarMs(Math.max(0, volta - agora().getTime()));
+  return true;
+}
+/** Texto do relatório para um limite registrado. */
+export const textoLimite = (x) => `Limite de uso do Claude atingido às ${hora(x.quando)}${x.reset ? ` (volta às ${hora(x.reset)})` : ''} — ${x.esperou ? 'a produção esperou e continuou' : 'as etapas com o Claude seguiram sem ele (fim da janela antes da volta)'}`;
+
+/** Pergunta ao Claude; no LIMITE de uso, espera a volta (se couber na janela) e tenta mais uma vez. */
+export async function perguntarClaude(o) {
+  try {
+    return await perguntarUmaVez(o);
+  } catch (e) {
+    if (await tratarLimite(o.cfg, e.message)) return perguntarUmaVez(o);
+    throw e;
+  }
+}
+
+function perguntarUmaVez({ cfg, pedido, timeoutMs = 600000, ferramentas = [], pastas = [] }) {
   const exe = localizarClaude(cfg);
   if (!exe) return Promise.reject(new Error('Claude Code não encontrado. Instale a CLI ou defina "claude.caminho" no config.json.'));
   // ferramentas: ex. ['Read'] para o juiz ver as imagens; pastas: liberadas com --add-dir (só leitura com Read)
@@ -121,7 +175,16 @@ export function perguntarClaude({ cfg, pedido, timeoutMs = 600000, ferramentas =
  * Roda `claude -p <pedido>` na raiz do projeto (para carregar o CLAUDE.md).
  * aoLinha(texto) recebe o andamento. Retorna { ok, codigo, resultado }.
  */
-export function executarClaude({ cfg, pedido, aoLinha = () => {} }) {
+export async function executarClaude(o) {
+  const r = await executarUmaVez(o);
+  if (!r.ok && (await tratarLimite(o.cfg, String(r.resultado ?? '')))) {
+    o.aoLinha?.('Limite de uso do Claude: esperei a volta e estou tentando de novo…');
+    return executarUmaVez(o);
+  }
+  return r;
+}
+
+function executarUmaVez({ cfg, pedido, aoLinha = () => {} }) {
   const exe = localizarClaude(cfg);
   if (!exe) {
     return Promise.reject(new Error('Claude Code não encontrado. Instale a CLI ou defina "claude.caminho" no config.json.'));
