@@ -1,5 +1,6 @@
 // Rotas /api do painel. Regra: aqui NÃO há lógica da esteira — só chamadas às funções de src/.
 import express from 'express';
+import { rotasTela } from './tela.js';
 import { existsSync, readFileSync, writeFileSync, statSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { carregarConfig, RAIZ, pastaSaida } from '../src/config.js';
@@ -219,6 +220,8 @@ setInterval(async () => {
 export function criarApi() {
   const api = express.Router();
   api.use(express.json({ limit: '2mb' }));
+  // tela principal (versão 1.0)
+  api.use('/tela', rotasTela());
 
   // ---------- geral ----------
   api.get('/estado', rota(() => estadoGeral()));

@@ -22,7 +22,7 @@ export const AVISOS = {
 
 /** Dados do item na API de afiliados (ou null se o item não está no programa). */
 export async function lerDaApi(itemId, { consulta = consultar } = {}) {
-  const d = await consulta(`{ productOfferV2(itemId: ${String(itemId).replace(/\D/g, '')}, limit: 1) { nodes { itemId productName shopId shopName shopType imageUrl productCatIds priceDiscountRate productLink } } }`, { tentativas: 2 });
+  const d = await consulta(`{ productOfferV2(itemId: ${String(itemId).replace(/\D/g, '')}, limit: 1) { nodes { itemId productName shopId shopName shopType imageUrl productCatIds priceDiscountRate priceMin productLink } } }`, { tentativas: 2 });
   const n = d?.productOfferV2?.nodes?.[0];
   if (!n) return null;
   return {
@@ -30,6 +30,7 @@ export async function lerDaApi(itemId, { consulta = consultar } = {}) {
     shopId: n.shopId != null ? String(n.shopId) : null,
     loja: n.shopName ?? '',
     loja_tipo: tipoDeLoja(n.shopType),
+    preco: Number(n.priceMin) || null, // só para a lista da tela (nunca entra no vídeo)
     imagem: n.imageUrl ?? null,
     categorias: (n.productCatIds ?? []).map(String).filter((c) => c && c !== '0'),
     desconto: Math.max(0, Number(n.priceDiscountRate) || 0),
@@ -98,7 +99,7 @@ export async function lerProduto(link, { pasta, cfgLink, pastaCache, aoLinha = (
   const produto = criarProduto({
     itemId: r.itemId, shopId, nome, categoria: dados?.categorias?.[0] ?? null,
     nicho: nichoDaCategoria(dados?.categorias ?? []), fotos, videoVendedor: video?.arquivo ?? null,
-    desconto: dados?.desconto ?? null, link: meuLink, loja: dados?.loja ?? null, loja_tipo: dados?.loja_tipo ?? null,
+    desconto: dados?.desconto ?? null, link: meuLink, loja: dados?.loja ?? null, loja_tipo: dados?.loja_tipo ?? null, preco: dados?.preco ?? null,
   });
   const origem = dados && coleta.ok ? 'api+pagina' : dados ? 'api' : 'pagina';
   return { produto, avisos, origem, coleta, video, tipoLink: r.tipo, linkAfiliadoColado: !!r.afiliado };

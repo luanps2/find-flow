@@ -175,7 +175,7 @@ async function main() {
 
   try {
     // ---- abrir o painel no dia ----
-    await nav.ir(`${BASE}/#hoje`);
+    await nav.ir(`${BASE}/avancado.html#hoje`);
     await nav.avaliar(`sessionStorage.setItem('dia', '${DIA}')`);
     // recarrega de verdade (trocar só o "#" da URL não relê o dia guardado)
     await nav.cmd('Page.reload', { ignoreCache: true });
@@ -241,7 +241,7 @@ async function main() {
     // editor: abre o roteiro do produto novo (ou o 001), edita, tenta salvar com preço (deve bloquear), salva certo
     const temRoteiroNovo = !!(await api(`produto/${DIA}/${encodeURIComponent(pastaNova)}/roteiro`)).roteiro;
     const alvoEditor = temRoteiroNovo ? pastaNova : (await api(`dia/${DIA}`)).produtos.find((p) => p.tem_roteiro).pasta;
-    await nav.ir(`${BASE}/#roteiros`);
+    await nav.ir(`${BASE}/avancado.html#roteiros`);
     await nav.avaliar(preparar);
     await nav.esperar(`document.querySelector('.item-roteiro[data-pasta="${alvoEditor}"]')`);
     await nav.clicar(`.item-roteiro[data-pasta="${alvoEditor}"]`);
@@ -351,7 +351,7 @@ async function main() {
 
     // ---- celular ----
     await nav.cmd('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-    await nav.ir(`${BASE}/#material`);
+    await nav.ir(`${BASE}/avancado.html#material`);
     await nav.esperar('document.querySelector(".zona")');
     await espera(800);
     const rolagemLateral = await nav.avaliar('document.documentElement.scrollWidth > window.innerWidth + 2');

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FindFlow — Painel</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff5a36'/%3E%3Cpath d='M12 9l11 7-11 7z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <span class="logo">▶</span>
+      <div>
+        <strong>FindFlow</strong>
+        <small>produção de vídeos de afiliado</small>
+      </div>
+    </div>
+    <div class="controles">
+      <label class="seletor-dia" title="Dia de trabalho">
+        <span>Dia</span>
+        <input type="date" id="dia">
+      </label>
+      <button class="btn fantasma pequeno" id="btn-hoje" title="Voltar para hoje">Hoje</button>
+    </div>
+    <div class="indicadores" id="indicadores"></div>
+  </header>
+
+  <nav class="abas" id="abas">
+    <a href="#hoje" data-aba="hoje">Hoje</a>
+    <a href="#minerar" data-aba="minerar">Minerar</a>
+    <a href="#novos" data-aba="novos">Novos produtos</a>
+    <a href="#roteiros" data-aba="roteiros">Roteiros</a>
+    <a href="#material" data-aba="material">Material</a>
+    <a href="#montagem" data-aba="montagem">Montagem</a>
+    <a href="#postar" data-aba="postar">Postar</a>
+    <a href="#historico" data-aba="historico">Histórico</a>
+    <a href="#configuracoes" data-aba="configuracoes">Configurações</a>
+  </nav>
+
+  <main id="conteudo" class="conteudo" aria-live="polite"></main>
+  <div id="avisos" class="avisos" aria-live="assertive"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

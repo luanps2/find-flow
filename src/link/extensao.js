@@ -118,7 +118,7 @@ export async function receberDaExtensao(pacote, { pastaDia, dep = {} } = {}) {
   const produto = criarProduto({
     itemId: ids.itemId, shopId: dados?.shopId || ids.shopId, nome, categoria: dados?.categorias?.[0] ?? null,
     nicho: nichoDaCategoria(dados?.categorias ?? []), fotos, videoVendedor: video?.arquivo ?? null,
-    desconto: dados?.desconto ?? null, link: meuLink, loja: dados?.loja ?? null, loja_tipo: dados?.loja_tipo ?? null,
+    desconto: dados?.desconto ?? null, link: meuLink, loja: dados?.loja ?? null, loja_tipo: dados?.loja_tipo ?? null, preco: dados?.preco ?? null,
   });
   gravarItem(pasta, { produto, linkColado: pacote.url, avisos, origem: dados ? 'api+extensao' : 'extensao', video, coleta: { ok: true, origem: 'extensao' } });
   writeFileSync(path.join(pasta, 'referencias.json'), `${JSON.stringify(referencias, null, 2)}\n`, 'utf8');

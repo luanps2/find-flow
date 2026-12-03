@@ -51,7 +51,7 @@ async function main() {
   const preparar = `window.confirm = (t) => { (window.__confirmacoes ??= []).push(t); return true; };`;
 
   try {
-    await nav.ir(`${BASE}/#configuracoes`);
+    await nav.ir(`${BASE}/avancado.html#configuracoes`);
     await nav.avaliar(`sessionStorage.setItem('dia', '${DIA}')`);
     // recarrega de verdade (trocar só o "#" da URL não relê o dia guardado)
     await nav.cmd('Page.reload', { ignoreCache: true });
