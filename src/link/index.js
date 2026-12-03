@@ -11,3 +11,6 @@ export * from './fonte-shopee.js';
 export * from './fonte-upload.js';
 export * from './item.js';
 export * from './adicionar.js';
+export * from './extensao.js';
+export * from './roteiro-modelos.js';
+export * from './montar-vendedor.js';

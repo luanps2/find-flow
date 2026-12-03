@@ -56,7 +56,8 @@ export async function montarEditado(o) {
   const trans = transicoesDosBlocos(n, cfg);
   const dTrans = cfg.edicao?.transicoes?.duracao_seg ?? 0.2;
   const qTrans = Math.round(dTrans * fps);
-  const look = [nicho.look, cenas.some((c) => c.tipo === 'clipe') ? LOOK_IA : ''].filter(Boolean).join(',');
+  // filmagem real (modo vídeo do vendedor): só o look do nicho; clipes de IA ganham o acabamento de IA
+  const look = [nicho.look, !o.filmagemReal && cenas.some((c) => c.tipo === 'clipe') ? LOOK_IA : ''].filter(Boolean).join(',');
 
   if (cenas.length) cenas[cenas.length - 1].final = true; // CTA: nunca termina com zoom no corpo (afasta até o look inteiro)
   // ---------- 1) cenas (mudas, 1080x1920, quadros exatos; a cena antes de uma transição ganha os quadros dela) ----------

@@ -4,6 +4,7 @@
 import { existsSync, mkdirSync, readdirSync, rmSync, copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { listarProdutosDoDia, videosProntos } from './status.js';
+import { listarItensLink } from './link/item.js';
 import { pastaPostar, arquivoFinal } from './armazenamento.js';
 
 export const PASTA_POSTAR = '_PARA_POSTAR';
@@ -32,7 +33,9 @@ export function gerarParaPostar(pastaDia, cfg = undefined) {
   const blocos = [];
   const indice = [];
   let n = 0;
-  for (const pastaProduto of listarProdutosDoDia(pastaDia)) {
+  // produtos da esteira + itens do modo "vídeo do vendedor" (<dia>/_link/NNN_produto) com vídeo pronto
+  const itensLink = listarItensLink(pastaDia).map((x) => x.pasta).filter((p) => videosProntos(p).length);
+  for (const pastaProduto of [...listarProdutosDoDia(pastaDia), ...itensLink]) {
     const slug = slugDoProduto(path.basename(pastaProduto));
     for (const v of videosProntos(pastaProduto)) {
       const origem = arquivoFinal(pastaProduto, v);

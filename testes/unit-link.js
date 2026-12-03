@@ -108,8 +108,9 @@ test('pasta _link: a esteira, o painel, a montagem do dia e o _PARA_POSTAR não 
     assert.deepEqual(listarProdutosDoDia(dia).map((p) => path.basename(p)), ['001_produto-da-esteira']);
     const cfg = mesclar(configPadrao(), { armazenamento: { final: null } });
     const r = gerarParaPostar(dia, cfg);
-    assert.equal(r.videos, 0, 'o vídeo de _link só entra no _PARA_POSTAR quando a fase L2 o incluir de propósito');
-    assert.ok(readdirSync(path.join(dia, '_PARA_POSTAR')).every((n) => !/fone/.test(n)));
+    // o item de _link com vídeo pronto entra no mesmo _PARA_POSTAR (versão 1.0), sem virar produto da esteira
+    assert.equal(r.videos, 1);
+    assert.ok(readdirSync(path.join(dia, '_PARA_POSTAR')).some((n) => /fone/.test(n)));
   } finally {
     rmSync(dia, { recursive: true, force: true });
   }

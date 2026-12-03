@@ -5,7 +5,7 @@
 //  4) MEU link de afiliado: sempre gerado do link LIMPO do produto (nunca reaproveita o colado, que pode ser de
 //     outro afiliado). Produto fora do programa (a API não devolve) → dados da página + aviso "sem comissão".
 import path from 'node:path';
-import { consultar, gerarLinkCurto } from '../shopee.js';
+import { consultar, gerarLinkCurto, tipoDeLoja } from '../shopee.js';
 import { temShopee } from '../env.js';
 import { resolverLink, linkLimpo } from './links.js';
 import { coletarPagina } from './coleta.js';
@@ -22,13 +22,14 @@ export const AVISOS = {
 
 /** Dados do item na API de afiliados (ou null se o item não está no programa). */
 export async function lerDaApi(itemId, { consulta = consultar } = {}) {
-  const d = await consulta(`{ productOfferV2(itemId: ${String(itemId).replace(/\D/g, '')}, limit: 1) { nodes { itemId productName shopId shopName imageUrl productCatIds priceDiscountRate productLink } } }`, { tentativas: 2 });
+  const d = await consulta(`{ productOfferV2(itemId: ${String(itemId).replace(/\D/g, '')}, limit: 1) { nodes { itemId productName shopId shopName shopType imageUrl productCatIds priceDiscountRate productLink } } }`, { tentativas: 2 });
   const n = d?.productOfferV2?.nodes?.[0];
   if (!n) return null;
   return {
     nome: String(n.productName ?? '').trim(),
     shopId: n.shopId != null ? String(n.shopId) : null,
     loja: n.shopName ?? '',
+    loja_tipo: tipoDeLoja(n.shopType),
     imagem: n.imageUrl ?? null,
     categorias: (n.productCatIds ?? []).map(String).filter((c) => c && c !== '0'),
     desconto: Math.max(0, Number(n.priceDiscountRate) || 0),
@@ -97,7 +98,7 @@ export async function lerProduto(link, { pasta, cfgLink, pastaCache, aoLinha = (
   const produto = criarProduto({
     itemId: r.itemId, shopId, nome, categoria: dados?.categorias?.[0] ?? null,
     nicho: nichoDaCategoria(dados?.categorias ?? []), fotos, videoVendedor: video?.arquivo ?? null,
-    desconto: dados?.desconto ?? null, link: meuLink,
+    desconto: dados?.desconto ?? null, link: meuLink, loja: dados?.loja ?? null, loja_tipo: dados?.loja_tipo ?? null,
   });
   const origem = dados && coleta.ok ? 'api+pagina' : dados ? 'api' : 'pagina';
   return { produto, avisos, origem, coleta, video, tipoLink: r.tipo, linkAfiliadoColado: !!r.afiliado };

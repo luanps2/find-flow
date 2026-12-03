@@ -87,6 +87,8 @@ export function criarProduto(d = {}) {
     videoVendedor: texto(d.videoVendedor) || null,
     desconto: numeroOuNull(d.desconto),
     link: texto(d.link),
+    loja: texto(d.loja) || null,
+    loja_tipo: texto(d.loja_tipo) || null,
     ...(d.teste ? { teste: true } : {}),
   };
 }
