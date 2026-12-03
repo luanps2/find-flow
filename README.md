@@ -15,6 +15,17 @@ fotos do produto (zoom suave, "Ken Burns") — o lote nunca trava.
 
 ---
 
+## Versão 1.0 — como usar (resumo)
+1. Abra o painel: `npm run painel` e acesse **http://localhost:3333** (deixe o ComfyUI aberto para os vídeos "Com IA").
+2. Uma vez só: no Chrome ou Edge, abra `chrome://extensions` (ou `edge://extensions`), ligue o **modo do
+   desenvolvedor**, clique em **Carregar sem compactação** e escolha a pasta `extensao` do FindFlow; nas opções da
+   extensão, cole o código que aparece no painel (engrenagem → Extensão do navegador).
+3. Na Shopee (logado no seu navegador), abra o produto e clique em **Enviar ao FindFlow** (role até as avaliações se
+   quiser os vídeos delas como referência). O produto aparece na lista com "vídeo do vendedor recebido".
+4. No painel, cole outros links (um por linha) ou use **Usar produtos da mineração**; em cada produto escolha
+   **Vídeo do vendedor** (~1 min) ou **Com IA** (~45 min) e clique **▶ Produzir vídeos**.
+5. Quando ficar pronto: **Abrir pasta** (o vídeo) e **Copiar post** (texto com o seu link). Tudo também vai para `_PARA_POSTAR`.
+
 ## Sumário
 1. [Instalação (uma vez só)](#1-instalação-uma-vez-só)
 2. [Produção automática (1 clique)](#produção-automática-1-clique)
@@ -449,6 +460,10 @@ em `assets\fontes\` e escreva o nome da família em `"fonte"`.
 | `Programa "ffmpeg" não encontrado no PATH` | instale o ffmpeg (passo 1.3) e reabra o terminal |
 | `link_video.<campo> inválido … usando …` | valor fora do permitido no `config.json` (ex.: `duracao: 20`): o modo Por link usa o padrão e avisa; corrija o valor |
 | Por link: "vídeo do vendedor: baixe pelo app da Shopee e envie no item" | normal: a Shopee exige login para abrir o produto e o FindFlow não faz login; salve o vídeo do anúncio pelo app e coloque em `<dia>/_link/NNN_produto/videos/` (o painel terá o botão na fase L7) |
+| Painel: "Este produto não tem vídeo do vendedor…" | envie o vídeo pela extensão na página do produto (ou escolha "Com IA"); sem vídeo, o modo vendedor monta com as fotos |
+| Extensão: "Código do FindFlow errado" | copie de novo o código na engrenagem → Extensão do navegador e cole nas opções da extensão |
+| Extensão: "Não consegui falar com o FindFlow" | abra o painel (`npm run painel`) neste computador e clique de novo |
+| Painel: "O vídeo com IA não saiu…" | abra o ComfyUI (`run_nvidia_gpu.bat`) e clique em Produzir vídeos de novo |
 | Por link: "não consegui achar o produto no link curto" | abra o link no navegador, copie o link completo do produto e cole de novo |
 | Por link: "produto sem comissão de afiliado" | a API de afiliados não devolve o item (fora do programa): o vídeo pode ser feito, mas sem comissão |
 | `edge-tts falhou` / `Falha na narração` | verifique a internet; teste `python -m edge_tts --version` |
@@ -675,6 +690,22 @@ Este README é atualizado a cada etapa nova.
 ---
 
 ## Histórico de mudanças
+
+### 2026-12-03 — Versão 1.0 (tudo numa branch: v2-1clique)
+- **Junção:** Parte C (realismo, Wan 2.2, fala na câmera, juízes, modo noite) + módulo Link → Vídeo + correção da
+  nota de potencial, numa branch só (`v2-1clique`).
+- **Tela principal nova** (`painel/publico/index.html`): cole links ou use a mineração; cada produto com
+  **Vídeo do vendedor** ou **Com IA**; **▶ Produzir vídeos** com o progresso em cada produto; pronto com miniatura,
+  **Abrir pasta** e **Copiar post**; engrenagem com voz, produzir à noite, modo premium e o código da extensão.
+  A tela antiga continua em "Modo avançado" (`avancado.html`).
+- **Modo vídeo do vendedor:** extensão **Enviar ao FindFlow** (pasta `extensao/`; passiva: só lê a página que você
+  abriu, nunca navega nem pede nada à Shopee) + montagem com a mesma edição da esteira (narração edge-tts, karaokê,
+  títulos com emoji, botão de compra, post), 12 s em 1080x1920. Vídeos de avaliação entram só como referência.
+  Sem vídeo do vendedor: monta com as fotos (movimento suave).
+- **Modo noite (opção a):** 1 imagem por cena, só gancho/benefício/prova animados, juiz de vídeo em 2 rodadas, fala
+  no gancho e na prova — ~22 min por produto (10–11 em 4 h). Limite de uso do Claude no meio da noite: espera a volta
+  se couber na janela e registra no relatório.
+- **Gancho que fala:** com rosto pequeno, a imagem do gancho é refeita até 2x com close forte; senão fica sem fala.
 
 ### 2026-12-02 — Nota de potencial × limite de uso do Claude
 - Na noite de 01/12 o limite de 5 h do Claude estourou às 03:38: as 40 chamadas da nota de potencial falharam em
