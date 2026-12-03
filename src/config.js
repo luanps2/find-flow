@@ -79,6 +79,9 @@ const PADRAO = {
   // Modo teste: produtos de exemplo, roteiro pronto e imagens/clipes de mentira (sem GPU, rápido);
   // não grava no histórico da mineração. Serve para conferir a esteira inteira em poucos minutos.
   modo_teste: false,
+  // MODO NOITE (decisão de 2026-12-02, opção a): ~22 min por produto → 10–11 produtos em 4 h. Vale para
+  // "node src/produzir.js --noite" e para a produção da agenda noturna. Wan 576x1024 continua o mesmo de dia.
+  modo_noite: { ativo: true, variacoes_por_cena: 1, cenas_animadas: 'principais', juiz_rodadas: 2, fala_papeis: ['gancho', 'prova'] },
   // Parte C7 — modo Premium (Google Flow): para os melhores produtos do dia, o Claude escreve o prompt do Flow
   // (Veo 3.1 Lite, 8 s); você gera o vídeo no Flow e solta o mp4 no painel; a esteira edita no padrão do FindFlow.
   premium: { ativo: false, quantidade: 2 },
@@ -233,7 +236,7 @@ const PADRAO = {
       resolucoes: { padrao: [704, 1216], rapida: [512, 896] }, // LTX
       fps: 25, // LTX
       duracao_seg: 3,
-      cenas_animadas: 'todas', // todas | gancho
+      cenas_animadas: 'todas', // todas | principais (gancho, benefício, prova) | gancho
       // juiz de vídeo: o Claude confere 3 quadros de cada clipe (1 chamada por rodada); reprovado → outro seed
       // C5: nota de realismo 1–10; abaixo de nota_minima → outro seed (até rodadas-1 vezes); depois → reprovado
       // ('foto' = foto real do anúncio com zoom suave | 'imagem' = imagem da cena com Ken Burns)

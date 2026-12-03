@@ -28,7 +28,7 @@ import { executarClaude, localizarClaude, pedidoRoteiros } from './claude.js';
 import { escreverRoteiroTeste } from './roteiro_teste.js';
 import { validarRoteiro, ehStoryboard } from './roteiro.js';
 import { imagensFaltando, gerarImagensProduto, lerRoteiro, produtoDeTeste, gravarAjuste, apagarCena, acharImagemCena } from './storyboard.js';
-import { gerarClipesProduto, clipesFaltando, cenasAnimadas } from './clipes.js';
+import { gerarClipesProduto, clipesFaltando, cenasAnimadas, clipesPorProduto } from './clipes.js';
 import { julgarProduto, cenasParaJulgar, jaJulgado, julgarAmbiente, esquecerJuiz } from './juiz.js';
 import { garantirComfy } from './provedores/comfy/cliente.js';
 import { espacoDisco } from './disco.js';
@@ -44,6 +44,20 @@ import { gerarTrilhasProduto, trilhasFaltando } from './musica.js';
 
 const log = criarLog('produzir');
 const trava = criarTrava('producao');
+
+/**
+ * MODO NOITE: pacote mais leve para caber 10–11 produtos em 4 h — 1 imagem por cena, só 3 cenas animadas (gancho,
+ * benefício e prova), juiz de vídeo com 2 rodadas e fala só no gancho e na prova. Muda o cfg recebido e o devolve.
+ */
+export function aplicarModoNoite(cfg) {
+  const n = cfg.modo_noite;
+  if (!n?.ativo) return cfg;
+  cfg.comfy.imagem.variacoes_por_cena = n.variacoes_por_cena ?? 1;
+  cfg.comfy.video.cenas_animadas = n.cenas_animadas ?? 'principais';
+  if (cfg.comfy.video.juiz) cfg.comfy.video.juiz.rodadas = n.juiz_rodadas ?? 2;
+  if (cfg.comfy.video.fala) cfg.comfy.video.fala.papeis = n.fala_papeis ?? ['gancho', 'prova'];
+  return cfg;
+}
 
 export const ETAPAS_PRODUCAO = [
   { id: 'minerar', titulo: 'Minerar produtos e baixar fotos' },
@@ -80,7 +94,7 @@ export function estimarProducao({ cfg, dia, quantidade = null, teste = null }) {
   const alvo = quantidade ?? cfg.mineracao.quantidade;
   const novos = cfg.produzir.minerar && (sim || temShopee()) ? Math.max(0, alvo - existentes.length) : 0;
   const quais = cenasAnimadas(cfg);
-  const porProdutoClipes = quais === 'todas' ? cfg.storyboard.cenas : 1;
+  const porProdutoClipes = clipesPorProduto(quais, cfg.storyboard.cenas);
   const porProdutoImagens = cfg.storyboard.cenas;
 
   let imagens = novos * porProdutoImagens;
@@ -528,7 +542,7 @@ const formatarMinutos = (m) => (m < 60 ? `${Math.round(m)} min` : `${(m / 60).to
 function mostrarEstimativa(e) {
   console.log(`\nEstimativa para ${e.dia}${e.teste ? ' (MODO TESTE — sem GPU)' : ''}:`);
   console.log(`  produtos: ${e.produtos_existentes} no dia + ${e.produtos_novos} a minerar`);
-  console.log(`  imagens: ${e.imagens} · clipes: ${e.clipes} (${e.cenas_animadas === 'gancho' ? 'só o gancho' : 'todas as cenas'})`);
+  console.log(`  imagens: ${e.imagens} · clipes: ${e.clipes} (${{ gancho: 'só o gancho', principais: 'gancho, benefício e prova' }[e.cenas_animadas] ?? 'todas as cenas'})`);
   console.log(`  → deve levar ~${formatarMinutos(e.minutos)} no seu PC`);
   for (const a of e.avisos) console.log(`  ⚠ ${a}`);
 }
@@ -557,7 +571,10 @@ async function main() {
   const cfg = carregarConfig();
   const noite = args.includes('--noite');
   const auto = args.includes('--auto') || noite;
-  if (noite) cfg.comfy.auto_iniciar = true; // de madrugada, abre o ComfyUI sozinho
+  if (noite) {
+    cfg.comfy.auto_iniciar = true; // de madrugada, abre o ComfyUI sozinho
+    aplicarModoNoite(cfg);
+  }
   const teste = args.includes('--teste') ? true : null;
   const qtd = valor('--quantidade') ?? valor('--qtd');
   const quantidade = qtd ? parseInt(qtd, 10) : null;

@@ -38,7 +38,7 @@ export const CAMPOS = [
   { grupo: 'Produção', caminho: 'produzir.pausar_no_storyboard', tipo: 'bool', rotulo: 'Pausar para revisar o storyboard', ajuda: 'Para depois das imagens; você revisa as pranchas e clica em Continuar. Não vale no agendamento.' },
   { grupo: 'Produção', caminho: 'modo_teste', tipo: 'bool', rotulo: 'Modo teste', ajuda: 'Produtos de exemplo e imagens/clipes de mentira, sem usar a placa de vídeo. Não entra no histórico.' },
   // ---- imagens e vídeo ----
-  { grupo: 'Imagens e vídeo', caminho: 'comfy.video.cenas_animadas', inteira: true, tipo: 'opcao', opcoes: ['todas', 'gancho'], rotulo: 'Cenas animadas',
+  { grupo: 'Imagens e vídeo', caminho: 'comfy.video.cenas_animadas', inteira: true, tipo: 'opcao', opcoes: ['todas', 'principais', 'gancho'], rotulo: 'Cenas animadas',
     rotulos: { todas: 'Todas as 6 cenas', gancho: 'Só o gancho (cena 1)' } },
   { grupo: 'Imagens e vídeo', caminho: 'comfy.imagem.qualidade', tipo: 'opcao', opcoes: ['padrao', 'rapida'], rotulo: 'Qualidade das imagens',
     rotulos: { padrao: 'Padrão (1024×1792)', rapida: 'Rápida (768×1344)' } },

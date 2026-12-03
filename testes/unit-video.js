@@ -455,3 +455,25 @@ test('gancho do formato pessoa com rosto pequeno: refaz com close forte até 2x;
   assert.match(p, /tight head-and-shoulders close-up/);
   assert.doesNotMatch(p, /medium close-up from the chest up/);
 });
+
+// ---------------- modo noite (opção a) ----------------
+import { aplicarModoNoite } from '../src/produzir.js';
+import { clipesNecessarios as clipesNoite, clipesPorProduto } from '../src/clipes.js';
+import { configPadrao as cfgPadraoNoite } from '../src/config.js';
+
+test('modo noite: 1 imagem por cena, só gancho/benefício/prova animados, juiz 2 rodadas, fala no gancho e na prova', () => {
+  const cfg = aplicarModoNoite(cfgPadraoNoite());
+  assert.equal(cfg.comfy.imagem.variacoes_por_cena, 1);
+  assert.equal(cfg.comfy.video.cenas_animadas, 'principais');
+  assert.equal(cfg.comfy.video.juiz.rodadas, 2);
+  assert.deepEqual(cfg.comfy.video.fala.papeis, ['gancho', 'prova']);
+  assert.deepEqual(cfg.comfy.video.wan.resolucoes.padrao, [576, 1024], 'Wan 576x1024 também à noite');
+  assert.equal(clipesPorProduto('principais'), 3);
+  const sb = ['gancho', 'problema', 'detalhe', 'beneficio', 'prova', 'cta'].map((papel) => ({ papel }));
+  const roteiro = { storyboard: sb, versoes: [{ id: 'v1', cenas: [1, 2, 3, 4, 5, 6].map((imagem) => ({ imagem })) }, { id: 'v2', cenas: [1, 2, 4, 3, 5, 6].map((imagem) => ({ imagem })) }] };
+  assert.deepEqual(clipesNoite(roteiro, 'principais'), [1, 4, 5]);
+  assert.deepEqual(clipesNoite(roteiro, 'todas'), [1, 2, 3, 4, 5, 6]);
+  const desligado = cfgPadraoNoite();
+  desligado.modo_noite.ativo = false;
+  assert.equal(aplicarModoNoite(desligado).comfy.video.cenas_animadas, 'todas');
+});

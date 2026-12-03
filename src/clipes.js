@@ -18,7 +18,11 @@ import { registrarTempo } from './tempos.js';
 import { lerJson } from './dados.js';
 
 /** Quais cenas viram clipe: "todas" | "gancho". */
-export const cenasAnimadas = (cfg) => (cfg.comfy.video.cenas_animadas === 'gancho' ? 'gancho' : 'todas');
+export const cenasAnimadas = (cfg) => (['gancho', 'principais'].includes(cfg.comfy.video.cenas_animadas) ? cfg.comfy.video.cenas_animadas : 'todas');
+/** Modo noite: só estas cenas viram clipe (as outras ficam com a imagem e movimento suave). */
+export const PAPEIS_PRINCIPAIS = ['gancho', 'beneficio', 'prova'];
+/** Quantos clipes por produto cada opção gera (para a estimativa). */
+export const clipesPorProduto = (quais, cenas = 6) => (quais === 'gancho' ? 1 : quais === 'principais' ? PAPEIS_PRINCIPAIS.length : cenas);
 
 /** Modelo dos clipes: 'wan' (padrão) | 'ltx'. */
 export const modeloVideo = (cfg) => (cfg.comfy.video.modelo === 'ltx' ? 'ltx' : 'wan');
@@ -36,7 +40,11 @@ export function clipesNecessarios(roteiro, quais) {
   const nums = new Set();
   for (const v of lerVersoes(roteiro)) {
     // C6: cena com foto_real usa a foto do anúncio (sem clipe)
-    for (const c of quais === 'gancho' ? v.cenas.slice(0, 1) : v.cenas) if (c.imagem != null && c.foto_real == null) nums.add(Number(c.imagem));
+    for (const c of quais === 'gancho' ? v.cenas.slice(0, 1) : v.cenas) {
+      if (c.imagem == null || c.foto_real != null) continue;
+      if (quais === 'principais' && !PAPEIS_PRINCIPAIS.includes(roteiro.storyboard?.[Number(c.imagem) - 1]?.papel)) continue;
+      nums.add(Number(c.imagem));
+    }
   }
   return [...nums].sort((a, b) => a - b);
 }
