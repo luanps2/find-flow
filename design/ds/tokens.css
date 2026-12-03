@@ -1,0 +1,96 @@
+/* ============================================================
+   Design system FindFlow + ShoVideo — tokens (única fonte de cor, tipo, espaço, raio e sombra)
+   Tema escuro: base #121417 · Tema claro: base #F7F7F8 · Destaque: laranja Shopee #EE4D2D (com moderação)
+   Contraste conferido (WCAG AA): textos ≥ 4,5:1; botão primário branco sobre #D63E1D = 4,6:1.
+   ============================================================ */
+
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 300 700; font-display: swap;
+  src: url(fontes/space-grotesk-latin-wght-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 300 700; font-display: swap;
+  src: url(fontes/space-grotesk-latin-ext-wght-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url(fontes/inter-latin-wght-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url(fontes/inter-latin-ext-wght-normal.woff2) format("woff2"); unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+:root {
+  /* ---- tipografia ---- */
+  --fonte-titulo: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --fonte-texto: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --t-12: 12px; --t-13: 13px; --t-14: 14px; --t-16: 16px; --t-18: 18px; --t-20: 20px;
+  --t-24: 24px; --t-32: 32px; --t-44: 44px;
+  --peso-texto: 400; --peso-medio: 500; --peso-titulo: 600; --peso-forte: 700;
+
+  /* ---- espaço (grade de 4 px) ---- */
+  --esp-1: 4px; --esp-2: 8px; --esp-3: 12px; --esp-4: 16px; --esp-5: 20px; --esp-6: 24px;
+  --esp-8: 32px; --esp-10: 40px; --esp-12: 48px; --esp-16: 64px;
+
+  /* ---- raios ---- */
+  --raio-campo: 10px; --raio-card: 14px; --raio-grande: 16px; --raio-pilula: 999px;
+
+  /* ---- movimento ---- */
+  --rapido: 150ms; --medio: 220ms; --curva: cubic-bezier(.2, .7, .2, 1);
+
+  /* ---- marca (iguais nos dois temas) ---- */
+  --laranja: #EE4D2D;          /* cor da marca: marcas, barras, anel de potencial */
+  --botao-primario: #D63E1D;   /* fundo do botão primário (branco sobre ele = 4,6:1) */
+  --botao-primario-hover: #BF3318;
+  --sobre-primario: #FFFFFF;
+
+  /* ---- tema claro (padrão) ---- */
+  color-scheme: light;
+  --fundo: #F7F7F8;
+  --superficie: #FFFFFF;
+  --superficie-2: #F1F2F4;     /* faixas, campos, trilhas */
+  --superficie-elevada: #FFFFFF;
+  --segmento-ativo: #FFFFFF;
+  --borda: #E3E4E7;
+  --borda-forte: #CDD0D5;
+  --texto: #17191C;
+  --texto-2: #5E636B;
+  --texto-3: #80858D;          /* só para texto grande ou ícones */
+  --laranja-texto: #C8381B;    /* laranja para texto pequeno (5,2:1) */
+  --laranja-suave: #FDEDE8;    /* fundo de selo/realce */
+  --ok: #178347; --ok-suave: #E6F4EC;
+  --alerta: #9A6408; --alerta-suave: #FBF1DE;
+  --erro: #C42E2E; --erro-suave: #FBE9E9;
+  --foco: #D63E1D;
+  --sombra-1: 0 1px 2px rgba(23, 25, 28, .06), 0 1px 1px rgba(23, 25, 28, .04);
+  --sombra-2: 0 8px 24px -8px rgba(23, 25, 28, .14), 0 2px 6px rgba(23, 25, 28, .05);
+  --veu: rgba(23, 25, 28, .42);
+  /* gráficos (paleta validada do método dataviz, ordem fixa) */
+  --serie-1: #257de0; --serie-2: #f47230; --serie-3: #00b894; --serie-4: #f2a600; --serie-5: #ee7fac;
+  --grade-grafico: #ECEDF0;
+}
+
+/* ---- tema escuro: pelo sistema, a não ser que o usuário tenha escolhido o claro ---- */
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-tema="claro"])) {
+    color-scheme: dark;
+    --fundo: #121417; --superficie: #1A1D21; --superficie-2: #22262B; --superficie-elevada: #22262B; --segmento-ativo: #343941;
+    --borda: #2C3036; --borda-forte: #3A3F46;
+    --texto: #ECEDEF; --texto-2: #A0A5AD; --texto-3: #8B9099;
+    --laranja-texto: #FF8466; --laranja-suave: #3A211B;
+    --ok: #3DD07F; --ok-suave: #16301F; --alerta: #F2B544; --alerta-suave: #33280F; --erro: #FF7A7A; --erro-suave: #3A1C1C;
+    --foco: #FF8466;
+    --sombra-1: 0 0 0 1px rgba(255, 255, 255, .02);
+    --sombra-2: 0 12px 32px -12px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .03);
+    --veu: rgba(0, 0, 0, .6);
+    --serie-1: #338ced; --serie-2: #e76624; --serie-3: #00a888; --serie-4: #d28e05; --serie-5: #e24d8b;
+    --grade-grafico: #262A30;
+  }
+}
+:root[data-tema="escuro"] {
+  color-scheme: dark;
+  --fundo: #121417; --superficie: #1A1D21; --superficie-2: #22262B; --superficie-elevada: #22262B; --segmento-ativo: #343941;
+  --borda: #2C3036; --borda-forte: #3A3F46;
+  --texto: #ECEDEF; --texto-2: #A0A5AD; --texto-3: #8B9099;
+  --laranja-texto: #FF8466; --laranja-suave: #3A211B;
+  --ok: #3DD07F; --ok-suave: #16301F; --alerta: #F2B544; --alerta-suave: #33280F; --erro: #FF7A7A; --erro-suave: #3A1C1C;
+  --foco: #FF8466;
+  --sombra-1: 0 0 0 1px rgba(255, 255, 255, .02);
+  --sombra-2: 0 12px 32px -12px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .03);
+  --veu: rgba(0, 0, 0, .6);
+  --serie-1: #338ced; --serie-2: #e76624; --serie-3: #00a888; --serie-4: #d28e05; --serie-5: #e24d8b;
+  --grade-grafico: #262A30;
+}

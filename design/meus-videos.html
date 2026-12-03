@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meus vídeos · FindFlow</title>
+  <link rel="stylesheet" href="ds/tokens.css">
+  <link rel="stylesheet" href="ds/base.css">
+  <link rel="stylesheet" href="ds/telas.css">
+  <script src="ds/icones.js"></script>
+  <script src="ds/dados.js"></script>
+  <script src="ds/shell.js"></script>
+</head>
+<body data-app="findflow" data-pagina="videos">
+<div id="moldura">
+  <main class="principal">
+    <div class="topo-pagina">
+      <div class="titulo"><h1>Meus vídeos</h1><p>Os vídeos do FindFlow e do ShoVideo, prontos para postar.</p></div>
+    </div>
+    <div class="filtros" role="group" aria-label="Filtros">
+      <div class="segmentado" role="group" aria-label="Situação">
+        <button type="button" aria-pressed="true">Não postados <span class="texto-2 num">5</span></button>
+        <button type="button" aria-pressed="false">Postados <span class="texto-2 num">3</span></button>
+        <button type="button" aria-pressed="false">Todos</button>
+      </div>
+      <label class="sr" for="origem">Origem</label>
+      <select class="campo" id="origem"><option>FindFlow e ShoVideo</option><option>Só FindFlow</option><option>Só ShoVideo</option></select>
+      <label class="sr" for="nicho">Nicho</label>
+      <select class="campo" id="nicho"><option>Todos os nichos</option><option>Casa</option><option>Moda</option><option>Beleza</option></select>
+      <label class="sr" for="data">Data</label>
+      <select class="campo" id="data"><option>Últimos 7 dias</option><option>Hoje</option><option>Últimos 30 dias</option></select>
+    </div>
+    <div class="grade-videos" id="grade"></div>
+  </main>
+</div>
+<div class="toast" role="status"><i data-i="circle-check" data-t="18"></i>Post copiado. Cole no app junto com o vídeo.</div>
+<script>
+(function () {
+  document.getElementById('grade').innerHTML = DADOS.videos.map(function (v, i) {
+    var p = produto(v.produto);
+    return '<article class="video' + (v.postado ? ' postado' : '') + '">' +
+      '<div class="video-capa"><img src="' + v.capa + '" alt="" loading="lazy">' +
+        '<div class="video-topo"><span class="selo selo-flutuante">' + v.origem + '</span>' + (v.postado ? '<span class="selo ok selo-flutuante"><i data-i="check" data-t="13"></i>Postado</span>' : '') + '</div>' +
+        '<button class="video-play" type="button" aria-label="Assistir"' + (i === 1 ? ' style="opacity:1"' : '') + '><span><i data-i="play" data-t="24"></i></span></button>' +
+        '<span class="video-dur">' + v.dur + '</span></div>' +
+      '<div class="video-corpo">' +
+        '<p class="video-nome">' + esc(p.nome) + '</p>' +
+        '<p class="video-quando num">' + v.quando + '</p>' +
+        '<div class="link-afiliado"><code>' + p.link + '</code><button class="botao-icone pequeno" type="button" aria-label="Copiar link" title="Copiar link"><i data-i="copy" data-t="16"></i></button></div>' +
+        '<div class="video-acoes">' +
+          '<button class="botao pequeno" type="button"' + (i === 0 ? ' style="border-color:var(--ok);color:var(--ok)"' : '') + '><i data-i="' + (i === 0 ? 'check' : 'clipboard-paste') + '" data-t="16"></i><span>' + (i === 0 ? 'Copiado' : 'Copiar post') + '</span></button>' +
+          '<button class="botao-icone pequeno contorno" type="button" aria-label="Abrir pasta" title="Abrir pasta"><i data-i="folder-open" data-t="16"></i></button>' +
+          '<button class="botao-icone pequeno contorno" type="button" aria-label="Baixar" title="Baixar"><i data-i="download" data-t="16"></i></button>' +
+        '</div>' +
+        '<div class="video-acoes">' +
+          (v.postado ? '<button class="botao pequeno fantasma" type="button"><i data-i="rotate-ccw" data-t="16"></i><span>Desmarcar postado</span></button>' : '<button class="botao pequeno" type="button"><i data-i="circle-check" data-t="16"></i><span>Marcar como postado</span></button>') +
+          '<button class="botao-icone pequeno contorno" type="button" aria-label="Apagar" title="Apagar"><i data-i="trash-2" data-t="16"></i></button>' +
+        '</div>' +
+      '</div></article>';
+  }).join('');
+})();
+</script>
+</body>
+</html>

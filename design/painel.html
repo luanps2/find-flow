@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel · FindFlow</title>
+  <link rel="stylesheet" href="ds/tokens.css">
+  <link rel="stylesheet" href="ds/base.css">
+  <link rel="stylesheet" href="ds/telas.css">
+  <script src="ds/icones.js"></script>
+  <script src="ds/dados.js"></script>
+  <script src="ds/shell.js"></script>
+</head>
+<body data-app="findflow" data-pagina="painel">
+<div id="moldura">
+  <main class="principal">
+    <div class="topo-pagina">
+      <div class="titulo"><h1>Painel</h1><p>Como está a sua produção e o seu computador.</p></div>
+      <div class="segmentado" role="group" aria-label="Período">
+        <button type="button" aria-pressed="false">7 dias</button><button type="button" aria-pressed="true">30 dias</button><button type="button" aria-pressed="false">90 dias</button>
+      </div>
+    </div>
+
+    <section class="kpis" aria-label="Resumo">
+      <div class="cartao kpi"><div class="kpi-rotulo"><i data-i="clapperboard" data-t="16"></i>Vídeos gerados</div><div class="kpi-valor num">4<small>hoje</small></div><div class="kpi-rodape num"><span class="sobe">23</span> nesta semana</div></div>
+      <div class="cartao kpi"><div class="kpi-rotulo"><i data-i="store" data-t="16"></i>Na vitrine</div><div class="kpi-valor num">48</div><div class="kpi-rodape">de lojas oficiais</div></div>
+      <div class="cartao kpi"><div class="kpi-rotulo"><i data-i="scan-search" data-t="16"></i>Novos na busca</div><div class="kpi-valor num">14</div><div class="kpi-rodape">hoje às 09:12</div></div>
+      <div class="cartao kpi"><div class="kpi-rotulo"><i data-i="trending-up" data-t="16"></i>Comissão média</div><div class="kpi-valor num">10,4<small>%</small></div><div class="kpi-rodape num">R$ 12,80 por venda</div></div>
+      <div class="cartao kpi"><div class="kpi-rotulo"><i data-i="clock" data-t="16"></i>Tempo por vídeo</div><div class="kpi-valor num">21<small>min</small></div><div class="kpi-rodape">com IA · 1 min no ShoVideo</div></div>
+      <div class="cartao kpi"><div class="kpi-rotulo"><i data-i="circle-check" data-t="16"></i>Para postar</div><div class="kpi-valor num">7</div><div class="kpi-rodape"><a href="meus-videos.html">Ver vídeos</a></div></div>
+    </section>
+
+    <section class="linha-graficos">
+      <div class="cartao">
+        <div class="cartao-cab"><h2>Vídeos gerados por dia</h2><span class="texto-2 num">131 em 30 dias</span></div>
+        <div class="cartao-corpo grafico" id="linha"></div>
+      </div>
+      <div class="cartao">
+        <div class="cartao-cab"><h2>Vídeos por nicho</h2></div>
+        <div class="cartao-corpo rosca" id="rosca"></div>
+      </div>
+    </section>
+
+    <section class="linha-saude">
+      <div class="cartao">
+        <div class="cartao-cab"><h2>Espaço livre no C:</h2></div>
+        <div class="cartao-corpo medidor" id="medidor"></div>
+      </div>
+      <div class="cartao">
+        <div class="cartao-cab"><h2>Saúde do sistema</h2></div>
+        <div class="cartao-corpo">
+          <ul class="lista-saude">
+            <li><span class="ponto"></span>ComfyUI<span class="valor">ligado</span></li>
+            <li><span class="ponto"></span>Placa de vídeo (RTX 4070)<span class="valor num">9,1 de 12 GB livres</span></li>
+            <li><span class="ponto alerta"></span>Limite do Claude<span class="valor num">volta às 05:40</span></li>
+            <li><span class="ponto"></span>Fila de produção<span class="valor num">3 · ~45 min</span></li>
+            <li><span class="ponto desl"></span>HD externo (J:)<span class="valor">desconectado</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="cartao">
+        <div class="cartao-cab"><h2>Ganhos na Shopee</h2><span class="selo">Em breve</span></div>
+        <div class="cartao-corpo ganhos-vazio">
+          <div class="ganhos-linhas">
+            <div><span>Cliques</span><b class="num">—</b></div>
+            <div><span>Vendas</span><b class="num">—</b></div>
+            <div><span>Comissão ganha</span><b class="num">—</b></div>
+          </div>
+          <p class="texto-2">Cliques, vendas e comissão por produto aparecem aqui quando o relatório de conversões da Shopee Afiliados estiver ligado.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="cartao">
+      <div class="cartao-cab"><h2>Últimos vídeos</h2><a class="botao fantasma pequeno" href="meus-videos.html">Ver todos<i data-i="chevron-right" data-t="16"></i></a></div>
+      <div class="cartao-corpo rolagem-tabela">
+        <table class="tabela" id="tabela">
+          <thead><tr><th>Produto</th><th>Link</th><th>Origem</th><th>Situação</th><th>Data</th><th class="direita">Ações</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  // ---------- linha: vídeos por dia (30 dias), uma série ----------
+  var serie = [2,3,1,4,3,5,2,0,3,4,6,5,3,4,2,5,6,4,7,5,3,6,8,5,4,7,6,5,9,4];
+  var movel = innerWidth < 700, W = movel ? 340 : 760, H = movel ? 200 : 240, m = { l: 26, r: 8, t: 12, b: 28 }, max = 10;
+  var x = function (i) { return m.l + i * (W - m.l - m.r) / (serie.length - 1); };
+  var y = function (v) { return m.t + (1 - v / max) * (H - m.t - m.b); };
+  var g = '';
+  [0, 5, 10].forEach(function (v) { g += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="var(--grade-grafico)" stroke-width="1"/><text x="' + (m.l - 8) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + '</text>'; });
+  (movel ? ['04/11', '', '18/11', '', '03/12'] : ['04/11', '11/11', '18/11', '25/11', '03/12']).forEach(function (d, k) { var i = [0, 7, 14, 21, 29][k]; g += '<text x="' + x(i) + '" y="' + (H - 6) + '" text-anchor="' + (k === 4 ? 'end' : k === 0 ? 'start' : 'middle') + '">' + d + '</text>'; });
+  var pts = serie.map(function (v, i) { return x(i).toFixed(1) + ',' + y(v).toFixed(1); }).join(' ');
+  var area = 'M' + x(0) + ',' + y(0) + ' L' + pts.split(' ').join(' L') + ' L' + x(serie.length - 1) + ',' + y(0) + 'Z';
+  var hi = 28; // ponto em destaque (como no passar do mouse)
+  g += '<path d="' + area + '" fill="var(--laranja)" opacity=".08"/>';
+  g += '<polyline points="' + pts + '" fill="none" stroke="var(--laranja)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+  g += '<line x1="' + x(hi) + '" x2="' + x(hi) + '" y1="' + m.t + '" y2="' + y(0) + '" stroke="var(--borda-forte)" stroke-dasharray="3 3"/>';
+  g += '<circle cx="' + x(hi) + '" cy="' + y(serie[hi]) + '" r="5" fill="var(--laranja)" stroke="var(--superficie)" stroke-width="2"/>';
+  document.getElementById('linha').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Vídeos gerados por dia nos últimos 30 dias; máximo de 9 em 02/12">' + g + '</svg>' +
+    (movel ? '' : '<div class="dica-grafico" style="left:calc(' + (x(hi) / W * 100) + '% + 0px);top:' + (y(serie[hi]) / H * 100) + '%"><b class="num">9 vídeos</b>terça, 02/12</div>');
+
+  // ---------- rosca: vídeos por nicho ----------
+  var nichos = [['Casa', 46, 'var(--serie-1)'], ['Moda', 38, 'var(--serie-2)'], ['Beleza', 27, 'var(--serie-3)'], ['Eletrônicos', 12, 'var(--serie-4)'], ['Outros', 8, 'var(--serie-5)']];
+  var total = nichos.reduce(function (s, n) { return s + n[1]; }, 0), r = 62, c = 2 * Math.PI * r, acc = 0, arcos = '';
+  nichos.forEach(function (n) {
+    var len = c * n[1] / total;
+    arcos += '<circle cx="78" cy="78" r="' + r + '" fill="none" stroke="' + n[2] + '" stroke-width="18" stroke-dasharray="' + Math.max(len - 2, 0).toFixed(1) + ' ' + c.toFixed(1) + '" stroke-dashoffset="' + (-acc).toFixed(1) + '" transform="rotate(-90 78 78)"><title>' + n[0] + ': ' + n[1] + '</title></circle>';
+    acc += len;
+  });
+  document.getElementById('rosca').innerHTML = '<svg viewBox="0 0 156 156" role="img" aria-label="Vídeos por nicho">' + arcos +
+    '<text x="78" y="76" text-anchor="middle" style="font:600 26px var(--fonte-titulo);fill:var(--texto)">' + total + '</text><text x="78" y="96" text-anchor="middle">vídeos</text></svg>' +
+    '<ul class="legenda">' + nichos.map(function (n) { return '<li><i style="background:' + n[2] + '"></i>' + n[0] + '<b>' + n[1] + '</b></li>'; }).join('') + '</ul>';
+
+  // ---------- medidor: espaço livre no C: (alerta abaixo de 30 GB) ----------
+  var livre = 41, totalDisco = 476, limite = 30;
+  var R = 90, cx = 110, cy = 104, arco = function (de, ate) {
+    var a0 = Math.PI * (1 - de), a1 = Math.PI * (1 - ate);
+    return 'M' + (cx + R * Math.cos(a0)).toFixed(1) + ',' + (cy - R * Math.sin(a0)).toFixed(1) + ' A' + R + ',' + R + ' 0 0 1 ' + (cx + R * Math.cos(a1)).toFixed(1) + ',' + (cy - R * Math.sin(a1)).toFixed(1);
+  };
+  var escala = 120; // o medidor vai de 0 a 120 GB livres (acima disso fica cheio)
+  var f = Math.min(livre / escala, 1), fl = limite / escala, aL = Math.PI * (1 - fl);
+  document.getElementById('medidor').innerHTML =
+    '<svg viewBox="0 0 220 120" role="img" aria-label="' + livre + ' GB livres no disco C; alerta abaixo de ' + limite + ' GB">' +
+      '<path d="' + arco(0, 1) + '" fill="none" stroke="var(--superficie-2)" stroke-width="16" stroke-linecap="round"/>' +
+      '<path d="' + arco(0, f) + '" fill="none" stroke="var(--alerta)" stroke-width="16" stroke-linecap="round"/>' +
+      '<line x1="' + (cx + (R - 14) * Math.cos(aL)) + '" y1="' + (cy - (R - 14) * Math.sin(aL)) + '" x2="' + (cx + (R + 14) * Math.cos(aL)) + '" y2="' + (cy - (R + 14) * Math.sin(aL)) + '" stroke="var(--erro)" stroke-width="2"/>' +
+      '<text x="' + (cx + (R + 22) * Math.cos(aL) - 4) + '" y="' + (cy - (R + 22) * Math.sin(aL)) + '" text-anchor="end">30</text>' +
+    '</svg>' +
+    '<div class="medidor-valor num">' + livre + ' <small>GB livres</small></div>' +
+    '<p class="medidor-nota"><span class="selo alerta"><i data-i="triangle-alert" data-t="13"></i>Perto do limite</span><br>Abaixo de 30 GB a produção pausa. Cada vídeo com IA usa ~1,2 GB até ser movido para o HD.</p>';
+
+  // ---------- tabela ----------
+  var sit = [['ok', 'Pronto'], ['ok', 'Pronto'], ['', 'Postado'], ['', 'Postado'], ['alerta', 'Produzindo · 3/6'], ['erro', 'Falhou: ComfyUI fechado']];
+  var linhas = [[1, 'FindFlow', 'Hoje, 00:51'], [8, 'FindFlow', 'Hoje, 00:12'], [1, 'ShoVideo', 'Ontem, 22:40'], [8, 'FindFlow', 'Ontem, 03:18'], [4, 'FindFlow', 'agora'], [2, 'FindFlow', 'Ontem, 02:10']];
+  document.querySelector('#tabela tbody').innerHTML = linhas.map(function (l, i) {
+    var p = produto(l[0]);
+    return '<tr><td><div class="mini-prod"><img src="' + p.foto + '" alt=""><span>' + esc(p.nome) + '</span></div></td>' +
+      '<td><div class="link-afiliado"><code>' + p.link + '</code><button class="botao-icone pequeno" type="button" aria-label="Copiar link"><i data-i="copy" data-t="16"></i></button></div></td>' +
+      '<td>' + l[1] + '</td><td><span class="selo ' + sit[i][0] + '">' + sit[i][1] + '</span></td><td class="num texto-2">' + l[2] + '</td>' +
+      '<td class="direita"><button class="botao-icone pequeno" type="button" aria-label="Abrir pasta"><i data-i="folder-open" data-t="16"></i></button><button class="botao-icone pequeno" type="button" aria-label="Copiar post"><i data-i="clipboard-paste" data-t="16"></i></button>' +
+      (sit[i][0] === 'erro' ? '<button class="botao pequeno" type="button"><i data-i="rotate-ccw" data-t="14"></i>Tentar de novo</button>' : '') + '</td></tr>';
+  }).join('');
+})();
+</script>
+</body>
+</html>

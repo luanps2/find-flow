@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Início · FindFlow</title>
+  <link rel="stylesheet" href="ds/tokens.css">
+  <link rel="stylesheet" href="ds/base.css">
+  <link rel="stylesheet" href="ds/telas.css">
+  <script src="ds/icones.js"></script>
+  <script src="ds/dados.js"></script>
+  <script src="ds/shell.js"></script>
+</head>
+<body data-app="findflow" data-pagina="inicio">
+<div id="moldura">
+  <main class="principal">
+    <div class="topo-pagina topo-inicio">
+      <form class="campo campo-link" onsubmit="return false">
+        <i data-i="link"></i>
+        <label class="sr" for="por-link">Adicionar produto por link</label>
+        <input id="por-link" placeholder="Adicionar por link: cole o link de um produto da Shopee">
+        <button class="botao pequeno" type="submit">Adicionar</button>
+      </form>
+      <button class="botao" type="button"><i data-i="refresh-cw"></i>Buscar novidades agora</button>
+    </div>
+
+    <section class="hero" aria-labelledby="t-hero" id="hero"></section>
+
+    <section aria-labelledby="t-vitrine" class="vitrine">
+      <div class="vitrine-cab">
+        <h2 id="t-vitrine">Lançamentos de lojas oficiais</h2>
+        <div class="ordenar">
+          <label class="sr" for="ordem">Ordenar</label>
+          <select class="campo" id="ordem"><option>Mais novo</option><option>Maior comissão</option><option>Menos vendas</option><option>Maior potencial</option></select>
+          <label class="sr" for="faixa">Faixa de preço</label>
+          <select class="campo" id="faixa"><option>Qualquer preço</option><option>Até R$ 50</option><option>R$ 50 a R$ 150</option><option>R$ 150 a R$ 500</option><option>Acima de R$ 500</option></select>
+        </div>
+      </div>
+      <div class="chips rolagem" role="group" aria-label="Nicho" id="nichos"></div>
+      <div class="grade-produtos" id="grade"></div>
+    </section>
+
+    <section class="faixa-busca" aria-label="Busca de novidades">
+      <div class="faixa-icone"><i data-i="scan-search" data-t="22"></i></div>
+      <div class="faixa-texto">
+        <h3>A busca de novidades só roda quando você pede</h3>
+        <p>Última busca hoje às 09:12: 14 produtos novos de lojas oficiais. Para buscar sozinho toda noite, ligue o agendamento nas Configurações.</p>
+      </div>
+      <button class="botao primario" type="button"><i data-i="refresh-cw"></i>Buscar novidades agora</button>
+    </section>
+
+    <footer class="rodape">
+      <span>FindFlow · tudo roda no seu computador</span>
+      <span>Preços e comissões da Shopee Afiliados, atualizados na última busca</span>
+    </footer>
+  </main>
+</div>
+
+<div class="barra-selecao" role="region" aria-label="Seleção">
+  <span><b class="num">2</b> selecionados</span>
+  <button class="botao fantasma pequeno" type="button">Limpar</button>
+  <button class="botao primario" type="button"><i data-i="clapperboard"></i>Gerar selecionados (2)</button>
+</div>
+
+<script>
+(function () {
+  var D = window.DADOS, P = D.produtos;
+  var h = P[0];
+  var ganho = function (p) { return window.reais(p.preco * p.comissao / 100); };
+  document.getElementById('hero').innerHTML =
+    '<div class="hero-texto">' +
+      '<p class="hero-sobre"><i data-i="badge-check" data-t="16"></i>Novidades de lojas oficiais</p>' +
+      '<h1 id="t-hero">' + esc(h.nome) + '</h1>' +
+      '<p class="hero-loja">' + esc(h.loja) + ' · lançado há ' + h.dias + ' dias · só ' + h.vendas + ' vendas até agora</p>' +
+      '<dl class="hero-numeros">' +
+        '<div><dt>Preço</dt><dd class="num">' + reais(h.preco) + '</dd></div>' +
+        '<div><dt>Sua comissão</dt><dd class="num">' + ganho(h) + ' <small>' + h.comissao + '%</small></dd></div>' +
+        '<div><dt>Nota</dt><dd class="num">' + h.nota.toString().replace('.', ',') + '</dd></div>' +
+      '</dl>' +
+      '<div class="hero-acoes">' +
+        '<button class="botao primario grande" type="button"><i data-i="clapperboard"></i>Gerar vídeo</button>' +
+        '<button class="botao grande hero-sec" type="button"><i data-i="smartphone"></i>Abrir no ShoVideo</button>' +
+      '</div>' +
+      '<div class="link-afiliado hero-link"><i data-i="link" data-t="16"></i><code>' + h.link + '</code><button class="botao pequeno hero-sec" type="button"><i data-i="copy" data-t="16"></i>Copiar link</button></div>' +
+    '</div>' +
+    '<div class="hero-foto">' +
+      '<img src="' + h.foto + '" alt="' + esc(h.nome) + '">' +
+      '<div class="hero-potencial">' + anelPotencial(h.potencial, 64) + '<span>Maior potencial<br>da última busca</span></div>' +
+    '</div>';
+
+  document.getElementById('nichos').innerHTML = D.nichos.map(function (n, i) {
+    return '<button class="chip" type="button" aria-pressed="' + (i === 0) + '">' + n[0] + ' <span class="n">' + n[1] + '</span></button>';
+  }).join('');
+
+  var selecionados = [1, 4];
+  document.getElementById('grade').innerHTML = P.slice(1).map(function (p) {
+    var sel = selecionados.indexOf(p.id) >= 0;
+    var selos = (p.dias <= 3 ? '<span class="selo novo selo-flutuante">Novo</span>' : '') +
+      (p.vendas < 30 ? '<span class="selo selo-flutuante">Poucas vendas</span>' : '');
+    return '<article class="produto' + (sel ? ' selecionado' : '') + '">' +
+      '<div class="produto-foto"><img src="' + p.foto + '" alt="" loading="lazy">' +
+        '<label class="produto-marcar"><span class="sr">Selecionar ' + esc(p.nome) + '</span><input type="checkbox" class="marcar"' + (sel ? ' checked' : '') + '></label>' +
+        '<div class="selos produto-selos">' + selos + '</div></div>' +
+      '<div class="produto-corpo">' +
+        '<p class="produto-loja"><span class="selo oficial" title="Loja oficial"><i data-i="badge-check" data-t="13"></i>Loja oficial</span><span>' + esc(p.loja.replace(/ Oficial$/, '')) + '</span></p>' +
+        '<h3 class="produto-nome">' + esc(p.nome) + '</h3>' +
+        '<p class="produto-meta num">' + p.vendas + ' vendas · lançado há ' + p.dias + ' dia' + (p.dias > 1 ? 's' : '') + '</p>' +
+        '<div class="produto-preco"><span class="num">' + reais(p.preco) + '</span>' + anelPotencial(p.potencial, 36) + '</div>' +
+        '<p class="produto-ganho num">Comissão <b>' + ganho(p) + '</b> · ' + p.comissao + '%</p>' +
+        '<div class="link-afiliado"><code>' + p.link + '</code><button class="botao-icone pequeno" type="button" aria-label="Copiar link" title="Copiar link"><i data-i="copy" data-t="16"></i></button></div>' +
+        '<div class="produto-acoes">' +
+          '<button class="botao primario pequeno" type="button">Gerar este</button>' +
+          '<button class="botao-icone pequeno contorno" type="button" aria-label="Abrir no ShoVideo" title="Abrir no ShoVideo"><i data-i="smartphone" data-t="16"></i></button>' +
+          '<button class="botao-icone pequeno contorno" type="button" aria-label="Ver na Shopee" title="Ver na Shopee"><i data-i="external-link" data-t="16"></i></button>' +
+          '<button class="botao-icone pequeno contorno" type="button" aria-label="Ignorar" title="Ignorar"><i data-i="eye-off" data-t="16"></i></button>' +
+        '</div>' +
+      '</div></article>';
+  }).join('');
+})();
+</script>
+</body>
+</html>

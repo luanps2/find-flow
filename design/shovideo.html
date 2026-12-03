@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Novo vídeo · ShoVideo</title>
+  <link rel="stylesheet" href="ds/tokens.css">
+  <link rel="stylesheet" href="ds/base.css">
+  <link rel="stylesheet" href="ds/telas.css">
+  <script src="ds/icones.js"></script>
+  <script src="ds/dados.js"></script>
+  <script src="ds/shell.js"></script>
+</head>
+<body data-app="shovideo" data-pagina="novo">
+<div id="moldura">
+  <main class="principal">
+    <div class="sv">
+      <h1>Qual produto vamos transformar em vídeo?</h1>
+      <p class="sv-sub">Cole o link e o ShoVideo monta de 1 a 6 vídeos com as cenas reais do produto.</p>
+
+      <!-- 1. link -->
+      <section class="cartao sv-bloco" aria-label="Link do produto">
+        <label class="sr" for="link">Link do produto</label>
+        <div class="campo sv-link">
+          <i data-i="link"></i>
+          <input id="link" value="https://br.shp.ee/4Lq9ZtRm" inputmode="url" autocomplete="off">
+          <button class="botao pequeno fantasma" type="button"><i data-i="eraser" data-t="16"></i>Limpar</button>
+          <button class="botao pequeno" type="button"><i data-i="clipboard-paste" data-t="16"></i>Colar</button>
+        </div>
+        <p class="dica">Na Shopee, abra o produto e toque em Compartilhar › Copiar link.</p>
+        <div class="sv-produto">
+          <img src="img/produto1.jpg" alt="">
+          <div class="sv-produto-info">
+            <span class="nome">Camisa Cropped Feminina Manga com Babado em Viscolinho</span>
+            <span class="texto-2" style="font-size:13px">Malwee Oficial</span>
+            <div class="link-afiliado"><i data-i="link" data-t="14"></i><code>s.shopee.com.br/4Lq9ZtRm</code><button class="botao-icone pequeno" type="button" aria-label="Copiar link" title="Copiar link"><i data-i="copy" data-t="16"></i></button></div>
+          </div>
+        </div>
+        <p class="sv-status" role="status"><i data-i="circle-check" data-t="18"></i>Pronto para gerar <span>6 cenas do vendedor e 3 de avaliações</span></p>
+      </section>
+
+      <section class="cartao sv-bloco" id="progresso" hidden aria-label="Gerando">
+        <h2 style="margin-bottom:16px">Gerando 3 vídeos</h2>
+        <ul class="progresso-lista" aria-live="polite">
+          <li><b>Vídeo 1</b><span class="etapa pronto">Vídeo pronto</span><div class="barra-prog"><span style="width:100%;background:var(--ok)"></span></div>
+            <div class="pronto-arquivo"><i data-i="film" data-t="16"></i><span>shovideo_camisa-cropped_01.mp4</span><a href="shovideo-videos.html" style="margin-left:auto">Ver nos Meus vídeos</a></div></li>
+          <li><b>Vídeo 2</b><span class="etapa num">Montando o vídeo 55%</span><div class="barra-prog"><span style="width:55%"></span></div></li>
+          <li><b>Vídeo 3 · só música</b><span class="etapa num">Escolhendo as cenas 15%</span><div class="barra-prog"><span style="width:15%"></span></div></li>
+        </ul>
+      </section>
+
+      <!-- 2. opções principais -->
+      <section class="cartao sv-bloco" aria-label="Opções">
+        <div class="sv-linha">
+          <span class="sv-linha-icone"><i data-i="store"></i></span>
+          <div class="info"><b>Conta da Shopee</b><span class="sv-conectada"><i data-i="circle-check" data-t="14"></i>Shopee conectada</span></div>
+          <button class="botao pequeno fantasma" type="button"><i data-i="log-out" data-t="16"></i>Desconectar</button>
+        </div>
+        <div class="sv-linha">
+          <span class="sv-linha-icone"><i data-i="monitor"></i></span>
+          <div class="info"><b>Qualidade</b><span>HD fica mais nítido e demora um pouco mais.</span></div>
+          <div class="segmentado" role="group" aria-label="Qualidade">
+            <button type="button" aria-pressed="false">Padrão 720p</button><button type="button" aria-pressed="true">HD 1080p</button>
+          </div>
+        </div>
+        <div class="sv-linha">
+          <span class="sv-linha-icone"><i data-i="shield-check"></i></span>
+          <label class="info" for="anti"><b>Sistema anti-punição</b><span>Mostra a foto real do produto no canto do vídeo para a plataforma reconhecer o item.</span></label>
+          <span class="chave"><input type="checkbox" id="anti" checked></span>
+        </div>
+        <div class="sv-linha">
+          <span class="sv-linha-icone"><i data-i="list-video"></i></span>
+          <div class="info"><b>Quantos vídeos</b><span>Cada um sai diferente: cenas, gancho, roteiro e voz. Um deles só com música.</span></div>
+          <div class="segmentado quantidade" role="group" aria-label="Quantidade de vídeos">
+            <button type="button" aria-pressed="false">1</button><button type="button" aria-pressed="false">2</button><button type="button" aria-pressed="true">3</button><button type="button" aria-pressed="false">4</button><button type="button" aria-pressed="false">5</button><button type="button" aria-pressed="false">6</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. avançado -->
+      <section class="cartao" aria-label="Configurações avançadas">
+        <button class="recolher" type="button" aria-expanded="true" aria-controls="avancado"><i data-i="sliders-horizontal"></i>Configurações avançadas<i data-i="chevron-down"></i></button>
+        <div id="avancado">
+          <div class="av-secao">
+            <h3>As cenas</h3>
+            <div class="abas" role="tablist">
+              <button role="tab" type="button" aria-selected="true">Cenas do produto <span class="texto-2 num">9</span></button>
+              <button role="tab" type="button" aria-selected="false">Minhas cenas</button>
+            </div>
+            <p class="aviso-discreto"><i data-i="info" data-t="16"></i>Cenas de avaliações são de compradores; use por sua conta.</p>
+            <div class="cenas" id="cenas"></div>
+            <p class="dica">Toque para marcar ou desmarcar. Arraste pela alça para mudar a ordem.</p>
+          </div>
+
+          <div class="av-secao">
+            <h3>O roteiro <label class="chave"><input type="checkbox" checked>Narração</label></h3>
+            <label class="sr" for="roteiro">Roteiro</label>
+            <textarea class="roteiro" id="roteiro" maxlength="1500">Olha essa manga com babado: o detalhe que tira qualquer look do básico. O viscolinho é levinho e não amassa fácil, perfeito para o calor. Combina com jeans, saia ou alfaiataria e o cropped termina certinho na cintura da calça alta. Pega a sua no carrinho aqui embaixo!</textarea>
+            <div class="roteiro-rodape">
+              <button class="botao pequeno" type="button"><i data-i="wand-sparkles" data-t="16"></i>Reescrever com IA</button>
+              <span class="num">297 / 1500</span>
+            </div>
+          </div>
+
+          <div class="av-secao duas-col">
+            <div>
+              <h3 style="margin-bottom:12px">Voz</h3>
+              <div class="segmentado bloco" role="group" aria-label="Voz">
+                <button type="button" aria-pressed="true">Feminina</button><button type="button" aria-pressed="false">Masculina</button>
+              </div>
+              <div style="display:flex;gap:8px;margin-top:10px">
+                <label class="sr" for="voz">Voz</label>
+                <select class="campo" id="voz" style="flex:1;min-height:40px"><option>Francisca</option><option>Thalita</option></select>
+                <button class="botao" type="button"><i data-i="headphones" data-t="16"></i>Ouvir</button>
+              </div>
+            </div>
+            <div>
+              <h3 style="margin-bottom:12px;display:flex;align-items:center">Gancho visual <label class="chave" style="margin-left:auto;font:400 14px var(--fonte-texto)"><input type="checkbox" checked><span class="sr">Ligar gancho visual</span></label></h3>
+              <div style="display:flex;gap:12px;align-items:center">
+                <img src="img/cena9.jpg" alt="" style="width:48px;aspect-ratio:9/16;object-fit:cover;border-radius:8px">
+                <div style="flex:1;min-width:0"><b style="display:block">Caminhando até a câmera</b><span class="texto-2" style="font-size:13px">abre o vídeo · 1,5 s</span></div>
+                <button class="botao pequeno" type="button">Trocar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="av-secao">
+            <h3>Textos na tela <label class="chave"><input type="checkbox" checked><span class="sr">Ligar textos na tela</span></label></h3>
+            <div class="segmentado" role="group" aria-label="Estilo dos textos">
+              <button type="button" aria-pressed="true">Sem fundo</button><button type="button" aria-pressed="false">Com fundo</button>
+            </div>
+            <ul class="frases">
+              <li><span class="tempo">0 s</span><label class="campo"><span class="sr">Frase 1</span><input value="Manga com BABADO"></label></li>
+              <li><span class="tempo">3 s</span><label class="campo"><span class="sr">Frase 2</span><input value="Viscolinho LEVINHO"></label></li>
+              <li><span class="tempo">7 s</span><label class="campo"><span class="sr">Frase 3</span><input value="Termina na CINTURA"></label></li>
+              <li><span class="tempo">11 s</span><label class="campo"><span class="sr">Frase 4</span><input value="PEGA O SEU NO CARRINHO"></label></li>
+            </ul>
+            <p class="dica">A palavra em caixa alta ganha destaque. O emoji do título é escolhido pelo produto.</p>
+          </div>
+
+          <div class="av-secao">
+            <h3>Legendas <label class="chave"><input type="checkbox" checked><span class="sr">Ligar legendas</span></label></h3>
+            <p class="texto-2">Palavra por palavra, acompanhando a narração.</p>
+          </div>
+
+          <div class="av-secao">
+            <h3>Música</h3>
+            <div class="segmentado" role="group" aria-label="Música">
+              <button type="button" aria-pressed="false">Nenhuma</button><button type="button" aria-pressed="true">Biblioteca</button><button type="button" aria-pressed="false"><i data-i="upload" data-t="16"></i>Enviar</button>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
+              <label class="sr" for="faixa">Faixa</label>
+              <select class="campo" id="faixa" style="flex:1;min-height:40px"><option>Leve e animada</option><option>Pop suave</option><option>Lo-fi</option></select>
+              <button class="botao-icone contorno" type="button" aria-label="Ouvir a música"><i data-i="play" data-t="16"></i></button>
+            </div>
+            <div class="volume"><i data-i="volume-2" data-t="18"></i><label class="sr" for="vol">Volume da música</label><input type="range" id="vol" value="35"><span class="num texto-2">35%</span></div>
+            <label class="chave" style="margin-top:12px"><input type="checkbox" checked>Abaixar a música quando a voz fala</label>
+          </div>
+
+          <div class="av-secao">
+            <h3>Duração</h3>
+            <div class="segmentado" role="group" aria-label="Duração">
+              <button type="button" aria-pressed="false">12 s</button><button type="button" aria-pressed="true">15 s</button><button type="button" aria-pressed="false">20 s</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="sv-gerar" id="gerar">
+        <p><b>3 vídeos em HD 1080p</b>Cerca de 2 minutos neste computador. Sem limite de uso.</p>
+        <button class="botao primario grande" type="button"><i data-i="clapperboard"></i>Gerar 3 vídeos</button>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+(function () {
+  var cenas = [
+    ['cena1', 'Vendedor', '2,1 s', 1], ['cena2', 'Vendedor', '1,8 s', 1], ['cena3', 'Vendedor', '2,4 s', 0], ['cena4', 'Vendedor', '1,5 s', 1],
+    ['cena5', 'Vendedor', '2,0 s', 1], ['cena6', 'Vendedor', '1,2 s', 0], ['cena7', 'Avaliação', '3,0 s', 1], ['cena8', 'Avaliação', '2,6 s', 0], ['cena9', 'Avaliação', '3,4 s', 1],
+  ];
+  document.getElementById('cenas').innerHTML = cenas.map(function (c, i) {
+    return '<div class="cena' + (c[3] ? ' marcada' : '') + '"><img src="img/' + c[0] + '.jpg" alt="">' +
+      '<label><span class="sr">Usar cena ' + (i + 1) + '</span><input type="checkbox" class="marcar"' + (c[3] ? ' checked' : '') + '></label>' +
+      '<span class="arrastar" aria-hidden="true"><i data-i="grip-vertical" data-t="18"></i></span>' +
+      '<span class="rodape-cena"><span>' + c[1] + '</span><span class="num">' + c[2] + '</span></span></div>';
+  }).join('');
+  if (new URLSearchParams(location.search).get('estado') === 'gerando') {
+    document.getElementById('progresso').hidden = false;
+    document.getElementById('gerar').innerHTML = '<p><b>Gerando 3 vídeos</b>Pode sair desta tela; avisamos quando terminar.</p><button class="botao grande" type="button"><i data-i="x"></i>Cancelar</button>';
+    document.querySelector('[aria-controls="avancado"]').setAttribute('aria-expanded', 'false');
+    document.getElementById('avancado').hidden = true;
+  }
+})();
+</script>
+</body>
+</html>

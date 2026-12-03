@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Meus vídeos · ShoVideo</title>
+  <link rel="stylesheet" href="ds/tokens.css">
+  <link rel="stylesheet" href="ds/base.css">
+  <link rel="stylesheet" href="ds/telas.css">
+  <script src="ds/icones.js"></script>
+  <script src="ds/dados.js"></script>
+  <script src="ds/shell.js"></script>
+</head>
+<body data-app="shovideo" data-pagina="videos">
+<div id="moldura">
+  <main class="principal">
+    <div class="sv">
+      <div class="topo-pagina">
+        <div class="titulo"><h1>Meus vídeos</h1><p>Feitos no ShoVideo, do mais novo para o mais antigo.</p></div>
+        <a class="botao primario" href="shovideo.html"><i data-i="plus"></i>Criar novo</a>
+      </div>
+      <div class="sv-lista" id="lista"></div>
+    </div>
+  </main>
+</div>
+<script>
+(function () {
+  var itens = [
+    ['img/capa4.jpg', 1, 'Hoje, 10:42', 'shovideo_camisa-cropped_01.mp4', 'Narração Francisca'],
+    ['img/capa6.jpg', 1, 'Hoje, 10:42', 'shovideo_camisa-cropped_02.mp4', 'Narração Antonio'],
+    ['img/capa7.jpg', 1, 'Hoje, 10:42', 'shovideo_camisa-cropped_03.mp4', 'Só música'],
+    ['img/capa8.jpg', 8, 'Ontem, 19:05', 'shovideo_robo-aspirador_01.mp4', 'Narração Thalita'],
+  ];
+  document.getElementById('lista').innerHTML = itens.map(function (v) {
+    var p = produto(v[1]);
+    return '<article class="cartao sv-item"><img src="' + v[0] + '" alt="">' +
+      '<div class="sv-item-info"><span class="nome">' + esc(p.nome) + '</span>' +
+        '<span class="quando num">' + v[2] + ' · ' + v[4] + '</span>' +
+        '<div class="link-afiliado"><code>' + p.link + '</code><button class="botao-icone pequeno" type="button" aria-label="Copiar link" title="Copiar link"><i data-i="copy" data-t="16"></i></button></div>' +
+        '</div><div class="sv-item-acoes">' +
+          '<button class="botao pequeno" type="button"><i data-i="download" data-t="16"></i>Salvar na galeria</button>' +
+          '<button class="botao pequeno" type="button"><i data-i="share-2" data-t="16"></i>Compartilhar</button>' +
+          '<button class="botao pequeno" type="button"><i data-i="clipboard-paste" data-t="16"></i>Copiar post</button>' +
+          '<button class="botao-icone pequeno contorno" type="button" aria-label="Abrir" title="Abrir"><i data-i="play" data-t="16"></i></button>' +
+          '<button class="botao-icone pequeno contorno" type="button" aria-label="Apagar" title="Apagar"><i data-i="trash-2" data-t="16"></i></button>' +
+        '</div></article>';
+  }).join('');
+})();
+</script>
+</body>
+</html>

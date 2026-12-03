@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Design system · FindFlow</title>
+  <link rel="stylesheet" href="ds/tokens.css">
+  <link rel="stylesheet" href="ds/base.css">
+  <link rel="stylesheet" href="ds/telas.css">
+  <script src="ds/icones.js"></script>
+  <script src="ds/dados.js"></script>
+  <script src="ds/shell.js"></script>
+  <style>
+    .ds-secao { margin-bottom: 40px; }
+    .ds-secao > h2 { margin-bottom: 14px; }
+    .cores { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+    .cor { border: 1px solid var(--borda); border-radius: var(--raio-card); overflow: hidden; background: var(--superficie); }
+    .cor i { display: block; height: 64px; }
+    .cor div { padding: 8px 12px; font-size: 13px; }
+    .cor b { display: block; }
+    .cor span { color: var(--texto-2); font-variant-numeric: tabular-nums; }
+    .tipos > div { display: flex; align-items: baseline; gap: 24px; padding: 10px 0; border-bottom: 1px solid var(--borda); }
+    .tipos span { width: 140px; flex: none; color: var(--texto-2); font-size: 13px; }
+    .escala { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
+    .escala div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--texto-2); }
+    .escala i { display: block; background: var(--laranja); border-radius: 2px; }
+    .raios div i { width: 72px; height: 72px; background: var(--superficie); border: 1px solid var(--borda-forte); }
+    .sombras div i { width: 120px; height: 72px; background: var(--superficie); border-radius: var(--raio-card); }
+    .comp { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  </style>
+</head>
+<body data-app="findflow" data-pagina="config">
+<div id="moldura">
+  <main class="principal">
+    <div class="topo-pagina"><div class="titulo"><h1>Design system</h1><p>Tokens e componentes usados pelo FindFlow e pelo ShoVideo, nos temas claro e escuro.</p></div></div>
+
+    <section class="ds-secao"><h2>Cores</h2><div class="cores" id="cores"></div></section>
+
+    <section class="ds-secao tipos"><h2>Tipografia</h2>
+      <div><span>Título 44 · Space Grotesk 600</span><h1 style="font-size:44px">Novidades de lojas oficiais</h1></div>
+      <div><span>Título 32</span><h1>Meus vídeos</h1></div>
+      <div><span>Título 24</span><h2 style="font-size:24px">Lançamentos de lojas oficiais</h2></div>
+      <div><span>Título 20</span><h2>Vídeos gerados por dia</h2></div>
+      <div><span>Número 32 (tabular)</span><b class="num" style="font:600 32px/1.1 var(--fonte-titulo);letter-spacing:-0.03em">R$ 1.299,00</b></div>
+      <div><span>Texto 16 · Inter 400</span><p style="font-size:16px">Cole o link e o ShoVideo monta de 1 a 6 vídeos com as cenas reais do produto.</p></div>
+      <div><span>Texto 14</span><p>Mostra a foto real do produto no canto do vídeo para a plataforma reconhecer o item.</p></div>
+      <div><span>Apoio 13 / 12</span><p class="texto-2" style="font-size:13px">Última busca hoje às 09:12 · 14 produtos novos</p></div>
+    </section>
+
+    <section class="ds-secao"><h2>Espaço (grade de 4 px)</h2>
+      <div class="escala"><div><i style="width:4px;height:4px"></i>4</div><div><i style="width:8px;height:8px"></i>8</div><div><i style="width:12px;height:12px"></i>12</div><div><i style="width:16px;height:16px"></i>16</div><div><i style="width:20px;height:20px"></i>20</div><div><i style="width:24px;height:24px"></i>24</div><div><i style="width:32px;height:32px"></i>32</div><div><i style="width:40px;height:40px"></i>40</div><div><i style="width:48px;height:48px"></i>48</div><div><i style="width:64px;height:64px"></i>64</div></div>
+    </section>
+
+    <section class="ds-secao"><h2>Raios e sombras</h2>
+      <div class="escala raios"><div><i style="border-radius:10px"></i>Campo 10</div><div><i style="border-radius:14px"></i>Card 14</div><div><i style="border-radius:16px"></i>Destaque 16</div><div><i style="border-radius:999px;width:120px;height:40px"></i>Pílula</div>
+        <div class="sombras" style="margin-left:24px"><i style="box-shadow:var(--sombra-1);border:1px solid var(--borda)"></i>Sombra 1</div><div class="sombras"><i style="box-shadow:var(--sombra-2)"></i>Sombra 2</div></div>
+    </section>
+
+    <section class="ds-secao"><h2>Componentes</h2>
+      <div class="comp">
+        <button class="botao primario" type="button"><i data-i="clapperboard"></i>Gerar vídeo</button>
+        <button class="botao" type="button"><i data-i="smartphone"></i>Abrir no ShoVideo</button>
+        <button class="botao fantasma" type="button">Limpar</button>
+        <button class="botao perigo" type="button"><i data-i="trash-2"></i>Apagar</button>
+        <button class="botao" type="button" disabled>Desabilitado</button>
+        <button class="botao-icone contorno" type="button" aria-label="Copiar link"><i data-i="copy"></i></button>
+      </div>
+      <div class="comp">
+        <div class="segmentado" role="group" aria-label="Exemplo"><button type="button" aria-pressed="true">Vídeo do vendedor</button><button type="button" aria-pressed="false">Com IA</button></div>
+        <label class="chave"><input type="checkbox" checked>Narração</label>
+        <label class="chave"><input type="checkbox">Música</label>
+        <input type="checkbox" class="marcar" checked aria-label="Selecionado"><input type="checkbox" class="marcar" aria-label="Não selecionado">
+        <div class="campo" style="width:280px"><i data-i="search"></i><input placeholder="Buscar produto" aria-label="Buscar produto"></div>
+      </div>
+      <div class="comp">
+        <button class="chip" type="button" aria-pressed="true">Todos <span class="n">48</span></button><button class="chip" type="button" aria-pressed="false">Casa <span class="n">14</span></button>
+        <span class="selo novo">Novo</span><span class="selo oficial"><i data-i="badge-check" data-t="13"></i>Loja oficial</span><span class="selo">Poucas vendas</span>
+        <span class="selo ok">Pronto</span><span class="selo alerta">Produzindo · 3/6</span><span class="selo erro">Falhou</span>
+        <span id="anel"></span>
+      </div>
+      <div class="comp" style="max-width:560px;flex-direction:column;align-items:stretch">
+        <div class="link-afiliado"><i data-i="link" data-t="16"></i><code>s.shopee.com.br/4Lq9ZtRm</code><button class="botao pequeno" type="button"><i data-i="copy" data-t="16"></i>Copiar link</button></div>
+        <div class="barra-prog"><span style="width:55%"></span></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+(function () {
+  var cores = [['Fundo', '--fundo'], ['Superfície', '--superficie'], ['Superfície 2', '--superficie-2'], ['Borda', '--borda'], ['Texto', '--texto'], ['Texto 2', '--texto-2'],
+    ['Laranja (marca)', '--laranja'], ['Botão primário', '--botao-primario'], ['Laranja texto', '--laranja-texto'], ['Sucesso', '--ok'], ['Alerta', '--alerta'], ['Erro', '--erro']];
+  document.getElementById('cores').innerHTML = cores.map(function (c) { return '<div class="cor"><i style="background:var(' + c[1] + ')"></i><div><b>' + c[0] + '</b><span data-v="' + c[1] + '"></span></div></div>'; }).join('');
+  document.getElementById('anel').innerHTML = anelPotencial(87, 44);
+  document.addEventListener('moldura', function () {
+    document.querySelectorAll('[data-v]').forEach(function (s) { s.textContent = getComputedStyle(document.documentElement).getPropertyValue(s.dataset.v).trim().toUpperCase(); });
+  });
+})();
+</script>
+</body>
+</html>
