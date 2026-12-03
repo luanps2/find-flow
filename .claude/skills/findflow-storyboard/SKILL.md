@@ -36,6 +36,10 @@ Leia `produto.json` (`nome`, `observacoes`, `vendas`, `nota`, `loja`) e **olhe a
 Registre `formato`, `formato_motivo` (1 linha), `publico` (gênero, idade, estilo de vida, contexto de uso),
 `perfil_pt` e `perfil_en` (a pessoa/mãos: gênero, idade aproximada, tipo físico, roupa, cabelo, cenário) — o mesmo
 perfil nos prompts, sem contradição.
+- **`figurino_en` (obrigatório nos formatos `pessoa` e `ugc_pov`):** a roupa COMPLETA da pessoa além do produto, igual em
+  todas as cenas (ex.: "high-waisted medium-blue wide-leg jeans, white low sneakers, thin gold hoop earrings"; no POV:
+  "grey cotton hoodie sleeves"). A esteira repete em todos os prompts e o juiz reprova roupa diferente (no teste a modelo
+  trocou o jeans por um short branco). Não descreva o produto aqui.
 
 ### 1.2 Folha de modelo (`folha`)
 O pedido traz a lista das folhas de `C:\FindFlow\modelos` (nome + perfil + nicho). Com `pessoa` ou `ugc_pov`,
@@ -50,6 +54,7 @@ Com folha, a esteira envia a folha como image_2; nos prompts escreva "the person
 ### 1.3 Duração (`complexidade`, `duracao_seg`, `duracao_motivo`)
 - Produto simples (1 função, se entende num relance): `"simples"`, **12 s**.
 - Produto complexo (vários detalhes, montagem, várias funções/etapas): `"complexo"`, **15 s**.
+- Formato `pessoa` (com fala na câmera): **sempre 15 s**, para o gancho e a prova terem 3–4 s de fala cada.
 A esteira ajusta o tempo de cada cena pela fala e fecha a soma exata.
 
 ### 1.4 Nicho (`nicho`)
@@ -89,10 +94,17 @@ Campos de cada item: `cena`, `papel`, `estado_produto`, `prompt_imagem`, `prompt
   its exact shape, nothing appears or disappears". Movimentos bons: deslocamento curto, mão que aperta/abre/vira,
   câmera com push-in lento, órbita lenta, pan curto. Nada de cortes, zoom exagerado, troca de cenário, pessoa
   falando para a câmera, objetos atravessando superfícies, duplicando ou mudando de forma.
+  **Regras de cena (Parte C3):** escreva em ordem cronológica (o que acontece primeiro, depois) e inclua o SOM da
+  ação ("a soft electric hum", "the rustle of fabric"); movimento natural e CONTÍNUO do 1º ao último quadro — pessoa
+  respira, pisca e se mexe, nada congela; **um só sujeito se mexe** (o robô anda e a mão fica quase parada, ou a mão
+  mexe e o produto fica); nada de objeto complexo na mão (várias peças, cabos, embalagens abrindo); o que rola tem as
+  rodas girando; sensação de celular na mão (leve balanço), não câmera de cinema.
 - `legenda_cena` (português, até 70 caracteres, obrigatória): o que a cena mostra ("Robô idali Life limpando
   debaixo do sofá"). É o texto técnico da prancha; **nunca é desenhado na imagem**.
 
 ### Física, escala e continuidade (vale para imagem e movimento)
+- Móveis sempre apoiados de verdade (sofá/mesa/cama com pés ou base visível). Parte de móvel "flutuando" na imagem vira
+  pés surgindo do nada no clipe (A/B do robô, 2026-11-30).
 - Mesma posição, orientação, escala, cor e estado do produto entre cenas que se seguem; nada aparece/desaparece.
 - Gravidade, inércia, contato real das mãos (dedos apoiando, segurando com força plausível), sombras e reflexos
   coerentes com a luz; o produto em tamanho real em relação à pessoa e aos móveis.
@@ -104,6 +116,34 @@ Campos de cada item: `cena`, `papel`, `estado_produto`, `prompt_imagem`, `prompt
   "cabelo liso para sempre", antes/depois) — nem na narração, nem no título, nem nas imagens.
 - Espelho: só use quando o reflexo for simples e fisicamente possível (a pessoa diante do espelho, refletida do lado
   certo). O juiz reprova reflexo impossível; na 2ª reprovação a esteira troca a cena por um enquadramento sem espelho.
+
+### Fala na câmera (Parte C2)
+- Nos formatos `pessoa` e `ugc_pov`, as cenas de **gancho e prova** (e o CTA, quando não for roupa) podem ter a modelo
+  FALANDO a narração para a câmera: a esteira sincroniza a boca com a voz (LTX IA2V). Isso só acontece em **plano médio**
+  (do peito para cima, rosto grande, olhando para a câmera): escreva esses `prompt_imagem` como "medium close-up from
+  the chest up … looking at the camera" (a esteira reforça o enquadramento no gancho e na prova do formato `pessoa`;
+  "medium shot" sozinho saiu dos joelhos para cima). Em corpo inteiro a cena fica com o clipe normal.
+- Roupa: o CTA continua aberto, com o look inteiro (sem fala). Narração dessas cenas em 2ª pessoa, como uma conversa
+  ("olha essa camisa…"), nunca depoimento ("eu comprei").
+- **Fala de 3–4 s:** no formato `pessoa`, o gancho e a prova têm **8 a 12 palavras** cada (a regra "cena 1 com até ~6
+  palavras" não vale para elas); as outras cenas ficam curtas para fechar o total de 34–40 palavras.
+
+### Mãos no POV e produto com peças pequenas
+- `ugc_pov`: mãos só aparecem fazendo uma ação com contato real (segurar, apertar, empurrar). Cena sem ação das mãos
+  → mãos FORA do quadro (nada de mãos paradas ou "pairando" na borda).
+- Cena SEM pessoa nem mãos em que o produto tem peças pequenas ou que se mexem (torre, escovas, botões, encaixes,
+  tampas, cabos): **o produto fica parado e a câmera se move** devagar (push-in, órbita curta, pan) — marque
+  `"produto_parado": true` no item do storyboard e escreva o `prompt_movimento` só com o movimento da câmera.
+
+### Fotos reais do anúncio (`fotos_limpas`, `foto_real`) — Parte C6
+- Olhe as fotos em `fotos/` e liste em `fotos_limpas` (números, a partir de 1, na ordem dos nomes) só as **limpas**:
+  foto de verdade do produto, sem preço, "%", selo, faixa, carimbo, texto promocional, colagem ou montagem.
+  Nenhuma limpa → `"fotos_limpas": []`.
+- **Só no formato `produto` (vídeo sem pessoa):** uma cena de detalhe, benefício ou prova pode usar a foto real no lugar
+  da imagem gerada: `"foto_real": 2` na cena. A foto entra em **tela cheia** (cortada em 9:16, nunca "em quadro"), com
+  zoom suave. **No máximo 2 por versão**, e só foto de `fotos_limpas`. Nos formatos `pessoa` e `ugc_pov`, nunca.
+- Clipe reprovado no realismo 3 vezes: sem pessoa → foto de `fotos_limpas` (detalhe/benefício/prova/CTA) ou a imagem;
+  com pessoa → a cena é **removida** e a fala dela vai para a cena vizinha (no máximo 2 por vídeo).
 
 ## 3. Versões (o pedido diz quantas; sem indicação, 2)
 Cada versão: `id`, `cenas` (6 itens `{imagem, texto_tela, emoji, narracao}`) e `post`. Não ponha `voz` nem
@@ -152,7 +192,9 @@ Cada versão: `id`, `cenas` (6 itens `{imagem, texto_tela, emoji, narracao}`) e 
   "duracao_motivo": "Base auto esvaziante + sensor laser + limpeza: 3 funções para mostrar",
   "objecao": "Funciona mesmo debaixo dos móveis?",
   "ambiente_en": "bright living room with a beige fabric sofa, light wooden floor, white walls, window with soft daylight",
+  "figurino_en": "grey cotton hoodie sleeves, no rings or bracelets",
   "cena_mestre": 4,
+  "fotos_limpas": [1, 3],
   "storyboard": [
     { "cena": 1, "papel": "gancho", "estado_produto": "out of the dock, driving under the sofa",
       "prompt_imagem": "low angle photorealistic smartphone photo of the robot vacuum driving out from under a beige sofa on a light wooden floor, natural window light, real lived-in living room; realistic scale, nothing floating",
@@ -163,6 +205,7 @@ Cada versão: `id`, `cenas` (6 itens `{imagem, texto_tela, emoji, narracao}`) e 
     { "id": "v1",
       "cenas": [
         { "imagem": 1, "texto_tela": "Limpa até debaixo do sofá", "emoji": "🤖", "narracao": "Olha onde esse robô chega." },
+        { "imagem": 3, "texto_tela": "Sensor a laser no topo", "emoji": "🤖", "narracao": "Ele mapeia a casa sozinho." },
         { "imagem": 6, "texto_tela": "PEGA O SEU NO CARRINHO", "emoji": "🧹", "narracao": "Toca no carrinho aqui embaixo!" }
       ],
       "post": { "emojis": ["🤖", "🧹"], "hashtags": ["#roboaspirador", "#limpezadacasa", "#casainteligente"] } }

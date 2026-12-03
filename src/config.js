@@ -79,6 +79,12 @@ const PADRAO = {
   // Modo teste: produtos de exemplo, roteiro pronto e imagens/clipes de mentira (sem GPU, rápido);
   // não grava no histórico da mineração. Serve para conferir a esteira inteira em poucos minutos.
   modo_teste: false,
+  // MODO NOITE (decisão de 2026-12-02, opção a): ~22 min por produto → 10–11 produtos em 4 h. Vale para
+  // "node src/produzir.js --noite" e para a produção da agenda noturna. Wan 576x1024 continua o mesmo de dia.
+  modo_noite: { ativo: true, variacoes_por_cena: 1, cenas_animadas: 'principais', juiz_rodadas: 2, fala_papeis: ['gancho', 'prova'] },
+  // Parte C7 — modo Premium (Google Flow): para os melhores produtos do dia, o Claude escreve o prompt do Flow
+  // (Veo 3.1 Lite, 8 s); você gera o vídeo no Flow e solta o mp4 no painel; a esteira edita no padrão do FindFlow.
+  premium: { ativo: false, quantidade: 2 },
   mineracao: {
     quantidade: 10,
     palavras_chave: ['cozinha', 'organização', 'casa', 'beleza', 'pet', 'eletrônicos'],
@@ -216,13 +222,25 @@ const PADRAO = {
       max_referencias: 2, // foto principal (image_1) + um close de logo/detalhe (image_2)
     },
     video: {
+      // modelo dos clipes (decisão do A/B de 2026-11-30): 'wan' = Wan 2.2 14B + Lightning (padrão: pessoa e produto;
+      // único que mexeu escovinha, bebida e tecido de forma coerente) | 'ltx' = LTX-2.3 (fica para a fala com lip-sync, IA2V)
+      modelo: 'wan',
+      // 576x1024: visivelmente mais nítido que 480x832 (cabelo, botões) por ~+35 s por clipe (teste de 2026-12-01)
+      wan: { resolucoes: { padrao: [576, 1024], rapida: [480, 832] }, fps: 16 },
+      // C2: a pessoa FALA a narração olhando para a câmera (LTX IA2V, boca sincronizada com a voz edge-tts) nas cenas
+      // destes papéis, nos formatos com pessoa, quando o rosto ocupa ao menos rosto_minimo da altura da imagem
+      // (rosto_minimo 0,14: do peito para cima o rosto mede ~15%, corpo inteiro 7–11% — no teste de 2026-12-01 a boca não
+      // mexeu em corpo inteiro e sincronizou em plano médio)
+      fala: { ativa: true, papeis: ['gancho', 'prova', 'cta'], rosto_minimo: 0.14, resolucao: [576, 1024] }, // mesma resolução do Wan: o clipe falado não destoa
       qualidade: 'padrao', // padrao | rapida
-      resolucoes: { padrao: [704, 1216], rapida: [512, 896] },
-      fps: 25,
+      resolucoes: { padrao: [704, 1216], rapida: [512, 896] }, // LTX
+      fps: 25, // LTX
       duracao_seg: 3,
-      cenas_animadas: 'todas', // todas | gancho
+      cenas_animadas: 'todas', // todas | principais (gancho, benefício, prova) | gancho
       // juiz de vídeo: o Claude confere 3 quadros de cada clipe (1 chamada por rodada); reprovado → outro seed
-      juiz: { ativo: true, rodadas: 2, timeout_seg: 600 },
+      // C5: nota de realismo 1–10; abaixo de nota_minima → outro seed (até rodadas-1 vezes); depois → reprovado
+      // ('foto' = foto real do anúncio com zoom suave | 'imagem' = imagem da cena com Ken Burns)
+      juiz: { ativo: true, rodadas: 3, nota_minima: 7, reprovado: 'foto', timeout_seg: 600 },
     },
   },
 };

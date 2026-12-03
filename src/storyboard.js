@@ -14,6 +14,7 @@ import { criarLog } from './log.js';
 import { estadoComfy, enviarImagem, executarWorkflow, baixarSaida, apagarDoComfy, SUBPASTA_UPLOAD } from './provedores/comfy/cliente.js';
 import { workflowImagem } from './provedores/comfy/workflows.js';
 import { registrarTempo } from './tempos.js';
+import { ffmpeg } from './exec.js';
 import { referenciaFolha } from './modelos.js';
 
 export const PASTA = 'storyboard';
@@ -124,18 +125,36 @@ export function apagarCena(pasta, n) {
 export const ARQ_AMBIENTE = 'ambiente.png';
 
 /**
+ * Prompt NEGATIVO da placa: o produto e o que não pode aparecer no cômodo vazio (o nome do produto vai SÓ aqui —
+ * no prompt positivo, "NO robot vacuum" fez o Qwen desenhar um robô; teste de 2026-12-01).
+ */
+export function negativoAmbiente(roteiro = {}) {
+  const produto = String(roteiro.produto_en ?? '').trim();
+  return [produto, 'robot vacuum, appliance, gadget, device, product on the floor, person, people, hands, pet'].filter(Boolean).join(', ');
+}
+
+/** Tela neutra lisa (image_1 da placa de ambiente: o workflow do Qwen é de edição e exige uma imagem de entrada). */
+export async function telaNeutra(pasta) {
+  const arq = path.join(pasta, PASTA, '_ref', 'tela_neutra.png');
+  if (!existsSync(arq)) {
+    mkdirSync(path.dirname(arq), { recursive: true });
+    await ffmpeg(['-f', 'lavfi', '-i', 'color=c=0xD9D6D0:s=1024x1792', '-frames:v', '1', arq]);
+  }
+  return arq;
+}
+
+/**
  * Prompt da placa de ambiente: o cômodo da cena-mestre (ou "ambiente_en" do roteiro) em plano aberto, VAZIO —
  * sem pessoas, mãos nem o produto (o produto da image_1 só diz que tipo de lugar combina; não aparece).
  */
 export function promptAmbiente(roteiro = {}) {
   const sb = roteiro.storyboard?.[cenaMestre(roteiro) - 1] ?? {};
   const desc = String(roteiro.ambiente_en ?? '').trim() || String(sb.prompt_imagem ?? '').trim();
-  const produto = String(roteiro.produto_en ?? '').trim() || 'product';
   return [
     `Create a new vertical photorealistic smartphone photo of an EMPTY place: a wide establishing shot of the room where this scene happens: ${desc.replace(/\.?$/, '.')}`,
     `Show ONLY the room itself (walls, floor, furniture, decoration, windows) with natural light, real lived-in look, subtle natural imperfections.`,
-    `It must be empty: NO people, NO hands, NO body parts, NO ${produto}, no product from image 1, no pets, no text, no logos.`,
-    'Image 1 only tells which kind of product will be placed in this room later; do not show it.',
+    'The floor and every surface are clear and bare: only the furniture and decoration described above.',
+    'Image 1 is only a blank neutral canvas: ignore it completely and create the room from this description.',
   ].join(' ');
 }
 
@@ -161,14 +180,20 @@ export function montarPrompt(item, roteiro = {}, refs = {}) {
   const formato = roteiro.formato;
   const perfil = String(roteiro.perfil_en ?? '').trim();
   const pessoa = [];
+  const figurino = String(roteiro.figurino_en ?? '').trim();
   if (formato === 'pessoa') {
     pessoa.push(r.folha
       ? `The person in the photo is exactly the model from image ${r.folha}: same face, hair, skin tone and body (ignore the labels and the layout of image ${r.folha}).`
       : perfil ? `The person in the photo is ${perfil}, the same person in every shot.` : null);
+    // figurino fixo: a roupa completa é a mesma em todas as cenas (no teste a modelo trocou o jeans por um short branco)
+    if (figurino) pessoa.push(`Outfit, identical in every shot: ${figurino.replace(/\.?$/, '.')} Do not change any piece of clothing, shoes or accessories.`);
   } else if (formato === 'ugc_pov') {
     pessoa.push(r.folha
       ? `First-person point of view: only the hands and forearms of the person from image ${r.folha} appear (same skin tone and nails), no face.`
       : `First-person point of view: only the hands and forearms appear${perfil ? ` (${perfil})` : ''}, no face.`);
+    // mãos só com ação e contato real; senão fora do quadro (no teste ficaram "pairando" na base do quadro)
+    pessoa.push('Hands appear ONLY if they are doing the action described, with real contact (holding, pressing, pushing). If the shot has no hand action, keep the hands completely out of frame: never hovering, floating or resting idle at the edge of the frame.');
+    if (figurino) pessoa.push(`Sleeves and clothing visible on the arms: ${figurino.replace(/\.?$/, '.')}`);
   }
   return [
     `Place the ${produto} from image 1 into a new vertical photorealistic smartphone photo: ${cena}`,
@@ -179,6 +204,14 @@ export function montarPrompt(item, roteiro = {}, refs = {}) {
     `Keep the product exactly identical to image 1: same shape, colors, ${logo ? `logo "${logo}", ` : 'logo, '}textures, details and proportions. Do not add, remove or redesign any part of the product.`,
     r.detalhe ? `Image ${r.detalhe} is a close-up of the same product: use it only as reference for the logo and fine details.` : null,
     item.sem_espelho ? 'There is NO mirror and no reflective surface in this shot: frame it differently, without any mirror.' : null,
+    // C2: cena em que a pessoa FALA (boca sincronizada) precisa de rosto grande — "medium shot" sozinho virou joelhos
+    // para cima no teste de 2026-12-01 (rosto com 9% da altura) e a fala não entrou
+    item.close_forte
+      // gancho que saiu aberto demais (decisão de 2026-12-02: regerar até 2x com close mais forte)
+      ? 'Framing: tight head-and-shoulders close-up, the face fills the upper half of the frame, eyes and mouth large and sharp, looking straight into the camera; the product visible on the shoulders and chest. NOT a full-body or knees-up shot.'
+      : formato === 'pessoa' && ['gancho', 'prova'].includes(item.papel)
+        ? 'Framing: medium close-up from the chest up, the face large and sharp in the upper third of the frame, looking into the camera, mouth relaxed and visible; the product still clearly visible on the body.'
+        : null,
     'Natural light, real lived-in place, subtle natural imperfections; realistic scale and physics: nothing floating, no duplicated parts, plausible hand contact, coherent shadows and reflections.',
     'Any person must be a generic anonymous adult, never a real or famous person.',
     'Single photo, no text, no captions, no watermark, no price tags. Keep the top and bottom of the frame free of important details.',
@@ -305,8 +338,8 @@ async function gerarImagensLocal({ pasta, cfg, roteiro, faltam, refs, aoLinha, l
   if (roteiro.folha && comPessoa && !arqFolha) log.aviso(`Folha de modelo "${roteiro.folha}" não encontrada — a pessoa segue só o perfil em texto`);
   aoLinha(`${nome}: gerando ${faltam.length} imagem(ns) no ComfyUI (${largura}x${altura}${variacoes > 1 ? `, ${variacoes} variações` : ''}; placa de ambiente${folha ? `, folha ${roteiro.folha}` : ''})`);
 
-  const gerarUma = async ({ fotos, prompt, destino, ref }) => {
-    const { workflow, seed, no_saida } = workflowImagem({ fotos, prompt, largura, altura });
+  const gerarUma = async ({ fotos, prompt, destino, ref, negativoExtra = null }) => {
+    const { workflow, seed, no_saida } = workflowImagem({ fotos, prompt, largura, altura, negativoExtra });
     const r = await executarWorkflow(cfg, workflow, { tipo: 'imagem', aoLinha });
     const saida = r.saidas.find((x) => x.no === no_saida) ?? r.saidas[0];
     if (!saida) throw new Error('o ComfyUI não devolveu a imagem');
@@ -326,7 +359,9 @@ async function gerarImagensLocal({ pasta, cfg, roteiro, faltam, refs, aoLinha, l
     while (!existsSync(arqAmbiente) && tentativa < 2) {
       tentativa++;
       try {
-        await gerarUma({ fotos: [fotoPrincipal], prompt: promptAmbiente(roteiro), destino: arqAmbiente, ref: { ambiente: true } });
+        // sem a foto do produto (ela fazia o Qwen pôr o produto no cômodo "vazio": placa do robô recusada 2× em 2026-12-01)
+        const tela = await enviar(await telaNeutra(pasta), `${nome}_tela.png`);
+        await gerarUma({ fotos: [tela], prompt: promptAmbiente(roteiro), destino: arqAmbiente, ref: { ambiente: true, sem_produto: true }, negativoExtra: negativoAmbiente(roteiro) });
       } catch (e) {
         log.aviso(`Placa de ambiente: ${e.message}`);
         break;
@@ -355,7 +390,8 @@ async function gerarImagensLocal({ pasta, cfg, roteiro, faltam, refs, aoLinha, l
     if (folha) { fotos.push(folha); idx.folha = fotos.length; }
     if (ambiente) { fotos.push(ambiente); idx.ambiente = fotos.length; }
     if (detalhe && fotos.length < 4) { fotos.push(detalhe); idx.detalhe = fotos.length; }
-    const prompt = montarPrompt(lerAjustes(pasta)[n] === 'sem_espelho' ? { ...item, sem_espelho: true } : item, roteiro, idx);
+    const ajuste = lerAjustes(pasta)[n];
+    const prompt = montarPrompt({ ...item, sem_espelho: ajuste === 'sem_espelho', close_forte: ajuste === 'close_forte' }, roteiro, idx);
     for (let v = 1; v <= variacoes; v++) {
       const destino = path.join(pasta, PASTA, v === 1 ? `cena${n}.png` : `cena${n}_v${v}.png`);
       if (existsSync(destino)) continue;
@@ -413,6 +449,7 @@ export function estadoStoryboard(pasta) {
   const st = lerJson(path.join(pasta, 'status.json')) ?? {};
   const juiz = lerJson(path.join(pasta, PASTA, 'juiz.json'));
   const juizVideo = lerJson(path.join(pasta, 'clipes', 'juiz_video.json'));
+  const quadroFinal = lerJson(path.join(pasta, 'clipes', 'quadro_final.json')) ?? {};
   const mestre = cenaMestre(roteiro);
   return {
     existe: true,
@@ -444,7 +481,12 @@ export function estadoStoryboard(pasta) {
         texto_tela: rotulos[n] ?? '',
         legenda_cena: item.legenda_cena ?? '',
         juiz: juiz?.cenas?.[n] ? { variacao: juiz.cenas[n].variacao, motivo: juiz.cenas[n].motivo } : null,
-        juiz_video: juizVideo?.cenas?.[n] ? { ok: juizVideo.cenas[n].ok, problema: juizVideo.cenas[n].problema, final: juizVideo.cenas[n].final, rodada: juizVideo.cenas[n].rodada } : null,
+        juiz_video: juizVideo?.cenas?.[n] ? { ok: juizVideo.cenas[n].ok, nota: juizVideo.cenas[n].nota ?? null, problema: juizVideo.cenas[n].problema, final: juizVideo.cenas[n].final, rodada: juizVideo.cenas[n].rodada } : null,
+        // C1: clipe feito do quadro inicial ao final (opção manual) + folha de 8 quadros para conferir
+        quadro_final: quadroFinal[n] && clipe ? {
+          mudanca: quadroFinal[n].mudanca,
+          folha: existsSync(path.join(pasta, PASTA, `cena${n}_fim_quadros.jpg`)) ? `cena${n}_fim_quadros.jpg` : null,
+        } : null,
         mestre: n === mestre,
         imagem: img ? path.basename(img) : null,
         variacoes: variacoesCena(pasta, n),

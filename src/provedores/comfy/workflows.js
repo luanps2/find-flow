@@ -59,7 +59,7 @@ function base(def) {
  * Workflow de IMAGEM (storyboard).
  * fotos: valores de LoadImage já enviados ("findflow/x.png"); a 1ª é a principal (image_1).
  */
-export function workflowImagem({ fotos, prompt, largura, altura, seed = novaSeed(), refine = null }) {
+export function workflowImagem({ fotos, prompt, largura, altura, seed = novaSeed(), refine = null, negativoExtra = null }) {
   const mapa = carregarMapa();
   const def = mapa.imagem;
   const wf = base(def);
@@ -77,6 +77,7 @@ export function workflowImagem({ fotos, prompt, largura, altura, seed = novaSeed
   });
   definir(wf, def.prompt, prompt);
   acrescentarNegativo(wf, def.negativo);
+  if (negativoExtra) acrescentarNegativo(wf, { ...def.negativo, acrescentar: negativoExtra });
   definir(wf, def.refine, refine ?? def.refine?.padrao ?? false);
   if (def.tamanho_personalizado) definir(wf, def.tamanho_personalizado, def.tamanho_personalizado.valor ?? true);
   definir(wf, def.largura, largura);
@@ -85,19 +86,68 @@ export function workflowImagem({ fotos, prompt, largura, altura, seed = novaSeed
   return { workflow: wf, seed, no_saida: def.saida?.no };
 }
 
-/** Workflow de VÍDEO (image-to-video). imagem: valor de LoadImage já enviado. */
-export function workflowVideo({ imagem, prompt, largura, altura, duracao, fps, seed = novaSeed() }) {
+/**
+ * Workflow de VÍDEO (image-to-video). imagem: valor de LoadImage já enviado.
+ * modelo: 'wan' (Wan 2.2 + Lightning, padrão desde o A/B de 2026-11-30) | 'ltx' (LTX-2.3).
+ */
+export function workflowVideo({ imagem, prompt, largura, altura, duracao, fps, seed = novaSeed(), modelo = 'ltx' }) {
   const mapa = carregarMapa();
-  const def = mapa.video;
+  const def = modelo === 'wan' ? mapa.video_wan : mapa.video;
+  if (!def) throw new Error(`mapa.json sem o workflow de vídeo "${modelo}"`);
   const wf = base(def);
   definir(wf, def.imagem_principal, imagem);
   definir(wf, def.prompt, prompt);
   definir(wf, def.largura, largura);
   definir(wf, def.altura, altura);
-  definir(wf, def.duracao_seg, Math.max(1, Math.round(duracao)));
+  // LTX: segundos inteiros; Wan: segundos com casas (quadros = segundos × fps + 1)
+  definir(wf, def.duracao_seg, modelo === 'wan' ? Math.max(1, Math.round(duracao * 10) / 10) : Math.max(1, Math.round(duracao)));
+  if (def.lightning) definir(wf, def.lightning, def.lightning.padrao ?? true);
   definir(wf, def.fps, fps);
   if (def.melhorar_prompt) definir(wf, def.melhorar_prompt, def.melhorar_prompt.padrao ?? false);
   // prompt negativo: acrescenta "sem texto" ao que o workflow já tem (o LTX às vezes escreve legendas na tela)
+  acrescentarNegativo(wf, def.negativo);
+  definir(wf, def.seed, seed);
+  return { workflow: wf, seed, no_saida: def.saida?.no };
+}
+
+/**
+ * Workflow de VÍDEO first/last frame (Parte C1, LTX-2.3 FLF2V): o clipe começa em `imagem` e termina em `imagemFinal`
+ * (valores de LoadImage já enviados). forca: peso das duas guias (0–1; padrão do template 0,7).
+ */
+export function workflowVideoFLF({ imagem, imagemFinal, prompt, largura, altura, duracao, fps, forca = null, seed = novaSeed(), modelo = 'ltx' }) {
+  const def = modelo === 'wan' ? carregarMapa().video_flf_wan : carregarMapa().video_flf;
+  if (!def) throw new Error(`mapa.json sem o workflow first/last frame (${modelo})`);
+  const wf = base(def);
+  definir(wf, def.imagem_principal, imagem);
+  definir(wf, def.imagem_final, imagemFinal);
+  definir(wf, def.prompt, prompt);
+  definir(wf, def.largura, largura);
+  definir(wf, def.altura, altura);
+  if (def.quadros) definir(wf, def.quadros, Math.round(duracao * fps) + 1);
+  else definir(wf, def.duracao_seg, Math.max(1, Math.round(duracao)));
+  definir(wf, def.fps, fps);
+  if (forca != null) definir(wf, def.forca_guias, forca);
+  acrescentarNegativo(wf, def.negativo);
+  definir(wf, def.seed, seed);
+  return { workflow: wf, seed, no_saida: def.saida?.no };
+}
+
+/**
+ * Workflow de FALA NA CÂMERA (C2, LTX-2.3 IA2V): imagem da cena + áudio (valores já enviados) → a pessoa fala com
+ * a boca sincronizada. duracao em segundos (com casas), igual à duração da cena.
+ */
+export function workflowFala({ imagem, audio, prompt, largura, altura, duracao, fps = 25, seed = novaSeed() }) {
+  const def = carregarMapa().fala;
+  if (!def) throw new Error('mapa.json sem o workflow de fala (fala)');
+  const wf = base(def);
+  definir(wf, def.imagem_principal, imagem);
+  definir(wf, def.audio, audio);
+  definir(wf, def.prompt, prompt);
+  if (def.melhorar_prompt) definir(wf, def.melhorar_prompt, def.melhorar_prompt.padrao ?? false);
+  definir(wf, def.largura, largura);
+  definir(wf, def.altura, altura);
+  definir(wf, def.duracao_seg, Math.round(duracao * 100) / 100);
+  definir(wf, def.fps, fps);
   acrescentarNegativo(wf, def.negativo);
   definir(wf, def.seed, seed);
   return { workflow: wf, seed, no_saida: def.saida?.no };

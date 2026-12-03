@@ -10,6 +10,13 @@ import { listarFolhas } from './modelos.js';
 
 /** Papéis fixos das 6 cenas do storyboard premium. */
 export const PAPEIS = ['gancho', 'problema', 'detalhe', 'beneficio', 'prova', 'cta'];
+/** C6: cenas que podem usar a foto real do anúncio (campo foto_real da cena da versão). */
+export const PAPEIS_FOTO_REAL = ['detalhe', 'beneficio', 'prova'];
+export const MAX_FOTO_REAL = 2;
+/** Palavras da fala do gancho e da prova no formato pessoa (a modelo fala na câmera por 3–4 s). */
+export const FALA_CAMERA = [8, 12];
+/** Fotos do anúncio conferidas como limpas (sem preço, %, selo, texto promocional ou colagem): números em fotos/. */
+export const fotosLimpas = (roteiro) => (Array.isArray(roteiro?.fotos_limpas) ? roteiro.fotos_limpas.map(Number).filter((n) => Number.isInteger(n) && n >= 1) : []);
 export const MAX_LEGENDA_CENA = 70; // caracteres (cabe em 3 linhas na prancha)
 export const FORMATOS = ['pessoa', 'ugc_pov', 'produto'];
 export const NICHOS = ['papelaria', 'infantil', 'beleza', 'moda', 'casa', 'organizacao', 'tech', 'fitness', 'pet', 'alimentos'];
@@ -23,10 +30,10 @@ export const MAX_PALAVRAS_TITULO = 5;
 export const PALAVRAS_POR_SEGUNDO = 2.9;
 
 // depoimento em 1ª pessoa (a narração é de uma voz de IA: não pode fingir ser cliente)
-const PRIMEIRA_PESSOA = /\b(eu\s+(comprei|testei|uso|usei|amei|adorei|recomendo|indico|n[aã]o\s+sabia|tenho|ganhei|achei)|comprei|testei|recomendo|indico\s+demais|minha\s+(casa|vida|rotina|pele|filha)|meu\s+(filho|marido|cabelo|carro|quarto))\b/i;
+export const PRIMEIRA_PESSOA = /\b(eu\s+(comprei|testei|uso|usei|amei|adorei|recomendo|indico|n[aã]o\s+sabia|tenho|ganhei|achei)|comprei|testei|recomendo|indico\s+demais|minha\s+(casa|vida|rotina|pele|filha)|meu\s+(filho|marido|cabelo|carro|quarto))\b/i;
 // redirecionar para fora da Shopee é proibido (o CTA é o carrinho/card do produto)
 const PARA_FORA = /(\blink\b[^.!?]{0,25}(descri|bio)|\bna\s+(bio|descri[cç][aã]o)\b|\bwhats\s?app\b|\bzap\b|\bsite\b|\binstagram\b|@\w)/i;
-const PROMESSA = /\b(cura|100\s*%|garantid[oa]|milagr|nunca\s+mais|o\s+melhor\s+do\s+(brasil|mundo)|resultado\s+imediato)\b/i;
+export const PROMESSA = /\b(cura|100\s*%|garantid[oa]|milagr|nunca\s+mais|o\s+melhor\s+do\s+(brasil|mundo)|resultado\s+imediato)\b/i;
 const ESTUDIO = /\b(white|plain|seamless|infinite|studio)\s+(studio\s+)?(background|backdrop|sweep|cyclorama)\b|\bstudio\s+(shot|photo|lighting\s+on\s+white)\b/i;
 
 const STOP = new Set(['para', 'com', 'que', 'uma', 'umas', 'uns', 'dos', 'das', 'nos', 'nas', 'pelo', 'pela', 'esse', 'essa', 'isso', 'este', 'esta', 'isto', 'aqui', 'você', 'voce', 'seu', 'sua', 'seus', 'suas', 'mais', 'muito', 'muita', 'tudo', 'todo', 'toda', 'ele', 'ela', 'eles', 'elas', 'tem', 'são', 'sao', 'está', 'olha', 'até', 'ate', 'sem', 'por', 'como', 'quando', 'onde', 'bem', 'só', 'pra', 'pro']);
@@ -122,7 +129,8 @@ export function validarRoteiro(roteiro, cfg, { folhas = null } = {}) {
   if (roteiro.nicho == null) avisos.push('sem "nicho" (cor dos títulos e look ficam no padrão "casa")');
   const duracao = Number(roteiro.duracao_seg);
   if (duracao !== 12 && duracao !== 15) erros.push(`"duracao_seg" deve ser 12 (produto simples) ou 15 (complexo) — veio ${roteiro.duracao_seg ?? 'vazio'}`);
-  else if (roteiro.complexidade && DURACOES[roteiro.complexidade] && DURACOES[roteiro.complexidade] !== duracao) {
+  else if (roteiro.formato === 'pessoa' && duracao !== 15) avisos.push('formato "pessoa" usa 15 s (gancho e prova com 3–4 s de fala na câmera)');
+  else if (roteiro.formato !== 'pessoa' && roteiro.complexidade && DURACOES[roteiro.complexidade] && DURACOES[roteiro.complexidade] !== duracao) {
     avisos.push(`complexidade "${roteiro.complexidade}" pede ${DURACOES[roteiro.complexidade]} s (o roteiro diz ${duracao} s)`);
   }
 
@@ -147,6 +155,9 @@ export function validarRoteiro(roteiro, cfg, { folhas = null } = {}) {
     for (const campo of ['prompt_imagem', 'prompt_movimento', 'prompt_video', 'legenda_cena']) valores(`storyboard cena ${n} ${campo}`, img[campo]);
   });
   const imgProblema = PAPEIS.indexOf('problema') + 1;
+  if ((formato === 'pessoa' || formato === 'ugc_pov') && !String(roteiro.figurino_en ?? '').trim()) {
+    avisos.push(`formato "${formato}" sem "figurino_en" (a roupa completa da pessoa, igual em todas as cenas)`);
+  }
 
   for (const v of versoes) {
     const p = `versão ${v.id}`;
@@ -164,6 +175,15 @@ export function validarRoteiro(roteiro, cfg, { folhas = null } = {}) {
       } else {
         const img = Number(c.imagem);
         if (!Number.isInteger(img) || img < 1 || img > totalImagens) erros.push(`${p} cena ${n}: "imagem" ${c.imagem} não existe no storyboard (1 a ${totalImagens})`);
+      }
+      // C6: foto real do anúncio no lugar da imagem gerada (só detalhe/benefício/prova; máx. MAX_FOTO_REAL por versão)
+      if (c.foto_real != null) {
+        const f = Number(c.foto_real);
+        const papel = PAPEIS[Number(c.imagem) - 1];
+        if (!Number.isInteger(f) || f < 1) erros.push(`${p} cena ${n}: "foto_real" ${c.foto_real} inválida (número da foto em fotos/, a partir de 1)`);
+        else if (formato !== 'produto') erros.push(`${p} cena ${n}: foto real só no formato "produto" (vídeo sem pessoa) — a foto do anúncio traz outra pessoa`);
+        else if (!PAPEIS_FOTO_REAL.includes(papel)) erros.push(`${p} cena ${n}: foto real só em detalhe, benefício ou prova (esta é ${papel ?? '?'})`);
+        else if (!fotosLimpas(roteiro).includes(f)) erros.push(`${p} cena ${n}: a foto ${f} não está em "fotos_limpas" (só foto sem preço, %, selo ou texto promocional)`);
       }
       const fala = String(c.narracao ?? '').trim();
       if (!fala) avisos.push(`${p} cena ${n}: sem narração`);
@@ -187,6 +207,18 @@ export function validarRoteiro(roteiro, cfg, { folhas = null } = {}) {
         erros.push(`${p} cena ${n}: emoji genérico "${c.emoji}" no título (use um ligado ao produto)`);
       }
     });
+    const comFoto = v.cenas.filter((c) => c.foto_real != null).length;
+    if (comFoto > MAX_FOTO_REAL) erros.push(`${p}: ${comFoto} cenas com foto real (máx. ${MAX_FOTO_REAL} por versão)`);
+    // fala na câmera (C2): gancho e prova com 3–4 s de fala (≈ 8 a 12 palavras) no formato pessoa
+    if (formato === 'pessoa') {
+      for (const [k, c] of v.cenas.entries()) {
+        const papel = PAPEIS[Number(c.imagem) - 1];
+        const pal = palavrasDe(c.narracao).length;
+        if ((papel === 'gancho' || papel === 'prova') && pal < FALA_CAMERA[0]) {
+          avisos.push(`${p} cena ${k + 1} (${papel}): ${pal} palavras — a modelo fala esta cena na câmera, use ${FALA_CAMERA[0]} a ${FALA_CAMERA[1]} (3–4 s)`);
+        }
+      }
+    }
     // ordem: gancho abre, problema em 2º (antes da solução), CTA fecha
     const ordem = v.cenas.map((c) => Number(c.imagem));
     if (esperadas === PAPEIS.length && ordem.length === esperadas) {

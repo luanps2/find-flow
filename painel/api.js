@@ -1,6 +1,6 @@
 // Rotas /api do painel. Regra: aqui NÃO há lógica da esteira — só chamadas às funções de src/.
 import express from 'express';
-import { existsSync, readFileSync, writeFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, statSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { carregarConfig, RAIZ, pastaSaida } from '../src/config.js';
 import { dataLocal, criarLog } from '../src/log.js';
@@ -17,6 +17,8 @@ import { pastaPostar, entregarPendentes, produtosPendentes, hdDisponivel } from 
 import { executarClaude, localizarClaude, pedidoRoteiros } from '../src/claude.js';
 import { buscarCandidatos, criarProdutosMinerados } from '../src/minerar.js';
 import { produzirDia, estimarProducao, estadoProducao, lerProducao, ETAPAS_PRODUCAO } from '../src/produzir.js';
+import { gerarClipeQuadroFinal } from '../src/clipes.js';
+import { premiumAtivo, estadoPremium, gerarFlow, montarPremium, PASTA_PREMIUM, ARQ_VIDEO_FLOW } from '../src/premium.js';
 import { estadoStoryboard, refazerImagem, escolherVariacao, produtoDeTeste, ARQ_PRANCHA } from '../src/storyboard.js';
 import { estadoComfy } from '../src/provedores/comfy/cliente.js';
 import { espacoDisco } from '../src/disco.js';
@@ -510,6 +512,70 @@ export function criarApi() {
       return { ok: true, storyboard: estadoStoryboard(p) };
     } catch (e) {
       throw e.status ? e : new ErroHttp(400, e.message);
+    } finally {
+      avisarMudanca(req.params.dia);
+    }
+  }));
+
+  // ---------- Premium (Flow), C7 ----------
+  api.get('/produto/:dia/:pasta/premium', rota((req) => {
+    const p = pastaDoProduto(req.params.dia, req.params.pasta);
+    return { ativo: premiumAtivo(carregarConfig()), premium: estadoPremium(p) };
+  }));
+  api.post('/produto/:dia/:pasta/premium/gerar', rota(async (req) => {
+    const p = pastaDoProduto(req.params.dia, req.params.pasta);
+    const cfg = carregarConfig();
+    if (!localizarClaude(cfg)) throw new ErroHttp(400, 'Claude Code não encontrado neste PC');
+    try {
+      await gerarFlow({ pasta: p, cfg });
+      return { ok: true, premium: estadoPremium(p) };
+    } catch (e) {
+      throw new ErroHttp(502, e.message);
+    } finally {
+      avisarMudanca(req.params.dia);
+    }
+  }));
+  api.put('/produto/:dia/:pasta/premium/video', express.raw({ type: () => true, limit: '1gb' }), rota(async (req) => {
+    const p = pastaDoProduto(req.params.dia, req.params.pasta);
+    if (!estadoPremium(p)) throw new ErroHttp(400, 'Gere o prompt do Flow primeiro');
+    if (!req.body?.length) throw new ErroHttp(400, 'Arquivo vazio');
+    if (estadoProducao().rodando) throw new ErroHttp(409, 'Há uma produção em andamento. Aguarde terminar.');
+    const cfg = carregarConfig();
+    mkdirSync(path.join(p, PASTA_PREMIUM), { recursive: true });
+    writeFileSync(path.join(p, ARQ_VIDEO_FLOW), req.body);
+    try {
+      await montarPremium({ pasta: p, cfg });
+      gerarParaPostar(validarDia(req.params.dia), cfg);
+      log.info(`Premium (Flow) editado pelo painel: ${req.params.pasta}`);
+      return { ok: true, premium: estadoPremium(p) };
+    } catch (e) {
+      throw new ErroHttp(502, `O vídeo foi salvo, mas a edição falhou: ${e.message}`);
+    } finally {
+      avisarMudanca(req.params.dia);
+    }
+  }));
+  api.get('/produto/:dia/:pasta/premium/final', rota((req, res) => {
+    const arq = path.join(pastaDoProduto(req.params.dia, req.params.pasta), 'final_premium.mp4');
+    if (!existsSync(arq)) throw new ErroHttp(404, 'Vídeo Premium ainda não editado');
+    res.sendFile(arq);
+  }));
+
+  // C1: clipe do quadro inicial ao final (opção manual, cena a cena)
+  api.post('/produto/:dia/:pasta/clipe/:n/quadro-final', rota(async (req) => {
+    const p = pastaDoProduto(req.params.dia, req.params.pasta);
+    const n = parseInt(req.params.n, 10);
+    if (!Number.isInteger(n) || n < 1 || n > 20) throw new ErroHttp(400, 'Cena inválida');
+    const mudanca = String(req.body?.mudanca ?? '').trim().slice(0, 300);
+    if (!mudanca) throw new ErroHttp(400, 'Descreva o que muda no fim da cena');
+    if (estadoProducao().rodando) throw new ErroHttp(409, 'Há uma produção em andamento. Aguarde terminar.');
+    const cfg = carregarConfig();
+    if (cfg.modo_teste || produtoDeTeste(p)) throw new ErroHttp(400, 'No Modo teste não há clipes de verdade');
+    try {
+      const r = await gerarClipeQuadroFinal({ pasta: p, n, cfg, mudanca });
+      log.info(`Clipe com quadro final pelo painel: ${req.params.pasta} cena${n}`);
+      return { ok: true, segundos: r.segundos, storyboard: estadoStoryboard(p) };
+    } catch (e) {
+      throw e.status ? e : new ErroHttp(502, e.message);
     } finally {
       avisarMudanca(req.params.dia);
     }

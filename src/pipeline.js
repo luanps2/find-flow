@@ -10,11 +10,13 @@ import { escolherMusica } from './musica.js';
 import { revisarProduto, aplicarCorrecoes } from './revisao.js';
 import { localizarClaude } from './claude.js';
 import { gerarPost, validarTextoPost } from './post.js';
-import { validarRoteiro, PAPEIS } from './roteiro.js';
+import { validarRoteiro, PAPEIS, fotosLimpas } from './roteiro.js';
 import { atualizarStatus, atualizarMaterial, contarMaterial, temImagem, videosProntos, lerStatus, EXT_IMAGEM } from './status.js';
 import { duracaoMidia, infoVideo } from './exec.js';
 import { criarLog } from './log.js';
 import { acharImagemCena, acharClipeCena } from './storyboard.js';
+import { lerJuizVideo } from './juiz_video.js';
+import { falaAtiva, papeisFala, rostoParaFala, garantirClipeFala } from './fala.js';
 import { registrarTempo } from './tempos.js';
 
 const EXT_FONTE = new Set(['.ttf', '.otf', '.ttc']);
@@ -86,13 +88,28 @@ function resolverCenas(pasta, cenasRoteiro, material, log) {
   const proximaFoto = () => (material.foto.length ? material.foto[usadas++ % material.foto.length] : null);
   const resultado = [];
   const avisos = [];
+  const juizVideo = lerJuizVideo(pasta);
+  const limpas = fotosLimpas(lerJson(path.join(pasta, 'roteiro.json'), false)).map((k) => material.foto[k - 1]).filter(Boolean);
+  let usadasLimpas = 0;
+  const proximaLimpa = () => (limpas.length ? limpas[usadasLimpas++ % limpas.length] : null);
 
   cenasRoteiro.forEach((cena, i) => {
     const n = i + 1;
     const num = Number(cena.imagem);
+    // C6: a versão pediu a foto real do anúncio nesta cena (zoom suave, sem clipe)
+    const pedida = cena.foto_real != null ? material.foto[Number(cena.foto_real) - 1] : null;
+    if (cena.foto_real != null && !pedida) avisos.push(`cena ${n}: foto_real ${cena.foto_real} não existe em fotos/ — usando a cena do storyboard`);
+    if (pedida) {
+      resultado.push({ ...cena, tipo: 'foto', caminho: pedida, numero: n, papel: PAPEIS[num - 1] ?? null, foto_real: true });
+      return;
+    }
     const clipe = acharClipeCena(pasta, num);
-    let caminho = clipe ?? acharImagemCena(pasta, num);
+    // C5: clipe reprovado no realismo → a FOTO REAL do anúncio com zoom suave (no lugar da imagem gerada)
+    // (só foto limpa — sem preço, %, selo —, conferida no roteiro; sem nenhuma, fica a imagem da cena)
+    const fotoReal = !clipe && juizVideo.cenas?.[num]?.final === 'foto' ? proximaLimpa() : null;
+    let caminho = clipe ?? fotoReal ?? acharImagemCena(pasta, num);
     let tipo = clipe ? 'clipe' : 'foto';
+    if (fotoReal) avisos.push(`cena ${n}: clipe reprovado no realismo — usando a foto real ${path.basename(fotoReal)}`);
     if (!caminho) {
       caminho = proximaFoto() ?? material.melhorFoto;
       tipo = 'foto';
@@ -105,10 +122,37 @@ function resolverCenas(pasta, cenasRoteiro, material, log) {
     resultado.push({ ...cena, tipo, caminho, numero: n, papel: PAPEIS[num - 1] ?? null });
   });
 
+  // C5/item 9: cena reprovada de vez num vídeo com pessoa é REMOVIDA — a fala dela vai para a cena vizinha (a duração
+  // se redistribui sozinha, pelo plano da narração)
+  const finais = removerCenas(resultado, (c) => juizVideo.cenas?.[Number(c.imagem)]?.final === 'remover');
+  if (finais.removidas.length) avisos.push(`cena(s) removida(s) (clipe reprovado de vez): ${finais.removidas.join(', ')}`);
+  resultado.splice(0, resultado.length, ...finais.cenas);
   if (resultado.length) resultado[0].abertura = true; // texto forte + zoom punch (cfg.gancho)
   if (resultado.length && resultado[0].tipo !== 'clipe') resultado[0].gancho = true;
   for (const a of avisos) log.aviso(a);
   return { cenas: resultado, avisos };
+}
+
+/**
+ * Tira as cenas marcadas e junta a fala de cada uma na vizinha (a anterior; a do gancho vai para a seguinte).
+ * Se a removida é o CTA, a vizinha vira o CTA (título, emoji e papel). Nunca remove todas.
+ */
+export function removerCenas(cenas, remover) {
+  const out = cenas.map((c) => ({ ...c }));
+  const removidas = [];
+  for (let i = out.length - 1; i >= 0 && out.length > 1; i--) {
+    if (!remover(out[i])) continue;
+    const c = out[i];
+    const alvo = i > 0 ? i - 1 : 1;
+    const viz = out[alvo];
+    const falas = alvo < i ? [viz.narracao, c.narracao] : [c.narracao, viz.narracao];
+    viz.narracao = falas.map((x) => String(x ?? '').trim()).filter(Boolean).join(' ');
+    if (c.papel === 'cta') Object.assign(viz, { papel: 'cta', texto_tela: c.texto_tela, emoji: c.emoji });
+    removidas.push(c.numero ?? i + 1);
+    out.splice(i, 1);
+  }
+  out.forEach((c, k) => { c.numero = k + 1; });
+  return { cenas: out, removidas: removidas.reverse() };
 }
 
 /** Data (ms) do arquivo de material mais recente do produto. */
@@ -144,6 +188,22 @@ async function montarVersao({ pasta, produto, roteiro, versao, narracao, musica,
   if (plano.excedeu) log.aviso(`[${id}] a fala não coube em ${alvo} s mesmo acelerada (${plano.total.toFixed(2)} s) — encurte a narração`);
   log.info(`[${id}] Voz: ${narracao.escolha.rotulo} · tempos: ${tempos.fonte} · atempo ${plano.atempo} · ${plano.total.toFixed(2)} s`);
   writeFileSync(path.join(trabalho, 'plano.json'), JSON.stringify(plano, null, 1), 'utf8');
+
+  // ---------- 1b) fala na câmera (C2): gancho/prova/CTA com a pessoa falando, boca sincronizada com ESTE plano ----------
+  if (falaAtiva(roteiro, cfg)) {
+    const papeis = papeisFala(cfg);
+    for (const [i, c] of cenas.entries()) {
+      if (!papeis.includes(c.papel) || c.foto_real || !plano.cenas[i] || plano.cenas[i].audio.ate - plano.cenas[i].audio.de < 0.3) continue;
+      const imagem = acharImagemCena(pasta, Number(c.imagem));
+      if (!imagem || !(await rostoParaFala(imagem, cfg)).ok) continue;
+      prog(0.2, 'narração', `fala na câmera (cena ${i + 1})`);
+      const clipe = await garantirClipeFala({
+        pasta, versaoId: id, numeroImagem: Number(c.imagem), imagem, item: roteiro.storyboard?.[Number(c.imagem) - 1],
+        roteiro, wav: narracao.wav, cenaPlano: plano.cenas[i], atempo: plano.atempo, cfg, log,
+      });
+      if (clipe) cenas[i] = { ...c, tipo: 'clipe', caminho: clipe, fala: true, gancho: false };
+    }
+  }
 
   // ---------- 2) montagem (skill findflow-edicao) ----------
   aoMudarEtapa('render');

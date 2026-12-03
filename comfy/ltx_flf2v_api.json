@@ -1,0 +1,562 @@
+{
+  "31": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "high_view_classic_car.png"
+    },
+    "_meta": {
+      "title": "Load First Frame"
+    }
+  },
+  "39": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "low_view_classic_car.png"
+    },
+    "_meta": {
+      "title": "Load Last Frame"
+    }
+  },
+  "68": {
+    "class_type": "SaveVideo",
+    "inputs": {
+      "filename_prefix": "video/ltx2.3_flf2v",
+      "format": "auto",
+      "format.codec": "auto",
+      "codec": "auto",
+      "video": [
+        "129:122",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "SaveVideo"
+    }
+  },
+  "129:99": {
+    "class_type": "LTXVPreprocess",
+    "inputs": {
+      "img_compression": 25,
+      "image": [
+        "129:125",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "LTXVPreprocess"
+    }
+  },
+  "129:100": {
+    "class_type": "RandomNoise",
+    "inputs": {
+      "noise_seed": 315253765879496
+    },
+    "_meta": {
+      "title": "RandomNoise"
+    }
+  },
+  "129:101": {
+    "class_type": "LTXVEmptyLatentAudio",
+    "inputs": {
+      "frames_number": [
+        "129:130",
+        1
+      ],
+      "frame_rate": [
+        "129:114",
+        0
+      ],
+      "batch_size": 1,
+      "audio_vae": [
+        "129:126",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "LTXVEmptyLatentAudio"
+    }
+  },
+  "129:102": {
+    "class_type": "PrimitiveInt",
+    "inputs": {
+      "value": 5
+    },
+    "_meta": {
+      "title": "Duration"
+    }
+  },
+  "129:104": {
+    "class_type": "LTXVPreprocess",
+    "inputs": {
+      "img_compression": 25,
+      "image": [
+        "129:124",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "LTXVPreprocess"
+    }
+  },
+  "129:106": {
+    "class_type": "LTXVCropGuides",
+    "inputs": {
+      "positive": [
+        "129:111",
+        0
+      ],
+      "negative": [
+        "129:111",
+        1
+      ],
+      "latent": [
+        "129:121",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "LTXVCropGuides"
+    }
+  },
+  "129:108": {
+    "class_type": "EmptyLTXVLatentVideo",
+    "inputs": {
+      "width": [
+        "129:110",
+        0
+      ],
+      "height": [
+        "129:110",
+        1
+      ],
+      "length": [
+        "129:130",
+        1
+      ],
+      "batch_size": 1
+    },
+    "_meta": {
+      "title": "EmptyLTXVLatentVideo"
+    }
+  },
+  "129:109": {
+    "class_type": "LTXVConditioning",
+    "inputs": {
+      "frame_rate": [
+        "129:123",
+        0
+      ],
+      "positive": [
+        "129:128",
+        0
+      ],
+      "negative": [
+        "129:112",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "LTXVConditioning"
+    }
+  },
+  "129:110": {
+    "class_type": "GetImageSize",
+    "inputs": {
+      "image": [
+        "129:124",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "GetImageSize"
+    }
+  },
+  "129:111": {
+    "class_type": "LTXVAddGuide",
+    "inputs": {
+      "frame_idx": -1,
+      "strength": 0.7,
+      "positive": [
+        "129:115",
+        0
+      ],
+      "negative": [
+        "129:115",
+        1
+      ],
+      "vae": [
+        "129:127",
+        2
+      ],
+      "latent": [
+        "129:115",
+        2
+      ],
+      "image": [
+        "129:99",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "LTXVAddGuide"
+    }
+  },
+  "129:114": {
+    "class_type": "PrimitiveInt",
+    "inputs": {
+      "value": 25
+    },
+    "_meta": {
+      "title": "Frame Rate(int)"
+    }
+  },
+  "129:115": {
+    "class_type": "LTXVAddGuide",
+    "inputs": {
+      "frame_idx": 0,
+      "strength": 0.7,
+      "positive": [
+        "129:109",
+        0
+      ],
+      "negative": [
+        "129:109",
+        1
+      ],
+      "vae": [
+        "129:127",
+        2
+      ],
+      "latent": [
+        "129:108",
+        0
+      ],
+      "image": [
+        "129:104",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "LTXVAddGuide"
+    }
+  },
+  "129:116": {
+    "class_type": "CFGGuider",
+    "inputs": {
+      "cfg": 1,
+      "model": [
+        "129:200",
+        0
+      ],
+      "positive": [
+        "129:111",
+        0
+      ],
+      "negative": [
+        "129:111",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "CFGGuider"
+    }
+  },
+  "129:117": {
+    "class_type": "SamplerEulerAncestral",
+    "inputs": {
+      "eta": 0,
+      "s_noise": 1
+    },
+    "_meta": {
+      "title": "SamplerEulerAncestral"
+    }
+  },
+  "129:118": {
+    "class_type": "ManualSigmas",
+    "inputs": {
+      "sigmas": "1., 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0"
+    },
+    "_meta": {
+      "title": "ManualSigmas"
+    }
+  },
+  "129:119": {
+    "class_type": "LTXVConcatAVLatent",
+    "inputs": {
+      "video_latent": [
+        "129:111",
+        2
+      ],
+      "audio_latent": [
+        "129:101",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "LTXVConcatAVLatent"
+    }
+  },
+  "129:120": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+      "noise": [
+        "129:100",
+        0
+      ],
+      "guider": [
+        "129:116",
+        0
+      ],
+      "sampler": [
+        "129:117",
+        0
+      ],
+      "sigmas": [
+        "129:118",
+        0
+      ],
+      "latent_image": [
+        "129:119",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "SamplerCustomAdvanced"
+    }
+  },
+  "129:123": {
+    "class_type": "ComfyMathExpression",
+    "inputs": {
+      "expression": "a",
+      "values.a": [
+        "129:114",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "ComfyMathExpression"
+    }
+  },
+  "129:124": {
+    "class_type": "ResizeImageMaskNode",
+    "inputs": {
+      "resize_type": "scale dimensions",
+      "resize_type.width": [
+        "129:113",
+        0
+      ],
+      "resize_type.height": [
+        "129:98",
+        0
+      ],
+      "resize_type.crop": "center",
+      "scale_method": "lanczos",
+      "input": [
+        "31",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "ResizeImageMaskNode"
+    }
+  },
+  "129:125": {
+    "class_type": "ResizeImageMaskNode",
+    "inputs": {
+      "resize_type": "scale dimensions",
+      "resize_type.width": [
+        "129:113",
+        0
+      ],
+      "resize_type.height": [
+        "129:98",
+        0
+      ],
+      "resize_type.crop": "center",
+      "scale_method": "lanczos",
+      "input": [
+        "39",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "ResizeImageMaskNode"
+    }
+  },
+  "129:113": {
+    "class_type": "PrimitiveInt",
+    "inputs": {
+      "value": 704
+    },
+    "_meta": {
+      "title": "Width"
+    }
+  },
+  "129:98": {
+    "class_type": "PrimitiveInt",
+    "inputs": {
+      "value": 1216
+    },
+    "_meta": {
+      "title": "height"
+    }
+  },
+  "129:112": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "blurry, out of focus, overexposed, underexposed, low contrast, washed out colors, excessive noise, grainy texture, poor lighting, flickering, motion blur, distorted proportions, unnatural skin tones, deformed facial features, asymmetrical face, missing facial features, extra limbs, disfigured hands, wrong hand count, artifacts around text, unreadable text on shirt or hat, incorrect lettering on cap (“PNTR”), incorrect t-shirt slogan (“JUST DO IT”), missing microphone, misplaced microphone, inconsistent perspective, camera shake, incorrect depth of field, background too sharp, background clutter, distracting reflections, harsh shadows, inconsistent lighting direction, color banding, cartoonish rendering, 3D CGI look, unrealistic materials, uncanny valley effect, incorrect ethnicity, wrong gender, exaggerated expressions, smiling, laughing, exaggerated sadness, wrong gaze direction, eyes looking at camera, mismatched lip sync, silent or muted audio, distorted voice, robotic voice, echo, background noise, off-sync audio, missing sniff sounds, incorrect dialogue, added dialogue, repetitive speech, jittery movement, awkward pauses, incorrect timing, unnatural transitions, inconsistent framing, tilted camera, missing door or shelves, missing shallow depth of field, flat lighting, inconsistent tone, cinematic oversaturation, stylized filters, or AI artifacts.",
+      "clip": [
+        "129:103",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "CLIPTextEncode"
+    }
+  },
+  "129:122": {
+    "class_type": "CreateVideo",
+    "inputs": {
+      "fps": [
+        "129:123",
+        0
+      ],
+      "bit_depth": "auto",
+      "color_space": "sRGB",
+      "chroma_subsampling": "auto",
+      "codec": "none",
+      "images": [
+        "129:105",
+        0
+      ],
+      "audio": [
+        "129:107",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "CreateVideo"
+    }
+  },
+  "129:105": {
+    "class_type": "VAEDecodeTiled",
+    "inputs": {
+      "tile_size": 768,
+      "overlap": 64,
+      "temporal_size": 4096,
+      "temporal_overlap": 64,
+      "samples": [
+        "129:106",
+        2
+      ],
+      "vae": [
+        "129:127",
+        2
+      ]
+    },
+    "_meta": {
+      "title": "VAEDecodeTiled"
+    }
+  },
+  "129:107": {
+    "class_type": "LTXVAudioVAEDecode",
+    "inputs": {
+      "samples": [
+        "129:121",
+        1
+      ],
+      "audio_vae": [
+        "129:126",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "LTXVAudioVAEDecode"
+    }
+  },
+  "129:121": {
+    "class_type": "LTXVSeparateAVLatent",
+    "inputs": {
+      "av_latent": [
+        "129:120",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "LTXVSeparateAVLatent"
+    }
+  },
+  "129:128": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "The camera move from a high position to a low position, keeping the character in the frame centered.\nMusic: Synthwave cyberpunk music with calm ambient synths and driving 80s beats.",
+      "clip": [
+        "129:103",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "CLIPTextEncode"
+    }
+  },
+  "129:127": {
+    "class_type": "CheckpointLoaderSimple",
+    "inputs": {
+      "ckpt_name": "ltx-2.3-22b-dev-fp8.safetensors"
+    },
+    "_meta": {
+      "title": "CheckpointLoaderSimple"
+    }
+  },
+  "129:126": {
+    "class_type": "LTXVAudioVAELoader",
+    "inputs": {
+      "ckpt_name": "ltx-2.3-22b-dev-fp8.safetensors"
+    },
+    "_meta": {
+      "title": "LTXVAudioVAELoader"
+    }
+  },
+  "129:103": {
+    "class_type": "LTXAVTextEncoderLoader",
+    "inputs": {
+      "text_encoder": "gemma_3_12B_it_fp4_mixed.safetensors",
+      "ckpt_name": "ltx-2.3-22b-dev-fp8.safetensors",
+      "device": "default"
+    },
+    "_meta": {
+      "title": "LTXAVTextEncoderLoader"
+    }
+  },
+  "129:130": {
+    "class_type": "ComfyMathExpression",
+    "inputs": {
+      "expression": "a * b + 1",
+      "values.a": [
+        "129:102",
+        0
+      ],
+      "values.b": [
+        "129:114",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "ComfyMathExpression"
+    }
+  },
+  "129:200": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "ltx_2.3_22b_distilled_1.1_lora_dynamic_fro09_avg_rank_111_bf16.safetensors",
+      "strength_model": 0.5,
+      "model": [
+        "129:127",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "LoRA distilled (FindFlow: checkpoint dev + LoRA, sem o distilled de 29,5 GB)"
+    }
+  }
+}

@@ -19,7 +19,8 @@ import { lerDados, gravarDados, esperar } from './dados.js';
 import { temShopee } from './env.js';
 import { minerarFinalistas } from './oportunidades.js';
 import { calibrarDosDados } from './calibracao.js';
-import { produzirDia, desligarAoTerminar } from './produzir.js';
+import { clipesPorProduto, cenasAnimadas } from './clipes.js';
+import { produzirDia, desligarAoTerminar, aplicarModoNoite } from './produzir.js';
 import { estimarNoite } from './tempos.js';
 
 const log = criarLog('noite');
@@ -145,8 +146,9 @@ export async function executarNoite({ cfg = carregarConfig(), dia = dataLocal(),
       while (Date.now() < janelas.producao.inicio) await esperar(Math.min(60000, janelas.producao.inicio - Date.now()));
     }
     const horas = Math.max(0, (janelas.producao.fim - Date.now()) / 3600000);
-    const cenas = cfg.comfy.video.cenas_animadas === 'gancho' ? 1 : cfg.storyboard.cenas;
-    const cabem = estimarNoite({ horas, imagensPorProduto: cfg.storyboard.cenas, clipesPorProduto: cenas, versoes: cfg.produzir.versoes }).produtos;
+    aplicarModoNoite(cfg);
+    const cenas = clipesPorProduto(cenasAnimadas(cfg), cfg.storyboard.cenas);
+    const cabem = estimarNoite({ horas, imagensPorProduto: cfg.storyboard.cenas * (cfg.comfy.imagem.variacoes_por_cena || 1), clipesPorProduto: cenas, versoes: cfg.produzir.versoes }).produtos;
     const quantidade = Math.max(0, Math.min(cfg.mineracao.quantidade, cabem));
     r.producao.quantidade = quantidade;
     if (!quantidade) r.producao.pulada = `não cabe nenhum produto em ${Math.round(horas * 60)} min`;

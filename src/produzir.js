@@ -27,8 +27,8 @@ import { minerarDia } from './minerar.js';
 import { executarClaude, localizarClaude, pedidoRoteiros } from './claude.js';
 import { escreverRoteiroTeste } from './roteiro_teste.js';
 import { validarRoteiro, ehStoryboard } from './roteiro.js';
-import { imagensFaltando, gerarImagensProduto, lerRoteiro, produtoDeTeste, gravarAjuste, apagarCena } from './storyboard.js';
-import { gerarClipesProduto, clipesFaltando, cenasAnimadas } from './clipes.js';
+import { imagensFaltando, gerarImagensProduto, lerRoteiro, produtoDeTeste, gravarAjuste, apagarCena, acharImagemCena } from './storyboard.js';
+import { gerarClipesProduto, clipesFaltando, cenasAnimadas, clipesPorProduto } from './clipes.js';
 import { julgarProduto, cenasParaJulgar, jaJulgado, julgarAmbiente, esquecerJuiz } from './juiz.js';
 import { garantirComfy } from './provedores/comfy/cliente.js';
 import { espacoDisco } from './disco.js';
@@ -38,10 +38,26 @@ import { gerarParaPostar } from './postagem.js';
 import { executarMontagem } from './montagem.js';
 import { atualizarDesconto } from './desconto.js';
 import { julgarClipes } from './juiz_video.js';
+import { rostoParaFala, ganchoPrecisaClose } from './fala.js';
+import { premiumAtivo, escolherPremium, estadoPremium, gerarFlow, montarPremium } from './premium.js';
 import { gerarTrilhasProduto, trilhasFaltando } from './musica.js';
 
 const log = criarLog('produzir');
 const trava = criarTrava('producao');
+
+/**
+ * MODO NOITE: pacote mais leve para caber 10–11 produtos em 4 h — 1 imagem por cena, só 3 cenas animadas (gancho,
+ * benefício e prova), juiz de vídeo com 2 rodadas e fala só no gancho e na prova. Muda o cfg recebido e o devolve.
+ */
+export function aplicarModoNoite(cfg) {
+  const n = cfg.modo_noite;
+  if (!n?.ativo) return cfg;
+  cfg.comfy.imagem.variacoes_por_cena = n.variacoes_por_cena ?? 1;
+  cfg.comfy.video.cenas_animadas = n.cenas_animadas ?? 'principais';
+  if (cfg.comfy.video.juiz) cfg.comfy.video.juiz.rodadas = n.juiz_rodadas ?? 2;
+  if (cfg.comfy.video.fala) cfg.comfy.video.fala.papeis = n.fala_papeis ?? ['gancho', 'prova'];
+  return cfg;
+}
 
 export const ETAPAS_PRODUCAO = [
   { id: 'minerar', titulo: 'Minerar produtos e baixar fotos' },
@@ -78,7 +94,7 @@ export function estimarProducao({ cfg, dia, quantidade = null, teste = null }) {
   const alvo = quantidade ?? cfg.mineracao.quantidade;
   const novos = cfg.produzir.minerar && (sim || temShopee()) ? Math.max(0, alvo - existentes.length) : 0;
   const quais = cenasAnimadas(cfg);
-  const porProdutoClipes = quais === 'todas' ? cfg.storyboard.cenas : 1;
+  const porProdutoClipes = clipesPorProduto(quais, cfg.storyboard.cenas);
   const porProdutoImagens = cfg.storyboard.cenas;
 
   let imagens = novos * porProdutoImagens;
@@ -310,12 +326,13 @@ export async function produzirDia({
       for (const [i, p] of paraJulgar.entries()) {
         aoEvento({ tipo: 'etapa', etapa: 'imagens', estado: 'rodando', mensagem: `escolhendo as melhores imagens ${i + 1}/${paraJulgar.length}` });
         let j = await julgarProduto({ pasta: p, cfg, teste: ehTeste(p) || !localizarClaude(cfg), aoLinha: linha });
-        // espelho com reflexo impossível: gera a cena de novo; se falhar outra vez, troca por um enquadramento sem espelho
-        for (let tentativa = 1; tentativa <= 2 && j.espelhoRuim?.length && !ehTeste(p); tentativa++) {
-          const cenasRuins = j.espelhoRuim;
-          linha(`${path.basename(p)}: reflexo impossível no espelho (cena(s) ${cenasRuins.join(', ')}) — ${tentativa === 1 ? 'gerando de novo' : 'trocando por enquadramento sem espelho'}`);
-          for (const n of cenasRuins) {
-            if (tentativa === 2) gravarAjuste(p, n, 'sem_espelho');
+        // imagem escolhida ainda com defeito (pessoa diferente, figurino, espelho, mãos no POV, produto): gera a cena de
+        // novo (até 2 vezes); espelho na 2ª vez troca por um enquadramento sem espelho
+        for (let tentativa = 1; tentativa <= 2 && j.refazer?.length && !ehTeste(p); tentativa++) {
+          const cenasRuins = j.refazer.map((x) => x.n);
+          linha(`${path.basename(p)}: imagem com defeito (${j.refazer.map((x) => `cena ${x.n}: ${x.tipo}`).join(', ')}) — gerando de novo`);
+          for (const { n, tipo } of j.refazer) {
+            if (tentativa === 2 && tipo === 'espelho') gravarAjuste(p, n, 'sem_espelho');
             apagarCena(p, n);
             esquecerJuiz(p, n);
           }
@@ -325,6 +342,42 @@ export async function produzirDia({
         if (j.erro) falha(`${path.basename(p)}: juiz das imagens — ${j.erro} (fica a variação 1)`);
         else if (j.julgadas) linha(`${path.basename(p)}: juiz escolheu ${j.julgadas} cena(s), ${j.trocadas} trocada(s)`);
         estado.contagem.julgados = (estado.contagem.julgados ?? 0) + 1;
+      }
+    }
+
+    // gancho que vai FALAR (formato pessoa) saiu aberto demais (rosto pequeno): regera até 2x com close mais forte;
+    // se ainda falhar, o gancho fica sem fala (decisão do usuário, 2026-12-02)
+    for (const p of ativos.filter((x) => !ehTeste(x))) {
+      const roteiro = lerRoteiro(p);
+      for (let tentativa = 1; tentativa <= 3; tentativa++) {
+        const nG = (roteiro?.storyboard ?? []).findIndex((s) => s.papel === 'gancho') + 1;
+        const img = nG ? acharImagemCena(p, nG) : null;
+        if (!img) break;
+        const rosto = await rostoParaFala(img, cfg);
+        const n = ganchoPrecisaClose({ roteiro, cfg, rosto, tentativa });
+        if (!n) {
+          if (!rosto.ok && tentativa > 2 && roteiro?.formato === 'pessoa') linha(`${path.basename(p)}: gancho continuou aberto depois de 2 tentativas — fica sem fala`);
+          break;
+        }
+        linha(`${path.basename(p)}: gancho em plano aberto (rosto ${Math.round(rosto.altura * 100)}% da altura) — gerando de novo com close mais forte (${tentativa}/2)`);
+        gravarAjuste(p, n, 'close_forte');
+        apagarCena(p, n);
+        esquecerJuiz(p, n);
+        await gerarImagensProduto({ pasta: p, cfg, somente: [n], aoLinha: linha });
+        await julgarProduto({ pasta: p, cfg, somente: [n], aoLinha: linha });
+      }
+    }
+
+    // Premium (Flow, C7): prompt do Flow para os melhores produtos (desligado por padrão)
+    if (premiumAtivo(cfg) && localizarClaude(cfg)) {
+      for (const p of escolherPremium(ativos.filter((x) => !ehTeste(x)), cfg).filter((x) => !estadoPremium(x))) {
+        aoEvento({ tipo: 'etapa', etapa: 'imagens', estado: 'rodando', mensagem: `prompt do Flow (Premium): ${path.basename(p)}` });
+        try {
+          await gerarFlow({ pasta: p, cfg });
+          linha(`${path.basename(p)}: prompt do Flow pronto (aba Material → Premium)`);
+        } catch (e) {
+          falha(`${path.basename(p)}: Premium (Flow) — ${e.message}`);
+        }
       }
     }
 
@@ -361,17 +414,25 @@ export async function produzirDia({
     }
 
     // juiz de vídeo: 3 quadros de cada clipe contra a foto real (1 chamada por produto por rodada);
-    // reprovado → outro seed; reprovado de novo → a cena usa a imagem (Ken Burns)
+    // nota de realismo < mínima → outro seed (até 2 vezes); reprovado na última rodada → a foto real com zoom suave
     if (cfg.comfy.video.juiz?.ativo && localizarClaude(cfg)) {
-      const maxRodadas = Math.max(1, Number(cfg.comfy.video.juiz.rodadas) || 2);
+      const maxRodadas = Math.max(1, Number(cfg.comfy.video.juiz.rodadas) || 3);
       for (const p of ativos.filter((x) => !ehTeste(x))) {
         for (let rodada = 1; rodada <= maxRodadas; rodada++) {
           aoEvento({ tipo: 'etapa', etapa: 'clipes', estado: 'rodando', mensagem: `conferindo os clipes (rodada ${rodada})` });
           const j = await julgarClipes({ pasta: p, cfg, rodada, aoLinha: linha });
           if (j.erro) { falha(`${path.basename(p)}: juiz de vídeo — ${j.erro}`); break; }
-          if (j.trocadosPorImagem.length) linha(`${path.basename(p)}: cena(s) ${j.trocadosPorImagem.join(', ')} com a imagem (clipe reprovado 2 vezes)`);
-          if (!j.reprovados.length) break;
-          linha(`${path.basename(p)}: refazendo ${j.reprovados.length} clipe(s) reprovado(s) com outro seed`);
+          if (j.trocadosPorImagem.length) linha(`${path.basename(p)}: cena(s) ${j.trocadosPorImagem.join(', ')} com a foto real ou a imagem (clipe reprovado ${maxRodadas} vezes)`);
+          if (j.removidas.length) linha(`${path.basename(p)}: cena(s) ${j.removidas.join(', ')} removida(s) (reprovada(s) ${maxRodadas} vezes; a fala vai para a cena vizinha)`);
+          // o defeito estava na IMAGEM (pessoa, figurino, reflexo…): gera a imagem de novo antes do clipe
+          if (j.refazerImagem.length) {
+            linha(`${path.basename(p)}: refazendo a imagem da(s) cena(s) ${j.refazerImagem.join(', ')} (o defeito estava na imagem)`);
+            for (const n of j.refazerImagem) { apagarCena(p, n); esquecerJuiz(p, n); }
+            await gerarImagensProduto({ pasta: p, cfg, somente: j.refazerImagem, aoLinha: linha });
+            await julgarProduto({ pasta: p, cfg, somente: j.refazerImagem, aoLinha: linha });
+          }
+          if (!j.reprovados.length && !j.refazerImagem.length) break;
+          linha(`${path.basename(p)}: refazendo ${j.reprovados.length + j.refazerImagem.length} clipe(s) reprovado(s) com outro seed`);
           const r = await gerarClipesProduto({ pasta: p, cfg, aoLinha: linha });
           estado.contagem.clipes += r.gerados;
         }
@@ -393,6 +454,14 @@ export async function produzirDia({
         await atualizarDesconto(p);
       } catch (e) {
         log.aviso(`${path.basename(p)}: desconto não consultado (${e.message.split(/\r?\n/)[0]}) — botão "COMPRE AQUI"`);
+      }
+    }
+    // vídeos do Flow já soltos no painel e ainda não editados (Premium)
+    for (const p of ativos.filter((x) => estadoPremium(x)?.video && !estadoPremium(x).final)) {
+      try {
+        await montarPremium({ pasta: p, cfg });
+      } catch (e) {
+        falha(`${path.basename(p)}: Premium (Flow) — ${e.message}`);
       }
     }
     try {
@@ -473,7 +542,7 @@ const formatarMinutos = (m) => (m < 60 ? `${Math.round(m)} min` : `${(m / 60).to
 function mostrarEstimativa(e) {
   console.log(`\nEstimativa para ${e.dia}${e.teste ? ' (MODO TESTE — sem GPU)' : ''}:`);
   console.log(`  produtos: ${e.produtos_existentes} no dia + ${e.produtos_novos} a minerar`);
-  console.log(`  imagens: ${e.imagens} · clipes: ${e.clipes} (${e.cenas_animadas === 'gancho' ? 'só o gancho' : 'todas as cenas'})`);
+  console.log(`  imagens: ${e.imagens} · clipes: ${e.clipes} (${{ gancho: 'só o gancho', principais: 'gancho, benefício e prova' }[e.cenas_animadas] ?? 'todas as cenas'})`);
   console.log(`  → deve levar ~${formatarMinutos(e.minutos)} no seu PC`);
   for (const a of e.avisos) console.log(`  ⚠ ${a}`);
 }
@@ -502,7 +571,10 @@ async function main() {
   const cfg = carregarConfig();
   const noite = args.includes('--noite');
   const auto = args.includes('--auto') || noite;
-  if (noite) cfg.comfy.auto_iniciar = true; // de madrugada, abre o ComfyUI sozinho
+  if (noite) {
+    cfg.comfy.auto_iniciar = true; // de madrugada, abre o ComfyUI sozinho
+    aplicarModoNoite(cfg);
+  }
   const teste = args.includes('--teste') ? true : null;
   const qtd = valor('--quantidade') ?? valor('--qtd');
   const quantidade = qtd ? parseInt(qtd, 10) : null;

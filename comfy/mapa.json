@@ -78,7 +78,7 @@
     "negativo": {
       "no": "459:474",
       "campo": "negative_prompt",
-      "acrescentar": "white studio backdrop, seamless background, duplicated product, extra parts, floating objects, deformed hands, extra fingers, wrong scale, product in the middle of the room, letters, captions",
+      "acrescentar": "white studio backdrop, seamless background, duplicated product, extra parts, floating objects, deformed hands, extra fingers, wrong scale, product in the middle of the room, letters, captions, floating furniture, sofa part hovering without support, furniture without legs or base",
       "_tipo": "TextEncodeQwenImage21 — o FindFlow acrescenta isto ao negativo do workflow (realismo, Etapa R)"
     }
   },
@@ -134,7 +134,7 @@
     "negativo": {
       "no": "320:313",
       "campo": "text",
-      "acrescentar": "text, captions, subtitles, letters, words, writing, typography, watermark",
+      "acrescentar": "text, captions, subtitles, letters, words, writing, typography, watermark, CGI, 3D render, plastic skin, morphing, warping, frozen person, static hands, floating objects, sliding without wheels turning, extra limbs, furniture changing shape, furniture legs appearing, sofa legs appearing, objects changing shape, empty mirror, wrong reflection",
       "_tipo": "CLIPTextEncode (prompt negativo) — o FindFlow acrescenta isto ao texto do workflow"
     },
     "saida": {
@@ -186,6 +186,239 @@
     "saida": {
       "no": "106",
       "_tipo": "SaveAudioAdvanced (flac)"
+    }
+  },
+  "video_flf": {
+    "arquivo": "comfy/ltx_flf2v_api.json",
+    "descricao": "First/last frame (LTX-2.3, Parte C1): o clipe vai da imagem inicial à final. Checkpoint dev-fp8 + LoRA distilled 0,5 (montado pelo scripts/comfy/converter.mjs a partir do template video_ltx2_3_flf2v)",
+    "remover_nos": [],
+    "imagem_principal": {
+      "no": "31",
+      "campo": "image",
+      "_tipo": "LoadImage (primeiro quadro)"
+    },
+    "imagem_final": {
+      "no": "39",
+      "campo": "image",
+      "_tipo": "LoadImage (último quadro)"
+    },
+    "prompt": [
+      {
+        "no": "129:128",
+        "campo": "text",
+        "_tipo": "CLIPTextEncode (positivo)"
+      }
+    ],
+    "largura": {
+      "no": "129:113",
+      "campo": "value"
+    },
+    "altura": {
+      "no": "129:98",
+      "campo": "value"
+    },
+    "duracao_seg": {
+      "no": "129:102",
+      "campo": "value"
+    },
+    "fps": {
+      "no": "129:114",
+      "campo": "value"
+    },
+    "forca_guias": [
+      {
+        "no": "129:115",
+        "campo": "strength",
+        "_tipo": "LTXVAddGuide do 1º quadro"
+      },
+      {
+        "no": "129:111",
+        "campo": "strength",
+        "_tipo": "LTXVAddGuide do último quadro"
+      }
+    ],
+    "seed": [
+      {
+        "no": "129:100",
+        "campo": "noise_seed"
+      }
+    ],
+    "negativo": {
+      "no": "129:112",
+      "campo": "text",
+      "acrescentar": "text, captions, subtitles, letters, words, writing, typography, watermark, CGI, 3D render, plastic skin, morphing, warping, frozen person, static hands, floating objects, sliding without wheels turning, extra limbs, furniture changing shape, furniture legs appearing, sofa legs appearing, objects changing shape, empty mirror, wrong reflection"
+    },
+    "saida": {
+      "no": "68",
+      "_tipo": "SaveVideo"
+    }
+  },
+  "video_wan": {
+    "arquivo": "comfy/wan22_i2v_api.json",
+    "descricao": "Image to Video (Wan 2.2 14B I2V fp8 + Lightning 4 passos) — PADRÃO dos clipes desde a decisão do A/B (2026-11-30): pessoa e produto em movimento. Montado pelo scripts/comfy/converter.mjs a partir do template video_wan2_2_14B_i2v",
+    "remover_nos": [],
+    "imagem_principal": {
+      "no": "97",
+      "campo": "image",
+      "_tipo": "LoadImage"
+    },
+    "prompt": [
+      {
+        "no": "129:93",
+        "campo": "text",
+        "_tipo": "CLIPTextEncode (positivo)"
+      }
+    ],
+    "largura": {
+      "no": "129:98",
+      "campo": "width",
+      "_tipo": "WanImageToVideo"
+    },
+    "altura": {
+      "no": "129:98",
+      "campo": "height"
+    },
+    "duracao_seg": {
+      "no": "129:161",
+      "campo": "value",
+      "_tipo": "PrimitiveFloat (segundos; quadros = segundos × fps + 1)"
+    },
+    "fps": {
+      "no": "129:162",
+      "campo": "value",
+      "_tipo": "PrimitiveFloat"
+    },
+    "lightning": {
+      "no": "129:131",
+      "campo": "value",
+      "padrao": true,
+      "_tipo": "PrimitiveBoolean: true = LoRA Lightning 4 passos (false = 20 passos, ~5x mais lento)"
+    },
+    "seed": [
+      {
+        "no": "129:86",
+        "campo": "noise_seed",
+        "_tipo": "KSamplerAdvanced (1ª passada, high noise)"
+      }
+    ],
+    "negativo": {
+      "no": "129:89",
+      "campo": "text",
+      "acrescentar": "text, captions, subtitles, letters, words, writing, typography, watermark, CGI, 3D render, plastic skin, morphing, warping, frozen person, static hands, floating objects, sliding without wheels turning, extra limbs, furniture changing shape, furniture legs appearing, sofa legs appearing, objects changing shape, empty mirror, wrong reflection"
+    },
+    "saida": {
+      "no": "108",
+      "_tipo": "SaveVideo"
+    }
+  },
+  "video_flf_wan": {
+    "arquivo": "comfy/wan22_flf2v_api.json",
+    "descricao": "First/last frame no Wan 2.2 (C1, opção manual): template video_wan2_2_14B_flf2v + LoRAs Lightning (4 passos, cfg 1, shift 5, como o I2V)",
+    "remover_nos": [],
+    "imagem_principal": {
+      "no": "80",
+      "campo": "image"
+    },
+    "imagem_final": {
+      "no": "89",
+      "campo": "image"
+    },
+    "prompt": [
+      {
+        "no": "90",
+        "campo": "text"
+      }
+    ],
+    "largura": {
+      "no": "81",
+      "campo": "width"
+    },
+    "altura": {
+      "no": "81",
+      "campo": "height"
+    },
+    "quadros": {
+      "no": "81",
+      "campo": "length",
+      "_tipo": "quadros = segundos × fps + 1"
+    },
+    "fps": {
+      "no": "86",
+      "campo": "fps"
+    },
+    "seed": [
+      {
+        "no": "84",
+        "campo": "noise_seed"
+      }
+    ],
+    "negativo": {
+      "no": "78",
+      "campo": "text",
+      "acrescentar": "text, captions, subtitles, letters, words, writing, typography, watermark, CGI, 3D render, plastic skin, morphing, warping, frozen person, static hands, floating objects, sliding without wheels turning, extra limbs, furniture changing shape, furniture legs appearing, sofa legs appearing, objects changing shape, empty mirror, wrong reflection"
+    },
+    "saida": {
+      "no": "83"
+    }
+  },
+  "fala": {
+    "arquivo": "comfy/ltx_ia2v_api.json",
+    "descricao": "Fala na câmera (C2): LTX-2.3 IA2V — imagem da cena + o nosso áudio (trecho da narração edge-tts) → a pessoa fala com a boca sincronizada. Checkpoint dev-fp8 + LoRA distilled 0,5 (template video_ltx2_3_ia2v, convertido pelo scripts/comfy/converter.mjs)",
+    "remover_nos": [],
+    "imagem_principal": {
+      "no": "269",
+      "campo": "image",
+      "_tipo": "LoadImage"
+    },
+    "audio": {
+      "no": "276",
+      "campo": "audio",
+      "_tipo": "LoadAudio (trecho da narração da cena)"
+    },
+    "prompt": [
+      {
+        "no": "340:319",
+        "campo": "value",
+        "_tipo": "PrimitiveStringMultiline"
+      }
+    ],
+    "melhorar_prompt": {
+      "no": "340:349",
+      "campo": "value",
+      "padrao": false,
+      "_tipo": "PrimitiveBoolean (TextGenerate do Gemma; desligado)"
+    },
+    "largura": {
+      "no": "340:330",
+      "campo": "value"
+    },
+    "altura": {
+      "no": "340:324",
+      "campo": "value"
+    },
+    "duracao_seg": {
+      "no": "340:331",
+      "campo": "value",
+      "_tipo": "PrimitiveFloat (também corta o áudio)"
+    },
+    "fps": {
+      "no": "340:323",
+      "campo": "value"
+    },
+    "seed": [
+      {
+        "no": "340:286",
+        "campo": "noise_seed"
+      }
+    ],
+    "negativo": {
+      "no": "340:314",
+      "campo": "text",
+      "acrescentar": "text, captions, subtitles, letters, words, writing, typography, watermark, CGI, 3D render, plastic skin, morphing, warping, frozen person, static hands, floating objects, sliding without wheels turning, extra limbs, furniture changing shape, furniture legs appearing, sofa legs appearing, objects changing shape, empty mirror, wrong reflection, mouth not moving, lips out of sync, frozen face, talking without moving lips"
+    },
+    "saida": {
+      "no": "341",
+      "_tipo": "SaveVideo (com o áudio; o FindFlow tira — a voz é a da mixagem)"
     }
   }
 }

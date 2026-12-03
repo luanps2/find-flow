@@ -5,18 +5,12 @@
 import { ffmpeg, duracaoMidia } from './exec.js';
 
 /** Fundo desfocado (cover) + imagem inteira por cima (contain), em LxA. */
-function filtroComposicao(L, A, cfg) {
-  const { intensidade, brilho } = cfg.fundo_desfocado;
-  // O desfoque é feito em 1/4 da resolução (muito mais rápido) e depois ampliado.
-  const bl = Math.round(L / 4 / 2) * 2;
-  const ba = Math.round(A / 4 / 2) * 2;
-  return [
-    `split=2[bgin][fgin]`,
-    `[bgin]scale=${bl}:${ba}:force_original_aspect_ratio=increase,crop=${bl}:${ba},` +
-      `gblur=sigma=${intensidade},eq=brightness=${brilho}:saturation=1.15,scale=${L}:${A}[bg]`,
-    `[fgin]scale=${L}:${A}:force_original_aspect_ratio=decrease:force_divisible_by=2[fg]`,
-    `[bg][fg]overlay=(W-w)/2:(H-h)/2`,
-  ];
+/**
+ * Imagem em TELA CHEIA: amplia até cobrir 9:16 e corta o excesso (centro). Pedido do usuário (2026-12-01): nunca a
+ * foto "em quadro", pequena com fundo desfocado — parecia colagem.
+ */
+function filtroComposicao(L, A) {
+  return [`scale=${L}:${A}:force_original_aspect_ratio=increase:flags=lanczos,crop=${L}:${A}`];
 }
 
 /**
@@ -88,7 +82,7 @@ async function cenaImagem({ arquivo, indice, quadros, saida, cfg, punch, gancho,
   const L2 = L * 2;
   const A2 = A * 2;
   const m = gancho ? movimentoGancho(quadros, cfg) : final ? movimentoFinal(quadros) : movimentoKenBurns(indice, quadros, cfg.ken_burns.zoom_maximo);
-  const comp = filtroComposicao(L2, A2, cfg);
+  const comp = filtroComposicao(L2, A2);
   comp[0] = `[0:v]format=rgba,${comp[0]}`;
   const filtro = [
     ...comp.slice(0, -1),
@@ -106,14 +100,22 @@ async function cenaClipe({ arquivo, quadros, duracao, saida, cfg, punch, abertur
   const { largura: L, altura: A, fps } = cfg.video;
   // clipe mais curto que a cena: desacelera até 1,3× (nunca quadro congelado, regra do editor); só passa disso congela
   let lento = 1;
+  let sobra = 0;
   try {
     const d = await duracaoMidia(arquivo);
     if (d > 0 && d < duracao) lento = Math.min(1.3, duracao / d);
+    sobra = d > 0 ? duracao - d * lento : 0;
   } catch { /* sem duração: segue sem desacelerar */ }
+  // cena mais longa que o clipe (ex.: herdou a fala de uma cena removida): o trecho além do clipe ganha um push-in
+  // lento sobre o último quadro (Ken Burns), em vez de ficar congelado — "nada parado por mais de 3 s"
+  const T0 = Math.max(0, duracao - sobra);
+  const empurra = sobra > 0.15
+    ? `,zoompan=z='if(lt(ot,${T0.toFixed(3)}),1,1+0.06*(ot-${T0.toFixed(3)})/${sobra.toFixed(3)})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${L}x${A}:fps=${fps}`
+    : '';
   const filtro =
     `[0:v]${lento > 1.001 ? `setpts=${lento.toFixed(4)}*PTS,` : ''}fps=${fps},scale=${L}:${A}:force_original_aspect_ratio=increase:flags=lanczos,crop=${L}:${A},` +
-    // tpad congela o último quadro caso o clipe seja mais curto que a narração
-    `tpad=stop_mode=clone:stop_duration=${(duracao + 1).toFixed(3)}` +
+    // tpad estende o último quadro caso o clipe seja mais curto que a narração (com o push-in acima, não fica parado)
+    `tpad=stop_mode=clone:stop_duration=${(duracao + 1).toFixed(3)}${empurra}` +
     `${filtroZoomPunch(cfg, punch, abertura)}${look ? `,${look}` : ''},setsar=1,format=yuv420p[v]`;
 
   await ffmpeg(['-i', arquivo, '-filter_complex', filtro, '-map', '[v]', '-frames:v', String(quadros),

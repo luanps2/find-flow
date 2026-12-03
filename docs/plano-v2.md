@@ -148,6 +148,42 @@ Seguir o CLAUDE.md e a skill `.claude/skills/findflow-ui/SKILL.md` em toda mudan
     Windows (agenda desligada): falta decidir quando fazer a leitura que alimenta o ranking novo.
 - [ ] **L. Link → Vídeo** (plano aprovado em 2026-12-01): ver `docs/PLANO_LINK_VIDEO.md` (fases L0–L10, branch `v2-link`).
   Na tela única (fase 5), o modo entra como controle segmentado **Minerar | Por link**.
+  - [x] **Parte C** (branch `v2-realismo`) — **juntada na v2-1clique em 2026-12-03** (versão 1.0)
+    - [x] conversor de templates (`scripts/comfy/converter.mjs`: UI com subgrafos → API, dynamic combos, defaults);
+      workflows `comfy/ltx_flf2v_api.json` (dev-fp8 + LoRA distilled 0,5, 704x1216), `ltx_ia2v_api.json`,
+      `wan22_i2v_api.json`, `wan22_flf2v_api.json`; `workflowVideoFLF` + `mapa.video_flf`.
+    - [x] **C3** regras de cena no prompt do clipe (câmera na mão, contínuo, um sujeito, rodas girando) + negativo de realismo; skill.
+    - [x] **C5** nota de realismo 1–10 (mínima 7), freezedetect, 3 rodadas, depois foto real limpa com zoom suave.
+    - [x] **C6** `fotos_limpas` + `foto_real` (detalhe/benefício/prova, máx. 2 por versão).
+    - [x] **C4 A/B** (2026-11-30, `C:FindFlowabobo|camisa`): robô a/b/c nota 7, d (FLF2V) 4 — o quadro final do Qwen
+      mudou o sofá; camisa a/b 6 (calça e botões mudam no giro), c (Wan) 7 e a única meia-volta fiel, d 7 (giro de 360°
+      e espelho vazio que o juiz não viu). Tempos: LTX ~76–95 s, Wan+Lightning ~62 s, FLF2V 81–104 s (3 s de clipe).
+      **Decisão do usuário (2026-12-01):** Wan 2.2 + Lightning padrão para pessoa E produto (só ele mexeu escovinha,
+      bebida e tecido); b descartada; d só manual; LTX fica (IA2V). Juiz: 8 quadros + mapa de movimento + critérios de
+      partes pequenas/móveis/espelho (re-julgado: pegou os pés do sofá e o espelho vazio). Negativo de móveis; juiz de
+      imagem reprova móvel flutuando (o negativo sozinho não tirou os pés: a causa é a imagem). Upscale Real-ESRGAN
+      testado (x2plus 21 s, general-x4v3 14 s por clipe): pele "plástica" → não adotado; modelos apagados.
+    - [x] **C1** quadro inicial→final como opção manual (Qwen edita a cena; Wan FLF2V + Lightning; aba Material). Teste: 108 s.
+    - [x] **C2** fala na câmera (LTX IA2V, trecho exato do plano da montagem; cache por cena). Teste: corpo inteiro (rosto
+      12%) a boca quase não mexeu; plano médio (22%) fala de verdade → `rosto_minimo` 0,18; skill pede plano médio.
+    - [x] **C7** Premium (Flow), desligado por padrão: prompt validado (sem preço/emoji genérico/urgência, CTA carrinho),
+      card na aba Material, edição do vídeo do Flow (voz = áudio do Flow) → final_premium.mp4 em Prontos para postar.
+    - [x] **C8** (2026-12-01) robô (2030-03-06, ugc_pov, folha homem-casual, 15 s) e camisa (2030-03-08, pessoa, folha
+      mulher-morena, 12 s), 54 min os dois + 16 min a camisa refeita. Juiz: robô cenas 1/4/6 aprovadas na 1ª, 2 na 3ª,
+      3 e 5 reprovadas (notas 3–5: torre do laser derrete, rampa preta surge) → imagem; camisa 1/3/4/5 nota 8, 2 (camisetas
+      derretem) e 6 (modelo diferente já na IMAGEM) reprovadas. Fala na câmera funcionando no gancho e na prova da camisa.
+      Achados e correções: `rostos.py` lia PNG como sequência (medida errada); rosto mínimo 0,14; enquadramento do
+      peito para cima no gancho/prova; foto real do anúncio trazia OUTRA modelo → nunca no formato pessoa nem em
+      gancho/problema. Pendentes: placa de ambiente do robô recusada 2× (o Qwen põe o robô no cômodo "vazio"); juiz de
+      vídeo não refaz a IMAGEM quando a pessoa já está errada nela; mãos "pairando" no POV do robô.
+      (juntado depois, em 2026-12-03).
+    - [x] **Correções pedidas (2026-12-01, 10 itens)** e refação no dia 2030-03-09 (robô + camisa, 94,8 min os dois):
+      placa sem o produto (nome do produto só no negativo — "NO robot vacuum" desenhava um robô) → mesma sala nas 6 cenas;
+      figurino_en; juiz de imagem refaz pessoa/figurino/espelho/mãos; juiz de vídeo refaz a IMAGEM quando o defeito está
+      nela; com pessoa, cena reprovada 3× sai (camisa: cena 6 com outra modelo; robô: cena 5 fundindo na base); fala de
+      3–4 s (camisa falou 5 s no fecho; o gancho saiu em corpo inteiro e não falou); Wan 576x1024 (+~35 s/clipe, mais
+      nítido) e mesmo acabamento (nitidez + grão) em todos os clipes; tela cheia sempre; cena longa sem congelar.
+      Regra do gancho (close forte até 2x, senão sem fala) e modo noite (opção a) incluídos antes da junção.
 - [ ] **5. Interface nova (tela única)**
 - [ ] **6. Testes finais e entrega**
 
