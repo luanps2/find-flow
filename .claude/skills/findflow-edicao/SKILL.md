@@ -75,12 +75,12 @@ Look suave por nicho, igual em todas as cenas (nunca cor diferente por plano):
 - Aparece no meio (~1,5–2 s com pop, a partir da cena de benefício) e nos últimos 2–3 s (pop + pulso 100 ↔ 108 %
   a cada 0,8 s). Vídeo < 8 s: só no final.
 - **Sem tag "publi" no vídeo** (decisão do usuário): o #publi fica no post, como última hashtag.
-- **Anti-ban (ShoVideo, opção `antiBan`)**: "foto_inicio" = a foto real do produto em tela cheia (corte 9:16) de 0 a
+- **Anti-ban (LinkClip, opção `antiBan`)**: "foto_inicio" = a foto real do produto em tela cheia (corte 9:16) de 0 a
   0,5 s (opção `fotoInicio` da montagem); "figurinha" = a foto num cartão branco arredondado de 180 px no canto
   inferior esquerdo, caixa [40, 1150, 220, 1330] (`CAIXA_FIGURINHA`), o vídeo todo, logo acima do card da Shopee.
   Com a figurinha: a legenda fica na posição alta (y ≈ 1080) o vídeo todo e o botão de compra anda +200 px
   (x 250–845, `DESLOCA_BOTAO`); os títulos desviam da caixa. "as_duas" é o padrão.
-- **Cenas reais (ShoVideo)**: trechos com < 1 s, tela preta, escuros (YAVG < 42), tremidos (YDIF > 16, a 8 fps/96 px)
+- **Cenas reais (LinkClip)**: trechos com < 1 s, tela preta, escuros (YAVG < 42), tremidos (YDIF > 16, a 8 fps/96 px)
   ou desfocados (blurdetect > 14, a 360 px) nunca entram (`qualidadeDoTrecho`). Emoji do título e do post pelo que o
   produto é (`emojisDoProduto`), nunca um emoji de outro nicho.
 

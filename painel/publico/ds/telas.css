@@ -195,7 +195,7 @@
 .progresso-lista .pronto { color: var(--ok); }
 .pronto-arquivo { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--esp-3); font-size: var(--t-13); color: var(--texto-2); }
 
-/* ShoVideo · Meus vídeos (lista) */
+/* LinkClip · Meus vídeos (lista) */
 .sv-lista { display: flex; flex-direction: column; gap: var(--esp-3); }
 .sv-item { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: var(--esp-4); padding: var(--esp-3); }
 .sv-item img { width: 84px; aspect-ratio: 9/16; object-fit: cover; border-radius: 10px; background: #000; }
@@ -372,7 +372,7 @@ dialog.player #fechar-player { position: absolute; top: -48px; right: 0; color: 
 .config .cartao { width: 100%; }
 @media (max-width: 640px) { .kpis.kpis-3 { grid-template-columns: 1fr; } .config select.campo { min-width: 0 !important; width: 100%; } }
 
-/* ---- ShoVideo (real) ---- */
+/* ---- LinkClip (real) ---- */
 .sv-buscando { margin-top: var(--esp-4); display: flex; flex-direction: column; gap: var(--esp-2); }
 .sv-avisos { list-style: none; margin: var(--esp-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--t-13); color: var(--texto-2); }
 .sv-avisos li { display: flex; gap: 6px; align-items: flex-start; }
@@ -387,7 +387,7 @@ dialog.player #fechar-player { position: absolute; top: -48px; right: 0; color: 
 .sv-sem-capa { width: 84px; aspect-ratio: 9/16; border-radius: 10px; background: var(--superficie-2); }
 .sv-item-acoes a.botao { text-decoration: none; }
 
-/* ShoVideo · cenas do produto (cartão próprio): fonte usada, filtros por origem, prévia ao passar o mouse */
+/* LinkClip · cenas do produto (cartão próprio): fonte usada, filtros por origem, prévia ao passar o mouse */
 .cenas-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--esp-3); margin-bottom: var(--esp-3); }
 .cenas-topo .abas { margin: 0; }
 .sv-fonte { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2) var(--esp-3); margin: 0; font-size: var(--t-13); }

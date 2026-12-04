@@ -1,4 +1,4 @@
-// ShoVideo · Meus vídeos: lista com data/hora e as ações Salvar, Compartilhar, Abrir, Apagar, Copiar link e Copiar post.
+// LinkClip · Meus vídeos: lista com data/hora e as ações Salvar, Compartilhar, Abrir, Apagar, Copiar link e Copiar post.
 import { montarMoldura } from './moldura.js';
 import { $, api, esc, icone, avisar, copiar, linkCurto, quando, ouvir, juntar } from './comum.js';
 
@@ -24,9 +24,9 @@ function htmlItem(v) {
 }
 
 async function carregar() {
-  try { videos = (await api('videos')).videos.filter((v) => v.origem === 'ShoVideo'); } catch (e) { $('#lista').innerHTML = `<p class="aviso-erro">${esc(e.message)}</p>`; return; }
+  try { videos = (await api('videos')).videos.filter((v) => v.origem === 'LinkClip'); } catch (e) { $('#lista').innerHTML = `<p class="aviso-erro">${esc(e.message)}</p>`; return; }
   $('#lista').innerHTML = videos.length ? videos.map(htmlItem).join('')
-    : `<div class="vazio-estado">${icone('film', 32)}<b>Nenhum vídeo ainda</b><span>Cole o link de um produto e gere os seus primeiros vídeos.</span><a class="botao primario" href="/shovideo.html">${icone('plus', 16)}Criar novo</a></div>`;
+    : `<div class="vazio-estado">${icone('film', 32)}<b>Nenhum vídeo ainda</b><span>Cole o link de um produto e gere os seus primeiros vídeos.</span><a class="botao primario" href="/linkclip.html">${icone('plus', 16)}Criar novo</a></div>`;
 }
 
 /** Compartilhar: no celular, o menu do sistema com o arquivo; no computador, abre a pasta do vídeo. */

@@ -1,4 +1,4 @@
-/* Base e componentes do design system (FindFlow + ShoVideo). Só usa os tokens de tokens.css. */
+/* Base e componentes do design system (FindFlow + LinkClip). Só usa os tokens de tokens.css. */
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; }
 body {

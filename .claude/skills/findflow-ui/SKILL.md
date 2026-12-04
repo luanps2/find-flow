@@ -1,13 +1,13 @@
 ---
 name: findflow-ui
-description: Padrões de UI/UX do FindFlow e do ShoVideo (design system aprovado na Fase 0, dezembro/2026). Use sempre que criar ou alterar qualquer tela, componente, estilo ou texto em painel/publico.
+description: Padrões de UI/UX do FindFlow e do LinkClip (design system aprovado na Fase 0, dezembro/2026). Use sempre que criar ou alterar qualquer tela, componente, estilo ou texto em painel/publico.
 ---
 
 # FindFlow UI (design system v2 — aprovado em 2026-12-03)
 
 Dois apps com a mesma base visual: **FindFlow** (desktop, força do PC: vitrine, painel, produção com IA) e
-**ShoVideo** (cola o link e gera vídeos com cenas reais; celular primeiro). Troca com 1 clique pelo seletor
-"FindFlow | ShoVideo" no topo da barra lateral (e no topo da tela no celular).
+**LinkClip** (cola o link e gera vídeos com cenas reais; celular primeiro). Troca com 1 clique pelo seletor
+"FindFlow | LinkClip" no topo da barra lateral (e no topo da tela no celular).
 
 ## Princípios
 1. Uma ação principal por tela, com o botão laranja; o resto é secundário (contorno ou fantasma).
@@ -20,7 +20,7 @@ Dois apps com a mesma base visual: **FindFlow** (desktop, força do PC: vitrine,
 
 ## Stack (sem build)
 - HTML + CSS + JavaScript em módulos ES. Páginas em `painel/publico/*.html`; lógica em `painel/publico/app/*.js`.
-- `app/comum.js` (api, avisar, copiar, formatação, anel de potencial, eventos em tempo real) e `app/moldura.js` (barra lateral, troca de app, tema, situação do PC). Toda página: `<body data-app="findflow|shovideo" data-pagina="…">` + `<main class="principal">` + `montarMoldura()`.
+- `app/comum.js` (api, avisar, copiar, formatação, anel de potencial, eventos em tempo real) e `app/moldura.js` (barra lateral, troca de app, tema, situação do PC). Toda página: `<body data-app="findflow|linkclip" data-pagina="…">` + `<main class="principal">` + `montarMoldura()`.
 - Design system em `painel/publico/ds/`: `tokens.css` (única fonte de cor, tipo, espaço, raio, sombra), `base.css` (componentes), `telas.css` (layout de cada tela), `fontes/` (Space Grotesk e Inter, woff2 locais), `icones.js` (Lucide embutido: `<i data-i="nome">` ou `icone('nome')`). Nada de CDN.
 - Ícones novos: gerar de novo o `ds/icones.js` a partir do pacote `lucide-static` (ISC) — só os usados.
 - API da interface: `/api/app/…` (`painel/rotas-app.js`); o trabalho fica em `src/vitrine.js`, `src/fila-producao.js`, `src/videos.js`, `src/painel-dados.js`, `src/sistema.js`.
@@ -37,10 +37,10 @@ Dois apps com a mesma base visual: **FindFlow** (desktop, força do PC: vitrine,
 - Proibido: gradiente roxo/azul, vidro fosco, brilho, emoji decorativo, cards todos iguais sem hierarquia, CAIXA ALTA em rótulos (selos em letra normal: "Novo", "Loja oficial", "Poucas vendas").
 
 ## Telas
-- **Início (vitrine)**: campo "Adicionar por link" + "Buscar novidades agora" (com progresso); destaque escuro nos dois temas (produto de maior potencial entre os lançamentos, anel da nota); chips de nicho com contagem; ordenar (potencial, mais novo, comissão, menos vendas) e faixa de preço; cards com foto, loja oficial, nome, vendas, preço, anel da nota, comissão (R$ e %), link + Copiar, "Gerar este", "Abrir no ShoVideo", "Ver na Shopee", "Ignorar" (com Desfazer); caixa de seleção → barra fixa "Gerar selecionados (N)" (o conteúdo ganha espaço embaixo).
+- **Início (vitrine)**: campo "Adicionar por link" + "Buscar novidades agora" (com progresso); destaque escuro nos dois temas (produto de maior potencial entre os lançamentos, anel da nota); chips de nicho com contagem; ordenar (potencial, mais novo, comissão, menos vendas) e faixa de preço; cards com foto, loja oficial, nome, vendas, preço, anel da nota, comissão (R$ e %), link + Copiar, "Gerar este", "Abrir no LinkClip", "Ver na Shopee", "Ignorar" (com Desfazer); caixa de seleção → barra fixa "Gerar selecionados (N)" (o conteúdo ganha espaço embaixo).
 - **Painel**: 6 KPIs, linha (vídeos por dia, com dica ao passar o mouse), rosca (por nicho, até 4 + Outros), medidor do C: (alerta abaixo do mínimo), saúde (ComfyUI, GPU real, limite do Claude, fila, HD), ganhos (conversionReport; cliques não vêm da API), tabela com ações só em ícones.
 - **Produzir**: fila em cartões; selo da posição; etapas (Roteiro → Imagens → Animação → Edição → Pronto); barra de progresso laranja; subir/descer/começo, cancelar, tentar de novo, tirar da lista.
-- **ShoVideo · Novo vídeo**: link (Colar/Limpar) → produto com o seu link e "Pronto para gerar" (quantos vídeos do
+- **LinkClip · Novo vídeo**: link (Colar/Limpar) → produto com o seu link e "Pronto para gerar" (quantos vídeos do
   vendedor, de avaliações, fotos); opções principais (conta da Shopee, qualidade, **Anti-ban** em controle segmentado
   com 3 escolhas: Foto no 1º quadro | Figurinha no canto | As duas, quantidade 1–6); cartão **Cenas do produto** (fora
   do avançado): linha "Fonte: …" + quantos trechos ficaram de fora e por quê, chips por origem com contagem (só os que
@@ -55,7 +55,7 @@ Botão (primário, padrão, fantasma, perigo; pequeno/grande; desabilitado), bot
 ## Movimento e acessibilidade
 - Transições 150–250 ms ease-out; um único "spinner" quando algo roda; respeitar `prefers-reduced-motion`.
 - Contraste AA; foco visível (anel laranja); tudo por teclado; `aria-label` + `title` em botões só com ícone; `aria-live` em progresso e avisos; alvos de toque ≥ 40 px.
-- Responsivo: 1280–1920 ótimo; tablet; **celular 360–412 px sem rolagem lateral** (barra de baixo com 3–5 itens; ShoVideo perfeito no celular). No celular, esconder o que não faz sentido (ex.: "Abrir pasta").
+- Responsivo: 1280–1920 ótimo; tablet; **celular 360–412 px sem rolagem lateral** (barra de baixo com 3–5 itens; LinkClip perfeito no celular). No celular, esconder o que não faz sentido (ex.: "Abrir pasta").
 
 ## Checklist de revisão (rodar ao fim de cada mudança de UI)
 1. `npm run teste:app` (sobe um painel de teste com a fila pausada) e `npm run teste:unit`.

@@ -10,6 +10,7 @@ import { dadosDoPainel, lerGanhos, saudeDoSistema } from '../src/painel-dados.js
 import { abrirNoExplorer } from '../src/sistema.js';
 import { lerAjustes, salvarAjustes } from '../src/tela.js';
 import { emitir } from './eventos.js';
+import { nomeArquivo } from '@linkclip/core';
 import { criarLog } from '../src/log.js';
 
 const log = criarLog('painel');
@@ -96,7 +97,7 @@ export function rotasApp() {
       const v = videos.localizarVideo(req.params.id);
       if (!v.final || !existsSync(v.final)) return res.status(404).json({ erro: 'O vídeo está no HD externo. Conecte o HD e tente de novo.' });
       const slug = v.rel.split('/').pop().replace(/^\d+_/, '');
-      const nome = v.rel.startsWith('_link/') ? `shovideo_${slug}_${v.versao.slice(1).padStart(2, '0')}.mp4` : `${slug}_${v.versao}.mp4`;
+      const nome = v.rel.startsWith('_link/') ? nomeArquivo(slug, Number(v.versao.slice(1))) : `${slug}_${v.versao}.mp4`;
       if (req.query.baixar) res.download(path.resolve(v.final), nome);
       else res.sendFile(path.resolve(v.final));
     } catch (e) { res.status(404).json({ erro: e.message }); }

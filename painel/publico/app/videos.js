@@ -1,4 +1,4 @@
-// Tela Meus vídeos: todos os vídeos prontos (FindFlow e ShoVideo), com filtros e as ações de postar.
+// Tela Meus vídeos: todos os vídeos prontos (FindFlow e LinkClip), com filtros e as ações de postar.
 import { montarMoldura } from './moldura.js';
 import { $, $$, api, esc, icone, avisar, copiar, linkCurto, ouvir, juntar, quando, ehCelular } from './comum.js';
 

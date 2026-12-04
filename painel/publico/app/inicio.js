@@ -10,7 +10,7 @@ const selecionados = new Set();
 const ehNovo = (p) => p.novo_dias != null;
 const poucasVendas = (p) => p.vendas < 30;
 const lancado = (p) => (p.novo_dias != null ? `lançado há ${p.novo_dias <= 1 ? '1 dia' : `${p.novo_dias} dias`}` : '');
-const abrirNoShoVideo = (p) => `/shovideo.html?link=${encodeURIComponent(p.link || p.link_produto || '')}`;
+const abrirNoLinkClip = (p) => `/linkclip.html?link=${encodeURIComponent(p.link || p.link_produto || '')}`;
 
 function htmlHero(h) {
   return `<div class="hero-texto">
@@ -24,7 +24,7 @@ function htmlHero(h) {
       </dl>
       <div class="hero-acoes">
         <button class="botao primario grande" type="button" data-gerar="${h.id}" ${h.fila ? 'disabled' : ''}>${icone('clapperboard')}${h.fila ? 'Na fila' : 'Gerar vídeo'}</button>
-        <a class="botao grande hero-sec" href="${abrirNoShoVideo(h)}">${icone('smartphone')}Abrir no ShoVideo</a>
+        <a class="botao grande hero-sec" href="${abrirNoLinkClip(h)}">${icone('smartphone')}Abrir no LinkClip</a>
       </div>
       <div class="link-afiliado hero-link">${icone('link', 16)}${h.link ? `<code>${esc(linkCurto(h.link))}</code><button class="botao pequeno hero-sec" type="button" data-copiar="${esc(h.link)}">${icone('copy', 16)}<span>Copiar link</span></button>` : '<code>gerando o seu link…</code>'}</div>
     </div>
@@ -54,7 +54,7 @@ function htmlCard(p) {
       <div class="link-afiliado">${p.link ? `<code>${esc(linkCurto(p.link))}</code><button class="botao-icone pequeno" type="button" aria-label="Copiar link" title="Copiar link" data-copiar="${esc(p.link)}">${icone('copy', 16)}</button>` : '<code class="texto-2">gerando o seu link…</code>'}</div>
       <div class="produto-acoes">
         ${botaoGerar}
-        <a class="botao-icone pequeno contorno" href="${abrirNoShoVideo(p)}" aria-label="Abrir no ShoVideo" title="Abrir no ShoVideo">${icone('smartphone', 16)}</a>
+        <a class="botao-icone pequeno contorno" href="${abrirNoLinkClip(p)}" aria-label="Abrir no LinkClip" title="Abrir no LinkClip">${icone('smartphone', 16)}</a>
         ${p.link_produto ? `<a class="botao-icone pequeno contorno" href="${esc(p.link_produto)}" target="_blank" rel="noopener" aria-label="Ver na Shopee" title="Ver na Shopee">${icone('external-link', 16)}</a>` : ''}
         <button class="botao-icone pequeno contorno" type="button" data-ignorar="${p.id}" aria-label="Ignorar" title="Ignorar (não aparece mais)">${icone('eye-off', 16)}</button>
       </div>

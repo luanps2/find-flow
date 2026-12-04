@@ -40,7 +40,7 @@ export function janelasDoBotao(plano, iBeneficio) {
   return janelas;
 }
 
-/** Anti-ban (ShoVideo): figurinha no canto inferior esquerdo, acima do card da Shopee (nada abaixo de y ≈ 1340). */
+/** Anti-ban (LinkClip): figurinha no canto inferior esquerdo, acima do card da Shopee (nada abaixo de y ≈ 1340). */
 export const CAIXA_FIGURINHA = [40, 1150, 220, 1330];
 /** Com a figurinha, o botão de compra (x 50–645) anda para a direita (x 250–845; a borda direita segura é ~920). */
 export const DESLOCA_BOTAO = 200;
@@ -51,7 +51,7 @@ const escalaPop = (T0) => `max(0.6\\,if(lt(t-${R(T0)}\\,0.18)\\,0.6+0.48*(t-${R(
 /**
  * Monta a versão. o = { trabalho, cenas: [{tipo, caminho, texto_tela, emoji, papel, gancho, abertura}], plano, voz (wav),
  * roteiro, produto, musica (arquivo|null), cfg, log, saida, capa, folha }.
- * Opções do ShoVideo (todas opcionais; sem elas a edição é a da esteira):
+ * Opções do LinkClip (todas opcionais; sem elas a edição é a da esteira):
  *   textos: false (sem títulos) · estiloTexto: 'com_fundo' · palavraChave: true (texto normal + palavra-chave em CAIXA ALTA
  *   na cor do nicho) · legendas: false · figurinha: foto do produto no canto inferior esquerdo · fotoInicio: foto do produto em tela cheia
  *   nos primeiros 0,5 s (anti-ban) ·
@@ -217,7 +217,7 @@ async function mixar({ trabalho, plano, voz, musica, cenas, cfg, trans, total, m
   // voz: 1 trecho por cena, cada um no início da sua cena
   const comFala = plano.cenas.map((c, k) => ({ c, k })).filter(({ c }) => c.audio.ate - c.audio.de >= 0.05);
   if (!comFala.length) {
-    // vídeo "só música" (ShoVideo): sem narração — a faixa de voz vira silêncio do tamanho do vídeo
+    // vídeo "só música" (LinkClip): sem narração — a faixa de voz vira silêncio do tamanho do vídeo
     f.push(`[0:a]aresample=48000,aformat=channel_layouts=stereo,volume=0,apad=whole_dur=${R(total)},atrim=0:${R(total)}[voz]`);
   } else f.push(`[0:a]asplit=${comFala.length}${comFala.map(({ k }) => `[v${k}]`).join('')}`);
   const trechos = comFala.map(({ c, k }) => {

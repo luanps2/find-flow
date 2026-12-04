@@ -1,4 +1,4 @@
-// Tela ShoVideo · Novo vídeo: link → materiais (cenas reais) → opções → gerar de 1 a 6 vídeos, com progresso.
+// Tela LinkClip · Novo vídeo: link → materiais (cenas reais) → opções → gerar de 1 a 6 vídeos, com progresso.
 import { montarMoldura } from './moldura.js';
 import { $, $$, esc, icone, trocarIcones, avisar, copiar, linkCurto, ouvir } from './comum.js';
 

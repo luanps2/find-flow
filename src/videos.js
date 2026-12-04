@@ -1,4 +1,4 @@
-// MEUS VÍDEOS: todos os vídeos prontos (todos os dias), do FindFlow (esteira com IA) e do ShoVideo (cenas reais
+// MEUS VÍDEOS: todos os vídeos prontos (todos os dias), do FindFlow (esteira com IA) e do LinkClip (cenas reais
 // do produto: itens <dia>/_link/NNN_produto). Só dias até hoje (pastas com data futura são testes) e sem produtos
 // de teste. O arquivo pode estar no SSD ou no HD externo (status.json → finais); com o HD desconectado o vídeo
 // aparece, mas sem miniatura nem "Abrir pasta"/"Baixar".
@@ -86,7 +86,7 @@ function montarVideo({ dia, rel, pastaProduto, versao, origem }) {
 /** Pastas de produto com vídeo pronto de um dia: [{ rel, pastaProduto, origem }]. */
 function produtosComVideo(pastaDia) {
   const lista = listarProdutosDoDia(pastaDia).map((p) => ({ rel: path.basename(p), pastaProduto: p, origem: 'FindFlow' }));
-  for (const { pasta } of listarItensLink(pastaDia)) lista.push({ rel: `_link/${path.basename(pasta)}`, pastaProduto: pasta, origem: 'ShoVideo' });
+  for (const { pasta } of listarItensLink(pastaDia)) lista.push({ rel: `_link/${path.basename(pasta)}`, pastaProduto: pasta, origem: 'LinkClip' });
   return lista.filter((x) => {
     const produto = lerJson(path.join(x.pastaProduto, 'produto.json'));
     return !(produto?.teste || produto?.simulado) && videosProntos(x.pastaProduto).length;

@@ -29,7 +29,11 @@ fotos do produto (zoom suave, "Ken Burns") — o lote nunca trava.
 5. **Meus vídeos**: Copiar post, Copiar link, Abrir pasta (abre o Explorer com o vídeo selecionado), Baixar e Marcar
    como postado. O **Painel** mostra vídeos por dia, por nicho, espaço no C:, a placa de vídeo e as vendas da Shopee.
 
-**ShoVideo** (botão "ShoVideo" no topo, ou "Abrir no ShoVideo" num produto): cole o link (br.shp.ee ou o link longo),
+> **LinkClip é um produto separado** (`C:\LinkClip`, repositório `luanps2/linkclip`). **O LinkClip não depende do FindFlow; o FindFlow consome `@linkclip/core`.**
+> Aqui fica só a casca (`src/linkclip/`: tela + provedores pessoais: edge-tts, Claude deste PC, edição ffmpeg, Wan, pastas do FindFlow, sem licença nem créditos).
+> Para trazer uma versão nova do core: `npm update @linkclip/core` (ou reinstalar o `.tgz` de `C:\LinkClip\pacotes`) e rodar `npm run teste:unit` e `npm run teste:app`.
+
+**LinkClip** (botão "LinkClip" no topo, ou "Abrir no LinkClip" num produto): cole o link (br.shp.ee ou o link longo),
 escolha a qualidade (720p ou HD 1080p), o **anti-ban** e quantos vídeos (1 a 6) e clique **Gerar**.
 - **De onde vêm as cenas** (nesta ordem): a) os **vídeos das avaliações** dos compradores + o **vídeo do vendedor**;
   b) sem vídeo nenhum: as fotos do produto **animadas com IA** (Wan, no seu PC, ~2 min por foto, até 4 fotos);
@@ -47,7 +51,7 @@ escolha a qualidade (720p ou HD 1080p), o **anti-ban** e quantos vídeos (1 a 6)
   ela a legenda sobe e o botão "Compre aqui" anda para a direita) ou **"As duas"** (padrão).
 - Em "Configurações avançadas": o roteiro (escrito pela IA, editável), voz, gancho visual, textos na tela, legendas,
   música e duração (12, 15 ou 20 s). Cada vídeo sai diferente; a partir de 2, um é "só música". O emoji do título e do
-  post vem do que o produto é (☕ garrafa de café, 👟 tênis…). Os vídeos vão para **Meus vídeos** (ShoVideo).
+  post vem do que o produto é (☕ garrafa de café, 👟 tênis…). Os vídeos vão para **Meus vídeos** (LinkClip).
 
 A busca de novidades **não roda sozinha**: para buscar (e produzir) toda noite, ligue em **Configurações**.
 A tela antiga continua em Configurações → "Modo avançado".
@@ -483,10 +487,10 @@ em `assets\fontes\` e escreva o nome da família em `"fonte"`.
 
 | Mensagem | Solução |
 |---|---|
-| ShoVideo: "0 vídeos de avaliações" | conecte a Shopee (botão "Conectar Shopee") e busque de novo; o produto precisa ter avaliações com vídeo (filtro "Com Mídia" na página). O que a página trouxe fica em `pagina.json` na pasta do item (e `pagina.png` se algo deu errado) |
-| ShoVideo: "A Shopee pediu uma verificação (captcha)" | clique em "Conectar Shopee", resolva a verificação na janela e busque o link de novo. O app nunca tenta passar do captcha sozinho |
-| ShoVideo: uma janela da Shopee abre sozinha | é o app lendo a página do produto (ela só carrega com a janela visível); fecha sozinha em ~30 s |
-| ShoVideo: "Animando as fotos com IA" demora | sem vídeo do produto, o PC anima até 4 fotos no ComfyUI (~2 min cada). Com o ComfyUI fechado, o vídeo sai com as fotos com movimento suave |
+| LinkClip: "0 vídeos de avaliações" | conecte a Shopee (botão "Conectar Shopee") e busque de novo; o produto precisa ter avaliações com vídeo (filtro "Com Mídia" na página). O que a página trouxe fica em `pagina.json` na pasta do item (e `pagina.png` se algo deu errado) |
+| LinkClip: "A Shopee pediu uma verificação (captcha)" | clique em "Conectar Shopee", resolva a verificação na janela e busque o link de novo. O app nunca tenta passar do captcha sozinho |
+| LinkClip: uma janela da Shopee abre sozinha | é o app lendo a página do produto (ela só carrega com a janela visível); fecha sozinha em ~30 s |
+| LinkClip: "Animando as fotos com IA" demora | sem vídeo do produto, o PC anima até 4 fotos no ComfyUI (~2 min cada). Com o ComfyUI fechado, o vídeo sai com as fotos com movimento suave |
 | App: a janela do FindFlow não abre | rode `node node_modules/electron/install.js` (baixa o Electron) e depois `npm run app` |
 | Início: "gerando o seu link…" no card | o link de afiliado é gerado aos poucos (um por produto); em 1–2 min aparece. Sem a chave da Shopee no `.env`, não é gerado |
 | Produzir: "Esperando a outra produção terminar" | a produção da noite (ou outra janela) está rodando; a fila continua quando ela acabar (clique em Tentar de novo se parar) |
@@ -726,6 +730,16 @@ Este README é atualizado a cada etapa nova.
 ---
 
 ## Histórico de mudanças
+
+### 2026-12-04 — ShoVideo virou LinkClip (produto separado); o FindFlow consome `@linkclip/core`
+- O código do ShoVideo saiu daqui, com o histórico, para `C:\LinkClip` (`luanps2/linkclip`). O núcleo é o pacote
+  `@linkclip/core` (instalado por enquanto do `.tgz` local até o token do GitHub Packages existir).
+- `src/linkclip/` é a casca: `provedores.js` (edge-tts + faster-whisper, Claude local, `montarEditado`, Wan no ComfyUI,
+  pastas/índice `shovideo.json` mantidos para os projetos antigos, link curto da minha conta, Conectar Shopee) e
+  `index.js` (o que as rotas usam). Rotas em `painel/rotas-linkclip.js`; tela `/linkclip.html`.
+- Nome "LinkClip" em toda a interface; vídeos baixados como `linkclip_<produto>_NN.mp4`.
+- Testes: `testes/unit-linkclip.js` (dependência sem cópia de código, provedores) + o LinkClip no `npm run teste:app`;
+  os testes do núcleo ficam no LinkClip (`npm test` lá).
 
 ### 2026-12-03 — ShoVideo: vídeos com as cenas reais das avaliações (correção da Fase 2)
 - **Diagnóstico** (link do iPhone 17 Pro): a Shopee estava conectada, mas vieram 0 vídeos do vendedor, 0 de avaliações e

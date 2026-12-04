@@ -13,6 +13,8 @@ Cadastro manual continua valendo: `produtos.txt → novo.js → "gerar roteiros 
 - A aplicação tem **interface gráfica** (painel): módulos novos exportam funções reutilizáveis (não só CLI).
 - **O preço NUNCA aparece no vídeo**: nem no `texto_tela`, nem na `narracao`/legenda, nem no `post`,
   nem na `legenda_cena`, nem no `prompt_imagem`/`prompt_movimento`. Também nada de "% de desconto". O `preco` do `produto.json` é só registro.
+- **LinkClip (ex-ShoVideo) é outro projeto (`C:\LinkClip`): o LinkClip não depende do FindFlow; o FindFlow consome `@linkclip/core`.**
+  Nunca copie código do core para cá; o que é do meu uso (edge-tts, Claude local, ffmpeg, Wan, J:\, sem créditos) vai em `src/linkclip/provedores.js`.
 - Chaves de API **só no `.env`** (nunca no código, no config.json ou no git).
 - Antes de qualquer alteração em painel/publico, leia e siga .claude/skills/findflow-ui/SKILL.md
 - **Toda geração de roteiro/storyboard segue .claude/skills/findflow-storyboard/SKILL.md; toda montagem segue .claude/skills/findflow-edicao/SKILL.md.**

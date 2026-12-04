@@ -1,4 +1,4 @@
-// Rotas do ShoVideo (desktop) — /api/sv/… Só HTTP; o trabalho está em src/shovideo/.
+// Rotas do LinkClip (casca do FindFlow) — /api/sv/… Só HTTP; o trabalho é do @linkclip/core (src/linkclip/).
 import express from 'express';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -8,14 +8,12 @@ import { PASTA_DADOS } from '../src/dados.js';
 import { listarBiblioteca, salvarNaBiblioteca } from '../src/musica.js';
 import { narrarEdge } from '../src/voz.js';
 import { ffmpeg } from '../src/exec.js';
-import * as mat from '../src/shovideo/materiais.js';
-import { gerarRoteiros, reescrever } from '../src/shovideo/roteiro-ia.js';
-import { gerarVideos, OPCOES_PADRAO } from '../src/shovideo/gerar.js';
-import { problemasDoRoteiro } from '../shovideo/nucleo/roteiro.ts';
-import { fonteDasCenas, TEXTO_FONTE } from '../shovideo/nucleo/materiais.ts';
+import * as lc from '../src/linkclip/index.js';
 import { emitir } from './eventos.js';
 
-const log = criarLog('shovideo');
+const { gerarRoteiros, reescrever, gerarVideos, OPCOES_PADRAO, problemasDoRoteiro, fonteDasCenas, TEXTO_FONTE } = lc;
+
+const log = criarLog('linkclip');
 const PASTA_GANCHOS = path.join(RAIZ, 'assets', 'ganchos');
 const VOZES = [
   { id: 'pt-BR-FranciscaNeural', nome: 'Francisca', genero: 'feminina' },
@@ -48,7 +46,7 @@ function projetoParaTela(p) {
   };
 }
 
-export function rotasShoVideo() {
+export function rotasLinkClip() {
   const r = express.Router();
   const rota = (fn) => async (req, res) => {
     try {
@@ -59,14 +57,14 @@ export function rotasShoVideo() {
     }
   };
   const projetoOu404 = (itemId) => {
-    const p = mat.lerProjeto(itemId);
+    const p = lc.lerProjeto(itemId);
     if (!p) throw Object.assign(new Error('Cole o link do produto primeiro.'), { status: 404 });
     return p;
   };
 
   // ---------- estado geral: Shopee conectada, vozes, músicas, ganchos, busca e geração em andamento ----------
   r.get('/estado', rota(async () => ({
-    shopee: await mat.estadoShopee(),
+    shopee: await lc.estadoShopee(),
     vozes: VOZES,
     musicas: listarBiblioteca(carregarConfig()).map((m) => ({ arquivo: m.arquivo, nome: m.nome })),
     ganchos: existsSync(PASTA_GANCHOS) ? readdirSync(PASTA_GANCHOS).filter((n) => /\.(mp4|mov|webm)$/i.test(n)) : [],
@@ -76,11 +74,11 @@ export function rotasShoVideo() {
 
   // ---------- Conectar Shopee (só no app de desktop) ----------
   r.post('/shopee/conectar', rota(async () => {
-    const p = mat.ponteShopee();
+    const p = lc.ponteShopee();
     if (!p) throw new Error('Para conectar a Shopee, abra o FindFlow pelo app (atalho FindFlow na Área de Trabalho).');
     return p.conectar();
   }));
-  r.post('/shopee/desconectar', rota(async () => mat.ponteShopee()?.desconectar() ?? { conectada: false }));
+  r.post('/shopee/desconectar', rota(async () => lc.ponteShopee()?.desconectar() ?? { conectada: false }));
 
   // ---------- busca de materiais ----------
   r.post('/materiais', rota(async (req) => {
@@ -88,7 +86,7 @@ export function rotasShoVideo() {
     Object.assign(busca, { rodando: true, texto: 'Buscando as cenas…', progresso: 0.02, erro: null, itemId: null });
     emitir('sv', { tipo: 'busca', ...busca });
     try {
-      const p = await mat.buscarMateriais(String(req.body?.link ?? ''), {
+      const p = await lc.buscarMateriais(String(req.body?.link ?? ''), {
         aoEtapa: (e) => { Object.assign(busca, { texto: e.texto, progresso: e.progresso }); emitir('sv', { tipo: 'busca', ...busca }); },
       });
       busca.itemId = p.itemId;
@@ -104,18 +102,18 @@ export function rotasShoVideo() {
 
   r.get('/projeto/:id', rota((req) => projetoParaTela(projetoOu404(req.params.id))));
   r.get('/projeto/:id/cena/:cena', (req, res) => {
-    const c = mat.lerProjeto(req.params.id)?.cenas.find((x) => x.id === req.params.cena);
+    const c = lc.lerProjeto(req.params.id)?.cenas.find((x) => x.id === req.params.cena);
     if (!c?.miniatura || !existsSync(c.miniatura)) return res.status(404).end();
     res.sendFile(path.resolve(c.miniatura));
   });
   // prévia da cena (o vídeo de onde ela sai; a tela toca só o trecho ao passar o mouse)
   r.get('/projeto/:id/cena/:cena/video', (req, res) => {
-    const c = mat.lerProjeto(req.params.id)?.cenas.find((x) => x.id === req.params.cena);
+    const c = lc.lerProjeto(req.params.id)?.cenas.find((x) => x.id === req.params.cena);
     if (c?.tipo !== 'clipe' || !existsSync(c.arquivo)) return res.status(404).end();
     res.sendFile(path.resolve(c.arquivo));
   });
   r.get('/projeto/:id/foto', (req, res) => {
-    const f = mat.lerProjeto(req.params.id)?.produto.foto;
+    const f = lc.lerProjeto(req.params.id)?.produto.foto;
     if (!f || !existsSync(f)) return res.status(404).end();
     res.sendFile(path.resolve(f));
   });
@@ -125,12 +123,12 @@ export function rotasShoVideo() {
     const ids = (Array.isArray(req.body?.selecionadas) ? req.body.selecionadas : []).map(String).filter((id) => p.cenas.some((c) => c.id === id && !c.descartada));
     p.selecionadas = [...new Set(ids)];
     p.fonte = fonteDoProjeto(p);
-    return projetoParaTela(mat.gravarProjeto(p));
+    return projetoParaTela(lc.gravarProjeto(p));
   }));
   // Minhas cenas (enviar da galeria)
   r.post('/projeto/:id/minhas', express.raw({ type: () => true, limit: '500mb' }), rota(async (req) => {
     if (!req.body?.length) throw new Error('Arquivo vazio.');
-    return projetoParaTela(await mat.adicionarMinhaCena(req.params.id, String(req.query.nome ?? ''), req.body));
+    return projetoParaTela(await lc.adicionarMinhaCena(req.params.id, String(req.query.nome ?? ''), req.body));
   }));
 
   // ---------- roteiro ----------
@@ -142,7 +140,7 @@ export function rotasShoVideo() {
       ? await reescrever({ produto, texto: String(req.body.texto).slice(0, 1500), duracao })
       : (await gerarRoteiros({ produto, duracao, quantidade: 1, ia: req.body?.ia !== false }))[0];
     p.roteiro = { texto: r0.texto, frases: r0.cenas.map((c) => c.titulo) };
-    mat.gravarProjeto(p);
+    lc.gravarProjeto(p);
     return { ...p.roteiro, origem: r0.origem, problemas: problemasDoRoteiro(r0.texto) };
   }));
   r.post('/roteiro/conferir', rota((req) => ({ problemas: problemasDoRoteiro(String(req.body?.texto ?? '')) })));

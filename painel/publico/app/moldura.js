@@ -1,4 +1,4 @@
-// Moldura das telas: barra lateral (desktop), barra do topo + navegação inferior (celular), troca FindFlow | ShoVideo,
+// Moldura das telas: barra lateral (desktop), barra do topo + navegação inferior (celular), troca FindFlow | LinkClip,
 // tema claro/escuro (lembrado) e a situação real do computador. Uso: <body data-app="findflow" data-pagina="inicio">
 // com o conteúdo em <main class="principal">. A página importa este módulo e espera montarMoldura().
 import { api, esc, icone, trocarIcones, ouvir, juntar } from './comum.js';
@@ -36,16 +36,16 @@ const MENUS = {
     ['mineracao', 'Mineração', 'pickaxe', '/mineracao.html'],
     ['config', 'Configurações', 'settings', '/configuracoes.html'],
   ],
-  shovideo: [
-    ['novo', 'Novo vídeo', 'plus', '/shovideo.html'],
+  linkclip: [
+    ['novo', 'Novo vídeo', 'plus', '/linkclip.html'],
     ['videos', 'Meus vídeos', 'film', '/sv-videos.html'],
     ['config', 'Ajustes', 'settings', '/configuracoes.html'],
   ],
 };
-const INFERIOR = { findflow: ['inicio', 'painel', 'produzir', 'videos', 'config'], shovideo: ['novo', 'videos', 'config'] };
+const INFERIOR = { findflow: ['inicio', 'painel', 'produzir', 'videos', 'config'], linkclip: ['novo', 'videos', 'config'] };
 
 const trocaApp = (app) => `<nav class="troca-app" aria-label="Trocar de app">
-  <a href="/" aria-current="${app === 'findflow'}">FindFlow</a><a href="/shovideo.html" aria-current="${app === 'shovideo'}">ShoVideo</a></nav>`;
+  <a href="/" aria-current="${app === 'findflow'}">FindFlow</a><a href="/linkclip.html" aria-current="${app === 'linkclip'}">LinkClip</a></nav>`;
 
 const ponto = (estado) => `<span class="ponto ${estado}"></span>`;
 
