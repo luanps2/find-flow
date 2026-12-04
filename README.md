@@ -31,7 +31,9 @@ fotos do produto (zoom suave, "Ken Burns") — o lote nunca trava.
 
 > **LinkClip é um produto separado** (`C:\LinkClip`, repositório `luanps2/linkclip`). **O LinkClip não depende do FindFlow; o FindFlow consome `@linkclip/core`.**
 > Aqui fica só a casca (`src/linkclip/`: tela + provedores pessoais: edge-tts, Claude deste PC, edição ffmpeg, Wan, pastas do FindFlow, sem licença nem créditos).
-> Para trazer uma versão nova do core: `npm update @linkclip/core` (ou reinstalar o `.tgz` de `C:\LinkClip\pacotes`) e rodar `npm run teste:unit` e `npm run teste:app`.
+> Para trazer uma versão nova do core: `npm update @linkclip/core` e rodar `npm run teste:unit` e `npm run teste:app`.
+> O pacote vem do GitHub Packages (`@luanps2/linkclip-core`, instalado com o apelido `@linkclip/core`); o token fica só no `%USERPROFILE%\.npmrc`:
+> `//npm.pkg.github.com/:_authToken=SEU_TOKEN`. Sem ele, o `npm install` dá erro 401.
 
 **LinkClip** (botão "LinkClip" no topo, ou "Abrir no LinkClip" num produto): cole o link (br.shp.ee ou o link longo),
 escolha a qualidade (720p ou HD 1080p), o **anti-ban** e quantos vídeos (1 a 6) e clique **Gerar**.
@@ -733,7 +735,7 @@ Este README é atualizado a cada etapa nova.
 
 ### 2026-12-04 — ShoVideo virou LinkClip (produto separado); o FindFlow consome `@linkclip/core`
 - O código do ShoVideo saiu daqui, com o histórico, para `C:\LinkClip` (`luanps2/linkclip`). O núcleo é o pacote
-  `@linkclip/core` (instalado por enquanto do `.tgz` local até o token do GitHub Packages existir).
+  `@linkclip/core`, publicado no GitHub Packages como `@luanps2/linkclip-core` e instalado com o apelido.
 - `src/linkclip/` é a casca: `provedores.js` (edge-tts + faster-whisper, Claude local, `montarEditado`, Wan no ComfyUI,
   pastas/índice `shovideo.json` mantidos para os projetos antigos, link curto da minha conta, Conectar Shopee) e
   `index.js` (o que as rotas usam). Rotas em `painel/rotas-linkclip.js`; tela `/linkclip.html`.
