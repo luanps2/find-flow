@@ -49,6 +49,20 @@ Dois apps com a mesma base visual: **FindFlow** (desktop, força do PC: vitrine,
 - **Meus vídeos**: filtros (não postados/postados/todos, origem, nicho, data); cards 9:16 com toque ao passar o mouse, player; Copiar post, Abrir pasta (só desktop), Baixar, Marcar como postado, Apagar (com confirmação).
 - **Mineração**, **Configurações** (salva na hora; busca e produção à noite desligadas por padrão).
 
+## LinkClip web (C:\LinkClip\apps\web — o produto vendido)
+- Stack: Vite + TypeScript sem framework; telas em `src/telas/*.ts` (uma função `telaX(raiz, contexto)`; seções do
+  Admin são módulos `montarX(section)`: `caixa.ts`, `vendas.ts`, `regras.ts`); estilos em `src/estilo.css` (mesmos
+  tokens); ícones Lucide importados em `src/ui.ts` (`icone('nome')`), só os usados.
+- Telas: Criar (colar links, fila "Gerar todos"), Vozes, Músicas, Créditos, Conta (Admin só para `ADMIN_EMAILS`),
+  Planos, Termos, Privacidade; página de vendas estática em `public/vendas/` (script em `vendas.js`).
+- Admin: Caixa de entrada (contato@linkclip.app; texto puro, nunca o HTML recebido), Vendas e clientes (só números do
+  banco, valores brutos), Alertas, Músicas denunciadas, Gemini, Custo de IA, Regras de captura (recolhido).
+- **CSP completa valendo** (`public/_headers`): nada de `<script>` embutido, `onclick=` ou `eval`; serviço externo
+  novo precisa entrar na política. Conferir com `CSP_VALENDO=1 npm run e2e` (e `CSP_VALENDO=1 node
+  apps/android/test/emulador.mjs` no app Android).
+- Checklist do LinkClip: `npm test` (core + API), `npm run e2e` em `apps/web` (prints em `testes-reais/prints-3b`,
+  390 px, sem rolagem lateral, sem erro de JavaScript) e, se mexer na captura, o teste do emulador.
+
 ## Componentes (ds/base.css)
 Botão (primário, padrão, fantasma, perigo; pequeno/grande; desabilitado), botão-ícone (40×40, contorno), campo, select, controle segmentado, interruptor, caixa de seleção, chip, selo, cartão, barra de progresso, barra de seleção, toast (4 s, ação "Desfazer"/"Ver fila"), diálogo de confirmação (só antes de apagar ou ações demoradas), esqueleto, estado vazio, link de afiliado (código + copiar), anel de potencial.
 
